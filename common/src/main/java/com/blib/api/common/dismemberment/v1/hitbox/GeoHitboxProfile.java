@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import com.blib.api.common.dismemberment.v1.DismembermentManager;
+import com.blib.api.common.pathfinding.v1.movement.SurfaceClimbPose;
 
 /**
  * Server-side evaluator for Bedrock geo models and their animation files, producing oriented limb hurtboxes in world
@@ -314,8 +315,17 @@ public final class GeoHitboxProfile {
         var worldX = new Vec3(-Math.cos(yaw), 0.0D, -Math.sin(yaw));
         var worldY = new Vec3(0.0D, 1.0D, 0.0D);
         var worldZ = new Vec3(Math.sin(yaw), 0.0D, -Math.cos(yaw));
+        var origin = entity.position();
+        // Nov 9 - flat on a wall or ceiling: the renderer's climbing placement, not the yaw turn.
+        var climbPose = SurfaceClimbPose.of(entity, 1.0F);
+        if (climbPose != null) {
+            worldX = climbPose.modelX();
+            worldY = climbPose.modelY();
+            worldZ = climbPose.modelZ();
+            origin = origin.add(climbPose.offset());
+        }
         var scale = entity instanceof LivingEntity living ? living.getScale() : 1.0F;
-        var position = entity.position()
+        var position = origin
             .add(worldX.scale(local.x * scale))
             .add(worldY.scale(local.y * scale))
             .add(worldZ.scale(local.z * scale));
@@ -561,11 +571,21 @@ public final class GeoHitboxProfile {
         var worldX = new Vec3(-Math.cos(yaw), 0.0D, -Math.sin(yaw));
         var worldY = new Vec3(0.0D, 1.0D, 0.0D);
         var worldZ = new Vec3(Math.sin(yaw), 0.0D, -Math.cos(yaw));
+        var placement = entity.position();
+        // Nov 9 - [stated] "when they crawl the hitbox rotates with them now right": on a wall or ceiling the volumes
+        // take the renderer's climbing placement (SurfaceClimbPose), so shots land where the body is drawn.
+        var climbPose = SurfaceClimbPose.of(entity, 1.0F);
+        if (climbPose != null) {
+            worldX = climbPose.modelX();
+            worldY = climbPose.modelY();
+            worldZ = climbPose.modelZ();
+            placement = placement.add(climbPose.offset());
+        }
         var scale = entity.getScale();
 
         return new LimbHitboxVolume(
             rule.limbId(),
-            entity.position()
+            placement
                 .add(worldX.scale(localCenter.x * scale))
                 .add(worldY.scale(localCenter.y * scale))
                 .add(worldZ.scale(localCenter.z * scale)),

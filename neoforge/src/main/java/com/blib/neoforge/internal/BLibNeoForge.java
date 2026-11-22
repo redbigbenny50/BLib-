@@ -17,5 +17,24 @@ public class BLibNeoForge {
         NeoForge.EVENT_BUS.addListener(BLibNeoForgeTerritoryEvents::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(BLibNeoForgeTerritoryEvents::onEntityAttack);
         NeoForge.EVENT_BUS.addListener(BLibNeoForgeTerritoryEvents::onMobGriefing);
+        // ⭐ Nov 4 - breaking a covered pipe or cable takes the facade cover off and leaves the pipe. LOWEST, and only
+        // when nothing has cancelled the break, so claim and protection mods always decide first.
+        NeoForge.EVENT_BUS.addListener(
+            net.neoforged.bus.api.EventPriority.LOWEST,
+            (net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) -> {
+                if (
+                    !event.isCanceled()
+                        && event.getLevel() instanceof net.minecraft.world.level.Level level
+                        && com.blib.api.common.block.v1.facade.FacadeCover.tryBreakCover(
+                            level,
+                            event.getPos(),
+                            event.getState(),
+                            event.getPlayer()
+                        )
+                ) {
+                    event.setCanceled(true);
+                }
+            }
+        );
     }
 }

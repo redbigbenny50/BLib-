@@ -18,6 +18,16 @@ public class BLibFabric implements ModInitializer {
         FabricAzureLibMod.onInitialize();
         BLib.initialize();
 
+        // ⭐ Nov 4 - breaking a covered pipe or cable takes the facade cover off and leaves the pipe (returning false
+        // cancels the break; Fabric resends the block to the client).
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register(
+            (level, player, pos, state, blockEntity) -> !com.blib.api.common.block.v1.facade.FacadeCover.tryBreakCover(
+                level,
+                pos,
+                state,
+                player
+            )
+        );
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
             if (!BLib.checkBlockInteractProtection(level, player, hitResult.getBlockPos())) {
                 return InteractionResult.FAIL;

@@ -142,21 +142,35 @@ final class PathNavigationPlanningComponent {
         BlockPos rawTarget,
         @Nullable PathfindingFeatures pathfindingFeatures
     ) {
+        return executeAsync(entityPos, rawTarget, pathfindingFeatures, false);
+    }
+
+    /**
+     * As {@link #executeAsync(BlockPos, BlockPos, PathfindingFeatures)}; a stuck re-plan keeps its stuck history, as
+     * the blocking one does, so the same stuck step a second time still stops instead of re-planning for ever.
+     */
+    private CompletableFuture<Result<BLibPath, PathNavigationFailure>> executeAsync(
+        BlockPos entityPos,
+        BlockPos rawTarget,
+        @Nullable PathfindingFeatures pathfindingFeatures,
+        boolean stuckReplan
+    ) {
         cancelPendingPath();
         featureControl.setActivePathfindingFeatures(pathfindingFeatures);
 
         var searchFeatures = activePathfindingFeatures();
 
         if (!searchFeatures.asyncPathfinding() || searchFeatures.blockBreaking()) {
-            return CompletableFuture.completedFuture(executeBlocking(entityPos, rawTarget, pathfindingFeatures, false));
+            return CompletableFuture.completedFuture(executeBlocking(entityPos, rawTarget, pathfindingFeatures, stuckReplan));
         }
 
         var activePath = state.currentActivePathContext();
         var searchTarget = targets.resolveAndStoreTarget(entityPos, rawTarget);
         var request = state.requestContext(entityPos, rawTarget, searchTarget);
 
+        // A stuck re-plan skips the failure cooldown, as the blocking one does.
         if (
-            failureBackoff.isInFailureCooldown(state, entityPos)
+            (!stuckReplan && failureBackoff.isInFailureCooldown(state, entityPos))
                 || failureBackoff.isInPartialStall(entityPos, searchTarget)
         ) {
             var failure = failureCooldown(request);
@@ -167,7 +181,11 @@ final class PathNavigationPlanningComponent {
         }
 
         targets.recordComputedTarget(searchTarget, rawTarget);
-        progressTracker.clearStuckReplanHistory();
+
+        if (!stuckReplan) {
+            progressTracker.clearStuckReplanHistory();
+        }
+
         preparePathFinder();
         markFeatureUsed(PathfindingFeature.ASYNC_PATHFINDING);
 
@@ -237,7 +255,7 @@ final class PathNavigationPlanningComponent {
         var request = state.currentRequest();
 
         if (request != null) {
-            executeBlocking(
+            replan(
                 targets.entityAnchorPos(entityX, entityY, entityZ),
                 request.rawTarget(),
                 featureControl.activePathfindingFeaturesOverride(),
@@ -286,6 +304,11 @@ final class PathNavigationPlanningComponent {
             return;
         }
 
+        // A background re-plan is already on its way (see replan): let it land rather than cancel it for another.
+        if (searchesInBackground() && state.isPathPending()) {
+            return;
+        }
+
         // ⭐ Oct 6 - CHASE BUDGET. A mob chasing something that moves re-ran its whole search every time the target
         // shifted three blocks (one block for a projected target), as often as every 5 ticks - and a search that may
         // break blocks never goes async, so every one of those ran on the server thread. /blib perf measured a drone
@@ -321,7 +344,7 @@ final class PathNavigationPlanningComponent {
 
             clearPlanner();
 
-            executeBlocking(
+            replan(
                 entityPos,
                 targets.activeRawTargetPos(),
                 featureControl.activePathfindingFeaturesOverride(),
@@ -372,12 +395,53 @@ final class PathNavigationPlanningComponent {
         lastStuckReplanTick = state.tickCount;
 
         clearPlanner();
-        executeBlocking(
+        replan(
             entityAnchorPos,
             targets.activeRawTargetPos(),
             featureControl.activePathfindingFeaturesOverride(),
             true
         );
+    }
+
+    /**
+     * 🚨 Nov 10 (perf report) - A CLIMBER RE-PLANS IN THE BACKGROUND. Three re-plans - the target moving, a stuck mob,
+     * a queued re-plan (a climb permission change, a route round a blocked step) - always ran on the server thread,
+     * whatever the mob's features said. For a climber each one is a climbing search, the heaviest search there is: the
+     * perf report put server-thread searches at 7.5 ms each, and a failed one spends its whole budget. When this mob
+     * may search in the background (async on, not digging) and is allowed to climb, these now go to the background
+     * thread too. The route it is on stays active while the new one is worked out, so it keeps moving meanwhile,
+     * exactly as for any other background search. Every other mob - and any climber that is digging - re-plans as
+     * before.
+     */
+    private void replan(
+        BlockPos entityPos,
+        BlockPos rawTarget,
+        @Nullable PathfindingFeatures pathfindingFeatures,
+        boolean stuckReplan
+    ) {
+        if (searchesInBackground()) {
+            executeAsync(entityPos, rawTarget, pathfindingFeatures, stuckReplan);
+
+            // ⚠ A blocking stuck re-plan installs its new route before the stuck check runs again, which restarts the
+            // stuck clock. A background one does not land for a few ticks, and meanwhile the clock - still past its
+            // limit
+            // - would call the same step stuck AGAIN on the next tick, and the second time means STOP (cancelling the
+            // search it is waiting for). The clock restarts here instead.
+            if (stuckReplan) {
+                progressTracker.markProgress();
+            }
+
+            return;
+        }
+
+        executeBlocking(entityPos, rawTarget, pathfindingFeatures, stuckReplan);
+    }
+
+    /** {@return whether this mob's re-plans go to the background thread} See {@link #replan}. */
+    private boolean searchesInBackground() {
+        var features = activePathfindingFeatures();
+
+        return pathFinder.isSurfaceClimbAllowed() && features.asyncPathfinding() && !features.blockBreaking();
     }
 
     void invalidateActivePathForReplan() {
@@ -649,10 +713,48 @@ final class PathNavigationPlanningComponent {
     private void preparePathFinder() {
         pathFinder.setFeatures(activePathfindingFeatures());
         pathFinder.setExcludedTerrains(runtimeConfig.getExcludedTerrains());
+        pathFinder.setAvoidedCells(currentAvoidedCells());
 
         // The route we are already on. Null on a first search, which leaves the corridor empty and the search
         // completely unbiased — this only ever steadies a REPLAN.
         pathFinder.setPreferredCorridor(state.getCurrentPath());
+    }
+
+    /** Nov 10 - cells this mob could not get into, and the navigator tick each stops being avoided. */
+    private final java.util.Map<Long, Integer> avoidedUntil = new java.util.HashMap<>();
+
+    /**
+     * Nov 10 - leaves one cell out of this mob's searches for a while (see UnifiedTerrainEvaluator#setAvoidedCells).
+     *
+     * @param pos   the cell
+     * @param ticks for how many navigator ticks
+     */
+    void avoidCell(net.minecraft.core.BlockPos pos, int ticks) {
+        // A handful at most: the oldest goes first if a mob somehow collects more.
+        if (avoidedUntil.size() >= MAX_AVOIDED_CELLS) {
+            avoidedUntil.clear();
+        }
+
+        avoidedUntil.put(pos.asLong(), state.tickCount + ticks);
+    }
+
+    private static final int MAX_AVOIDED_CELLS = 16;
+
+    /** {@return a fresh sorted copy of the cells still avoided (a running search never sees it change), or null} */
+    private long @Nullable [] currentAvoidedCells() {
+        if (avoidedUntil.isEmpty()) {
+            return null;
+        }
+
+        var now = state.tickCount;
+        avoidedUntil.values().removeIf(until -> until <= now);
+
+        if (avoidedUntil.isEmpty()) {
+            return null;
+        }
+
+        var cells = avoidedUntil.keySet().stream().mapToLong(Long::longValue).sorted().toArray();
+        return cells;
     }
 
     private boolean shouldUsePlanner() {

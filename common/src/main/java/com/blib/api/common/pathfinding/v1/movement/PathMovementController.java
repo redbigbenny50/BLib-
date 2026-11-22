@@ -28,6 +28,13 @@ public final class PathMovementController {
         Vec3 waypointCenter,
         double speedMultiplier
     ) {
+        // Nov 9 - a wall or ceiling stretch of the route (or a mantle) is driven by the climb controller instead:
+        // walking,
+        // leaping and swimming below all assume a body under gravity.
+        if (SurfaceClimbController.follow(actor, navigator, waypointCenter, speedMultiplier)) {
+            return;
+        }
+
         var resolvedSpeedMultiplier = WaterPathMovementController.resolveSpeedMultiplier(
             actor,
             navigator,

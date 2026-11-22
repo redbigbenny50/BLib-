@@ -81,7 +81,15 @@ public final class ClaimAwarenessTracker {
             send(player, new S2CClaimHudEventPayload(S2CClaimHudEventPayload.KIND_SETTINGS, "", settingsBits));
         }
 
-        var factionsHere = BLib.MOD.territory().getClaimants(level, new ChunkPos(player.blockPosition()));
+        var claimantsHere = BLib.MOD.territory().getClaimants(level, new ChunkPos(player.blockPosition()));
+        // Nov 9 - a hidden faction (BLibClaimVisibility) is not announced, noticed or tracked as "inside".
+        var factionsHere = new java.util.ArrayList<ResourceLocation>();
+
+        for (var factionId : claimantsHere) {
+            if (com.blib.api.common.territory.v1.BLibClaimVisibility.isVisible(level, factionId)) {
+                factionsHere.add(factionId);
+            }
+        }
 
         if (hudMessages) {
             for (var factionId : factionsHere) {
@@ -91,7 +99,9 @@ public final class ClaimAwarenessTracker {
             }
 
             for (var factionId : state.inside) {
-                if (!factionsHere.contains(factionId)) {
+                // Nov 9 - a claim that was just HIDDEN while the player still stands in it drops out silently; it is
+                // not a "leaving X territory".
+                if (!factionsHere.contains(factionId) && !claimantsHere.contains(factionId)) {
                     send(player, event(S2CClaimHudEventPayload.KIND_LEAVE, level, player, factionId));
                 }
             }

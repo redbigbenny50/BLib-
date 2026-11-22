@@ -8,7 +8,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 
 import java.util.UUID;
 
@@ -17,6 +19,7 @@ import com.blib.api.client.render.v1.AzLayerRenderer;
 import com.blib.api.client.render.v1.AzModelRenderer;
 import com.blib.api.client.render.v1.AzRendererPipelineContext;
 import com.blib.api.client.render.v1.entity.pipeline.AzEntityRendererPipeline;
+import com.blib.api.common.pathfinding.v1.movement.SurfaceClimbPose;
 import com.blib.internal.client.render.util.RenderUtil;
 
 public class AzEntityModelRenderer<T extends Entity> extends AzModelRenderer<UUID, T> {
@@ -194,6 +197,44 @@ public class AzEntityModelRenderer<T extends Entity> extends AzModelRenderer<UUI
         return lerpBodyRot;
     }
 
+    /**
+     * Nov 9 - turns the model so its underside presses onto the held face: model up becomes the face's outward
+     * direction, model forward the direction of travel along it, and the model's feet sit on the face at the height of
+     * the body box's middle. The placement comes from {@link SurfaceClimbPose}, the same one the limb hitboxes use. The
+     * collision box itself stays upright; only the drawing (and the limb volumes) turn.
+     * <p>
+     * ⚠ Replaces the yaw turn rather than adding to it: geo models face -Z and the ordinary path turns them by
+     * {@code 180 - yaw}, so applying that as well would turn the body twice.
+     * </p>
+     */
+    protected void applySurfaceClimbRotation(
+        SurfaceClimbPose pose,
+        PoseStack poseStack,
+        float nativeScale
+    ) {
+        var scale = nativeScale <= 0.0f ? 1.0f : nativeScale;
+        var offset = pose.offset();
+
+        poseStack.translate(offset.x / scale, offset.y / scale, offset.z / scale);
+
+        var x = pose.modelX();
+        var y = pose.modelY();
+        var z = pose.modelZ();
+        var basis = new Matrix3f(
+            (float) x.x,
+            (float) x.y,
+            (float) x.z,
+            (float) y.x,
+            (float) y.y,
+            (float) y.z,
+            (float) z.x,
+            (float) z.y,
+            (float) z.z
+        );
+
+        poseStack.mulPose(basis.getNormalizedRotation(new Quaternionf()));
+    }
+
     protected void applyRotations(
         T animatable,
         PoseStack poseStack,
@@ -204,6 +245,14 @@ public class AzEntityModelRenderer<T extends Entity> extends AzModelRenderer<UUI
     ) {
         if (animatable.isFullyFrozen()) {
             rotationYaw += (float) (Math.cos(animatable.tickCount * 3.25d) * Math.PI * 0.4d);
+        }
+
+        // Nov 9 - a mob holding a wall or ceiling is drawn flat against it instead of upright.
+        var climbPose = SurfaceClimbPose.of(animatable, partialTick);
+
+        if (climbPose != null) {
+            applySurfaceClimbRotation(climbPose, poseStack, nativeScale);
+            return;
         }
 
         if (!animatable.hasPose(Pose.SLEEPING)) {

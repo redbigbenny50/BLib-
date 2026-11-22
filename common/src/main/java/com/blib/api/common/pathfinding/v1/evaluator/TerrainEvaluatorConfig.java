@@ -52,6 +52,10 @@ public final class TerrainEvaluatorConfig {
 
     private final PathLeapConfig leapConfig;
 
+    private final PathSurfaceConfig surfaceConfig;
+
+    private final PathAquaticConfig aquaticConfig;
+
     private final boolean stepUpBlockBreaking;
 
     private final float wallAdjacencyMalus;
@@ -70,6 +74,8 @@ public final class TerrainEvaluatorConfig {
         PathWaterConfig waterConfig,
         PathBlockBreakingConfig blockBreakingConfig,
         PathLeapConfig leapConfig,
+        PathSurfaceConfig surfaceConfig,
+        PathAquaticConfig aquaticConfig,
         boolean stepUpBlockBreaking,
         float wallAdjacencyMalus
     ) {
@@ -86,6 +92,8 @@ public final class TerrainEvaluatorConfig {
         this.waterConfig = waterConfig != null ? waterConfig : PathWaterConfig.DISABLED;
         this.blockBreakingConfig = blockBreakingConfig != null ? blockBreakingConfig : PathBlockBreakingConfig.DISABLED;
         this.leapConfig = leapConfig != null ? leapConfig : PathLeapConfig.DISABLED;
+        this.surfaceConfig = surfaceConfig != null ? surfaceConfig : PathSurfaceConfig.DISABLED;
+        this.aquaticConfig = aquaticConfig != null ? aquaticConfig : PathAquaticConfig.DEFAULT;
         this.stepUpBlockBreaking = stepUpBlockBreaking;
         this.wallAdjacencyMalus = Math.max(0.0f, wallAdjacencyMalus);
     }
@@ -165,6 +173,16 @@ public final class TerrainEvaluatorConfig {
         return leapConfig;
     }
 
+    /** {@return how this mob climbs walls and ceilings; {@link PathSurfaceConfig#DISABLED} when it does not} */
+    public PathSurfaceConfig getSurfaceConfig() {
+        return surfaceConfig;
+    }
+
+    /** {@return how this mob lives in water and lava; {@link PathAquaticConfig#DEFAULT} for an ordinary swimmer} */
+    public PathAquaticConfig getAquaticConfig() {
+        return aquaticConfig;
+    }
+
     /**
      * {@return whether a blocked one-block step UP may be dug} Off unless the mob asks: a mob that breaks blocks has
      * only ever dug level moves, and turning this on for every breaker would have it carving steps into hillsides.
@@ -200,6 +218,10 @@ public final class TerrainEvaluatorConfig {
         private PathBlockBreakingConfig blockBreakingConfig;
 
         private PathLeapConfig leapConfig = PathLeapConfig.DISABLED;
+
+        private PathSurfaceConfig surfaceConfig = PathSurfaceConfig.DISABLED;
+
+        private PathAquaticConfig aquaticConfig = PathAquaticConfig.DEFAULT;
 
         private boolean stepUpBlockBreaking;
 
@@ -319,6 +341,28 @@ public final class TerrainEvaluatorConfig {
         }
 
         /**
+         * Nov 10 - how this mob lives in water and lava. See {@link PathAquaticConfig}.
+         *
+         * @param aquaticConfig the aquatic rules, or null for an ordinary swimmer
+         * @return this builder
+         */
+        public Builder withAquaticConfig(PathAquaticConfig aquaticConfig) {
+            this.aquaticConfig = aquaticConfig != null ? aquaticConfig : PathAquaticConfig.DEFAULT;
+            return this;
+        }
+
+        /**
+         * Lets the pathfinder plan routes that climb walls and ceilings. See {@link PathSurfaceConfig}.
+         *
+         * @param surfaceConfig the climbing rules, or null for none
+         * @return this builder
+         */
+        public Builder withSurfaceConfig(PathSurfaceConfig surfaceConfig) {
+            this.surfaceConfig = surfaceConfig != null ? surfaceConfig : PathSurfaceConfig.DISABLED;
+            return this;
+        }
+
+        /**
          * Lets a mob that breaks blocks DIG a blocked one-block step up - its body's space at the higher cell plus the
          * headroom it rises through - so it can tunnel a staircase. Needs block breaking enabled to do anything.
          */
@@ -351,6 +395,8 @@ public final class TerrainEvaluatorConfig {
                 waterConfig,
                 blockBreakingConfig,
                 leapConfig,
+                surfaceConfig,
+                aquaticConfig,
                 stepUpBlockBreaking,
                 wallAdjacencyMalus
             );

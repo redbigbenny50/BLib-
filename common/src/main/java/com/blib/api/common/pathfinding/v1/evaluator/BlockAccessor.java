@@ -210,8 +210,25 @@ public final class BlockAccessor {
         return liquidCache[id];
     }
 
+    /**
+     * {@return whether this state holds a fluid the mob swims in} Water - and, Nov 10, lava too for a mob that swims in
+     * lava (the nether strains; see {@link #setLavaSwimmable}). Every "is it water" question in the evaluator comes
+     * through here, so for such a mob lava is planned exactly like water.
+     */
     public boolean isWater(BlockState state) {
-        return state.getFluidState().is(FluidTags.WATER);
+        var fluid = state.getFluidState();
+        return fluid.is(FluidTags.WATER) || (lavaSwimmable && fluid.is(FluidTags.LAVA));
+    }
+
+    private boolean lavaSwimmable;
+
+    /**
+     * Nov 10 - whether lava counts as a swim fluid for the mob this accessor plans for.
+     *
+     * @param lavaSwimmable true for a mob that swims in lava
+     */
+    public void setLavaSwimmable(boolean lavaSwimmable) {
+        this.lavaSwimmable = lavaSwimmable;
     }
 
     public boolean isPassable(BlockState state) {

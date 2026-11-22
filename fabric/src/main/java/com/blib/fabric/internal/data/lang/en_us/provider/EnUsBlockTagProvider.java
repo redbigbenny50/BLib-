@@ -12,5 +12,6 @@ public final class EnUsBlockTagProvider {
 
     public static final Consumer<FabricLanguageProvider.TranslationBuilder> CONSUMER = builder -> {
         builder.add(BLibBlockTags.SHOULD_NOT_BE_DESTROYED, "Should Not Be Destroyed");
+        builder.add(BLibBlockTags.UNCLIMBABLE, "Unclimbable");
     };
 }

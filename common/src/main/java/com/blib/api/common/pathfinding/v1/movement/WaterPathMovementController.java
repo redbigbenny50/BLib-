@@ -75,6 +75,12 @@ public final class WaterPathMovementController {
             return;
         }
 
+        // Nov 10 - aquatic and amphibious mobs swim in full 3D (see applyFullSwim).
+        if (navigator.getRuntimeConfig().getConfig().getEvaluatorConfig().getAquaticConfig().fullSwim()) {
+            applyFullSwim(actor, waypointCenter, speedMultiplier);
+            return;
+        }
+
         var dx = waypointCenter.x - actor.getX();
         var dy = waypointCenter.y - actor.getY();
         var dz = waypointCenter.z - actor.getZ();
@@ -146,7 +152,56 @@ public final class WaterPathMovementController {
     }
 
     private static boolean usesWaterPathMovement(PathfinderMob actor, PathNavigatorApi navigator) {
-        return actor.isInWater() && navigator.getFeatureControl().getPathfindingFeatures().waterPathfinding();
+        // Nov 10 - in a swim fluid: water, or lava for a mob that swims in lava (the nether strains).
+        var swimsInLava = navigator.getRuntimeConfig().getConfig().getEvaluatorConfig().getAquaticConfig().swimsInLava();
+
+        return SwimFluids.isInSwimFluid(actor, swimsInLava)
+            && navigator.getFeatureControl().getPathfindingFeatures().waterPathfinding();
+    }
+
+    /** Full-swim speed per unit of (movement speed attribute x speed multiplier), in blocks per tick. */
+    private static final double FULL_SWIM_SPEED_SCALE = 1.1;
+
+    private static final double FULL_SWIM_MIN_SPEED = 0.06;
+
+    private static final double FULL_SWIM_MAX_SPEED = 0.40;
+
+    /** How quickly velocity turns toward the wanted one each tick: momentum, so turns are curves, not corners. */
+    private static final double FULL_SWIM_ACCELERATION = 0.06;
+
+    /**
+     * Nov 10 - FULL 3D SWIMMING for aquatic and amphibious mobs: steer the velocity toward the waypoint in all three
+     * axes at once, with momentum, and point the body along the swim - yaw to the heading, pitch to the climb or dive -
+     * so a renderer can tilt the model with it. No surface bobbing: up and down are as free as across.
+     */
+    private static void applyFullSwim(PathfinderMob actor, Vec3 waypointCenter, double speedMultiplier) {
+        var offset = waypointCenter.subtract(actor.position());
+        var distance = offset.length();
+        var speed = clamp(
+            actor.getAttributeValue(Attributes.MOVEMENT_SPEED) * Math.max(0.05, speedMultiplier) * FULL_SWIM_SPEED_SCALE,
+            FULL_SWIM_MIN_SPEED,
+            FULL_SWIM_MAX_SPEED
+        );
+        var wanted = distance < 1.0E-4 ? Vec3.ZERO : offset.scale(Math.min(speed, distance) / distance);
+        var delta = actor.getDeltaMovement();
+
+        actor.setDeltaMovement(
+            approach(delta.x, wanted.x, FULL_SWIM_ACCELERATION),
+            approach(delta.y, wanted.y, FULL_SWIM_ACCELERATION),
+            approach(delta.z, wanted.z, FULL_SWIM_ACCELERATION)
+        );
+
+        var horizontal = Math.sqrt(offset.x * offset.x + offset.z * offset.z);
+
+        if (distance > 1.0E-3) {
+            if (horizontal > 1.0E-3) {
+                var yaw = (float) (Math.atan2(offset.z, offset.x) * (180.0 / Math.PI)) - 90.0f;
+                actor.setYRot(yaw);
+                actor.yBodyRot = yaw;
+            }
+
+            actor.setXRot((float) (-Math.atan2(offset.y, horizontal) * (180.0 / Math.PI)));
+        }
     }
 
     private static boolean shouldUseWaterMovementAssist(PathfinderMob actor, PathNavigatorApi navigator) {

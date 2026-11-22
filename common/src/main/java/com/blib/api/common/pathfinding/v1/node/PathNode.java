@@ -67,6 +67,29 @@ public final class PathNode implements Comparable<PathNode> {
 
     private double pendingLeapTakeoffZ;
 
+    private boolean mantle;
+
+    /** Nov 10 - blocks of land since the route last left the fluid; for an aquatic mob's land leash. */
+    private int landRun;
+
+    private int pendingLandRun;
+
+    private boolean hasPendingLandRun;
+
+    private double mantleHangX;
+
+    private double mantleHangY;
+
+    private double mantleHangZ;
+
+    private boolean hasPendingMantle;
+
+    private double pendingMantleHangX;
+
+    private double pendingMantleHangY;
+
+    private double pendingMantleHangZ;
+
     private boolean closed;
 
     private boolean hasStableGround;
@@ -180,6 +203,7 @@ public final class PathNode implements Comparable<PathNode> {
         // ⚠ A fresh traversal is never a leap unless the leap move sets it again after this - the same node is reached
         // by other edges, and one of them must not inherit another's leap.
         this.hasPendingLeap = false;
+        this.hasPendingMantle = false;
     }
 
     public void commitPendingTraversal() {
@@ -207,6 +231,36 @@ public final class PathNode implements Comparable<PathNode> {
         }
 
         this.hasPendingLeap = false;
+
+        this.mantle = hasPendingMantle;
+
+        if (hasPendingMantle) {
+            this.mantleHangX = pendingMantleHangX;
+            this.mantleHangY = pendingMantleHangY;
+            this.mantleHangZ = pendingMantleHangZ;
+        }
+
+        this.hasPendingMantle = false;
+
+        if (hasPendingLandRun) {
+            this.landRun = pendingLandRun;
+            this.hasPendingLandRun = false;
+        }
+    }
+
+    /** {@return blocks of land since the route last left the fluid} Nov 10 - the aquatic land leash. */
+    public int getLandRun() {
+        return landRun;
+    }
+
+    /**
+     * Sets the land run this node would have if the edge being considered wins.
+     *
+     * @param landRun blocks of land since the fluid
+     */
+    public void setPendingLandRun(int landRun) {
+        this.pendingLandRun = landRun;
+        this.hasPendingLandRun = true;
     }
 
     public PathNode getParent() {
@@ -257,6 +311,42 @@ public final class PathNode implements Comparable<PathNode> {
         this.pendingLeapTakeoffX = x;
         this.pendingLeapTakeoffY = y;
         this.pendingLeapTakeoffZ = z;
+    }
+
+    /**
+     * {@return whether this step is reached by a mantle: a wall climber swinging out from under an overhanging lip and
+     * pulling itself up onto it} Nov 9 - see {@code PathSurfaceConfig#mantleDepth}.
+     */
+    public boolean isMantle() {
+        return mantle;
+    }
+
+    /**
+     * {@return the hang point of the mantle that reaches this step: the bottom centre of the body just past the lip}
+     */
+    public double getMantleHangX() {
+        return mantleHangX;
+    }
+
+    public double getMantleHangY() {
+        return mantleHangY;
+    }
+
+    public double getMantleHangZ() {
+        return mantleHangZ;
+    }
+
+    /** Marks the edge being considered as a mantle through this hang point; kept only if the edge wins. */
+    public void setPendingMantle(double x, double y, double z) {
+        this.hasPendingMantle = true;
+        this.pendingMantleHangX = x;
+        this.pendingMantleHangY = y;
+        this.pendingMantleHangZ = z;
+    }
+
+    /** {@return whether this step clings to a wall or hangs from a ceiling} */
+    public boolean isSurface() {
+        return terrainType == TerrainType.SURFACE;
     }
 
     public void setPendingDropEntryWaypoint(double x, double y, double z) {
@@ -357,6 +447,10 @@ public final class PathNode implements Comparable<PathNode> {
         this.hasPendingDropEntryWaypoint = false;
         this.leap = false;
         this.hasPendingLeap = false;
+        this.mantle = false;
+        this.hasPendingMantle = false;
+        this.landRun = 0;
+        this.hasPendingLandRun = false;
         this.closed = false;
         this.hasStableGround = false;
         this.stableGroundXSize = 0;

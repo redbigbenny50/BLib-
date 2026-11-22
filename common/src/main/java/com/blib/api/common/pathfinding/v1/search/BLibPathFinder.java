@@ -200,6 +200,871 @@ public final class BLibPathFinder {
         this.debugCaptureEnabled = debugCaptureEnabled;
     }
 
+    // ---------------------------------------------------------------- surface climbing (Nov 9)
+
+    /**
+     * Nov 9 - whether the next searches may run a climbing pass. Off until the mob turns it on (through
+     * {@code PathNavigator.setSurfaceClimbAllowed}), and it does nothing unless the evaluator's config can climb. Read
+     * on the thread that starts a search, before any background work.
+     */
+    private volatile boolean surfaceClimbAllowed;
+
+    /** A target this many blocks or more above the start may justify a climb over a long walk round. */
+    private static final int SURFACE_DETOUR_MIN_RISE = 2;
+
+    /** A walking route this many times longer than the straight line to a target above is worth trying to climb. */
+    private static final double SURFACE_DETOUR_RATIO = 2.0;
+
+    /** Node budget of a climbing pass, as a multiple of the ordinary one. */
+    private static final int SURFACE_PASS_BUDGET_MULTIPLIER = 4;
+
+    /** The climbing pass's budget multiplier for a search on the server thread. */
+    private static final int SYNC_SURFACE_PASS_BUDGET_MULTIPLIER = 2;
+
+    /** The least nodes a climbing search on the background thread may use. */
+    private static final int MIN_ASYNC_SURFACE_PASS_NODES = 8000;
+
+    /** A partial climbing route must end this much closer to the target than the partial walk to be preferred. */
+    private static final double SURFACE_PARTIAL_ADVANTAGE = 2.0;
+
+    /** Blocks added to the straight line before the ratio applies, so short hops round a corner never count. */
+    private static final double SURFACE_DETOUR_SLACK = 4.0;
+
+    /**
+     * Allows or forbids the climbing pass for this pathfinder's next searches.
+     *
+     * @param allowed true to allow climbing where the evaluator's config permits it
+     */
+    public void setSurfaceClimbAllowed(boolean allowed) {
+        this.surfaceClimbAllowed = allowed;
+    }
+
+    /**
+     * Nov 9 - whether the next searches aim AT a hold on a wall or ceiling (the target cell, or the nearest hold within
+     * three blocks above or below it) rather than at the floor. Only takes effect while climbing is allowed; the
+     * climbing pass then runs on its own, and the ordinary search is the fallback if no hold can be reached.
+     */
+    private volatile boolean surfaceGoalPreferred;
+
+    /**
+     * Sets whether the next searches aim at a hold on a wall or ceiling. See {@link #surfaceGoalPreferred}.
+     *
+     * @param preferred true to aim at a hold
+     */
+    public void setSurfaceGoalPreferred(boolean preferred) {
+        this.surfaceGoalPreferred = preferred;
+    }
+
+    /** {@return whether the next searches aim at a hold on a wall or ceiling} */
+    public boolean isSurfaceGoalPreferred() {
+        return surfaceGoalPreferred;
+    }
+
+    /** Nov 10 - the climb-log tag of the mob this pathfinder plans for while it is watched, else null. */
+    private volatile @Nullable String climbDebugTag;
+
+    private volatile int climbDebugEntityId;
+
+    /**
+     * Nov 10 - turns climb logging on or off for this pathfinder's searches. Set on the main thread (the navigator asks
+     * {@code SurfaceClimbDebug.tagIfWatched}); read by searches on any thread.
+     *
+     * @param tag      the mob's log tag, or null when nobody is watching it
+     * @param entityId the mob's entity id
+     */
+    public void setClimbDebugTag(@Nullable String tag, int entityId) {
+        this.climbDebugTag = tag;
+        this.climbDebugEntityId = entityId;
+    }
+
+    private void climbLog(String event) {
+        var tag = climbDebugTag;
+
+        if (tag != null) {
+            com.blib.api.common.pathfinding.v1.movement.SurfaceClimbDebug.write(tag, climbDebugEntityId, event);
+        }
+    }
+
+    private static String describe(@Nullable BLibPath path) {
+        if (path == null) {
+            return "none";
+        }
+
+        var nodes = path.getNodes();
+        var end = nodes.isEmpty() ? null : nodes.getLast();
+        var surfaceSteps = 0;
+
+        for (var node : nodes) {
+            if (node.isSurface()) {
+                surfaceSteps++;
+            }
+        }
+
+        return (path.isReached() ? "reached" : "partial") + " (" + nodes.size() + " steps, " + surfaceSteps + " on walls"
+            + (end == null ? "" : ", ends " + end.getX() + "," + end.getY() + "," + end.getZ() + " " + end.getTerrainType())
+            + ")";
+    }
+
+    /** Nov 10 - the level an aquatic mob prefers to swim at, or {@link Integer#MIN_VALUE}; see setter. */
+    private volatile int preferredSwimLevel = Integer.MIN_VALUE;
+
+    /**
+     * Nov 10 - sets the level an aquatic mob prefers to swim at (its hive's), or {@link Integer#MIN_VALUE} for none.
+     *
+     * @param y the preferred feet Y
+     */
+    public void setPreferredSwimLevel(int y) {
+        this.preferredSwimLevel = y;
+    }
+
+    /** {@return the two-node straight swim when it works, else null} Also hands the evaluator the preferred level. */
+    private @Nullable BLibPath tryDirectSwim(BlockPos startPos, BlockPos targetPos) {
+        if (!(evaluator instanceof UnifiedTerrainEvaluator unified)) {
+            return null;
+        }
+
+        unified.setPreferredSwimLevel(preferredSwimLevel);
+        var nodes = unified.tryDirectSwim(startPos, targetPos);
+
+        return nodes != null ? new BLibPath(nodes, true) : null;
+    }
+
+    /** {@return whether the climbing pass is currently allowed} */
+    public boolean isSurfaceClimbAllowed() {
+        return surfaceClimbAllowed;
+    }
+
+    /** {@return the evaluator, if climbing is both allowed now and possible for this mob; else null} */
+    private @Nullable UnifiedTerrainEvaluator activeSurfaceEvaluator() {
+        return surfaceClimbAllowed && evaluator instanceof UnifiedTerrainEvaluator unified && unified.canClimbSurfaces()
+            ? unified
+            : null;
+    }
+
+    /**
+     * Picks between the ordinary result and the climbing pass's.
+     * <p>
+     * The climbing search contains every ordinary move too, so when it reaches the target its route is never worse. If
+     * that route never actually leaves the floor, the ordinary one is kept, so a mob that did not need to climb follows
+     * exactly the route it would have before. A climbing route that does NOT reach the target is only used when there
+     * is nothing else, and only if it ends standing - never a partial route that leaves the mob hanging on a wall.
+     */
+    private static @Nullable BLibPath chooseSurfaceResult(
+        @Nullable BLibPath groundPath,
+        @Nullable BLibPath surfacePath,
+        BlockPos targetPos
+    ) {
+        if (surfacePath == null) {
+            return groundPath;
+        }
+
+        if (surfacePath.isReached()) {
+            if (groundPath != null && groundPath.isReached() && !leavesTheFloor(surfacePath)) {
+                return groundPath;
+            }
+
+            return surfacePath;
+        }
+
+        // Nov 10 - neither reaches. [tester] xenos stood at the foot of a cliff "not recognizing they can climb": a
+        // partial walk that ends at the base always beat a partial climb that got halfway up. Now the one that ends
+        // nearer the target wins, the climb by a clear margin - so each re-plan takes it further up, and it stops
+        // short only when climbing gets it no closer than walking.
+        if (surfacePath.getNodes().isEmpty()) {
+            return groundPath;
+        }
+
+        if (groundPath == null || groundPath.getNodes().isEmpty()) {
+            return surfacePath;
+        }
+
+        // ⚠ Nov 10 (second log) - A CLIMB THAT DOES NOT ARRIVE AND ENDS HANGING ON A WALL IS A DEAD END, NOT PROGRESS.
+        // That
+        // was the drone climbing the temple's inner wall to the underside of its roof: nearer the marine above in a
+        // straight line, and no way on from there. A partial climb now wins only if it ends standing somewhere.
+        if (surfacePath.getNodes().getLast().isSurface()) {
+            return groundPath;
+        }
+
+        return endDistanceToTarget(surfacePath, targetPos) + SURFACE_PARTIAL_ADVANTAGE < endDistanceToTarget(groundPath, targetPos)
+            ? surfacePath
+            : groundPath;
+    }
+
+    private static double endDistanceToTarget(BLibPath path, BlockPos target) {
+        var end = path.getNodes().getLast();
+        var dx = (double) (end.getX() - target.getX());
+        var dy = (double) (end.getY() - target.getY());
+        var dz = (double) (end.getZ() - target.getZ());
+
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private static boolean leavesTheFloor(BLibPath path) {
+        for (var node : path.getNodes()) {
+            if (node.isSurface() || node.isMantle()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The two-pass search for a mob allowed to climb.
+     * <p>
+     * Standing: the ordinary search first; the climbing pass only if {@link #wantsSurfacePass} says it is the way to
+     * the target. Already clinging to a wall or ceiling: the climbing pass first - an ordinary search from mid-air can
+     * only plan a fall, and a "reached" route that starts by letting go would drop the mob off every wall it climbs -
+     * and the ordinary search only if climbing finds no complete route.
+     */
+    private @Nullable BLibPath searchWithClimbing(
+        UnifiedTerrainEvaluator climber,
+        BlockPos startPos,
+        BlockPos targetPos,
+        @Nullable Set<Long> corridor,
+        PathSearchMode mode,
+        @Nullable SearchTicket ticket
+    ) {
+        var path = searchWithClimbingUnremembered(climber, startPos, targetPos, corridor, mode, ticket);
+
+        if (path != null && path.isReached() && leavesTheFloor(path)) {
+            climbGoal = targetPos.asLong();
+            climbGoalSearchesLeft = CLIMB_GOAL_REMEMBERED_SEARCHES;
+        } else if (climbGoalSearchesLeft > 0) {
+            climbGoalSearchesLeft--;
+        }
+
+        return path;
+    }
+
+    /**
+     * The goal of the last route that climbed, and how many more searches near it go straight to the climbing pass. A
+     * chase re-plans every few ticks; once a climb is the answer, running the ordinary search first each time only to
+     * watch it fail again would double the cost of the whole chase.
+     */
+    private long climbGoal = Long.MIN_VALUE;
+
+    private int climbGoalSearchesLeft;
+
+    /** How many searches near the last climbed-to goal skip the ordinary pass. */
+    private static final int CLIMB_GOAL_REMEMBERED_SEARCHES = 8;
+
+    /** How far, per axis, a target may have moved and still count as the same climbed-to goal. */
+    private static final int CLIMB_GOAL_RADIUS = 4;
+
+    private boolean nearClimbGoal(BlockPos targetPos) {
+        return climbGoalSearchesLeft > 0
+            && Math.abs(BlockPos.getX(climbGoal) - targetPos.getX()) <= CLIMB_GOAL_RADIUS
+            && Math.abs(BlockPos.getY(climbGoal) - targetPos.getY()) <= CLIMB_GOAL_RADIUS
+            && Math.abs(BlockPos.getZ(climbGoal) - targetPos.getZ()) <= CLIMB_GOAL_RADIUS;
+    }
+
+    private @Nullable BLibPath searchWithClimbingUnremembered(
+        UnifiedTerrainEvaluator climber,
+        BlockPos startPos,
+        BlockPos targetPos,
+        @Nullable Set<Long> corridor,
+        PathSearchMode mode,
+        @Nullable SearchTicket ticket
+    ) {
+        // Nov 9 - going TO a hold (the ceiling above its prey): the climbing pass aimed at that hold, the ordinary
+        // search
+        // only if no hold can be reached - then the mob at least gets under it.
+        if (surfaceGoalPreferred) {
+            var holdPath = searchSurfacePass(climber, startPos, targetPos, true);
+
+            if ((holdPath != null && holdPath.isReached()) || (ticket != null && ticket.shouldStop())) {
+                climbLog("search to a hold at " + targetPos.toShortString() + ": climb " + describe(holdPath));
+                return holdPath;
+            }
+
+            var walk = searchBlocks(startPos, targetPos, corridor, mode, false);
+            var chosen = chooseSurfaceResult(walk, holdPath, targetPos);
+            climbLog(
+                "search to a hold at " + targetPos.toShortString() + ": climb " + describe(holdPath) + ", walk "
+                    + describe(walk) + " -> " + (chosen == holdPath ? "CLIMB" : "WALK")
+            );
+            return chosen;
+        }
+
+        // 🚨 Nov 10 - ONE SEARCH, NOT TWO. Lesson taken from AzureCortex (Ovomorphosis's pathfinder, MIT), whose
+        // crawlers
+        // do not get stuck on the same buildings: its A* has wall moves in the graph from the start, priced a little
+        // above
+        // walking, and lets the costs decide. This used to run a walking search first and the climbing pass only when a
+        // rule said the walk was not good enough - and every edge between the two (walk partial vs climb partial,
+        // detour
+        // ratios, which one to keep) was a place a xenomorph could end up circling the foot of a temple. The climbing
+        // pass already contains every walking move, so it is now THE search whenever climbing is allowed: a route that
+        // never needs a wall comes out as a walk, one that does comes out as a climb, from the same graph.
+        var dx = (double) (targetPos.getX() - startPos.getX());
+        var dz = (double) (targetPos.getZ() - startPos.getZ());
+
+        if (Math.sqrt(dx * dx + dz * dz) > climber.getSurfaceConfig().maxRange()) {
+            // Beyond climbing range: the ordinary long-distance search; the climb is planned once it is near.
+            return searchBlocks(startPos, targetPos, corridor, mode, false);
+        }
+
+        // 🚨 Nov 10 (perf report, 24 drones) - ON THE SERVER THREAD, WALK FIRST. The server-thread searches had become
+        // the heaviest thing a xenomorph does: 93 in a minute at 13.9 ms each, 90% of it generating neighbours - the
+        // climbing pass costs ~14.5 us a node against a few us for a walk, and these were ground chases (a target level
+        // with the xenomorph, so the chase may dig, so the search runs on the server thread) that never needed a wall.
+        // There, the walk goes first and the climbing pass runs only when the walk does not arrive: a chase across open
+        // ground pays walking prices again, and one that needs a wall still gets it. In the background, where the cost
+        // is off the server tick, the single combined search stays (see above).
+        if (RUNNING_TICKET.get() == null) {
+            var walk = searchBlocks(startPos, targetPos, corridor, mode, false);
+
+            if (walk != null && walk.isReached()) {
+                var over = breaksBlocks(walk) ? wayOverInsteadOfDig(climber, startPos, targetPos) : null;
+
+                if (over != null) {
+                    climbLog(
+                        "search to " + targetPos.toShortString() + " (server thread): the walk breaks blocks ("
+                            + describe(walk) + "); a way over without digging - " + describe(over) + " -> CLIMB"
+                    );
+                    return over;
+                }
+
+                climbLog(
+                    "search to " + targetPos.toShortString() + " (server thread): walk " + describe(walk)
+                        + (breaksBlocks(walk) ? " - breaks blocks, no way over found" : "")
+                );
+                return walk;
+            }
+
+            // Nov 12 - a chase already on the long way round stays on it (see searchBackFromTarget).
+            var remembered = followRememberedWayRound(climber, startPos, targetPos);
+
+            if (remembered != null) {
+                return remembered;
+            }
+
+            var climb = standingEnd(searchSurfacePass(climber, startPos, targetPos), targetPos);
+
+            // Nov 12 - a climb that arrives by breaking something (a climber may now dig where it climbs): over before
+            // through here too - one short look, digging off, for a climb that arrives without.
+            if (climb != null && climb.isReached() && breaksBlocks(climb)) {
+                var over = wayOverInsteadOfDig(climber, startPos, targetPos);
+
+                if (over != null) {
+                    climbLog(
+                        "search to " + targetPos.toShortString() + " (server thread): the climb breaks blocks ("
+                            + describe(climb) + "); a way without digging - " + describe(over) + " -> CLIMB"
+                    );
+                    return over;
+                }
+            }
+
+            // ⚠ Nov 10 - when NEITHER arrives, the one that ends NEARER the target wins (the climb on a tie). This used
+            // to
+            // take the walk whenever the climb fell short - and for a climber already up a tree beside its prey, a walk
+            // that does not arrive is a route back DOWN to wherever walking gets closest. [tester] praetorians "managed
+            // to
+            // get to the marine, but instead of leveling themselves on the leaves to attack they often simply crawled
+            // back down the tree".
+            var chosen = climb == null || climb.getNodes().isEmpty()
+                ? walk
+                : walk == null || walk.getNodes().isEmpty() || climb.isReached()
+                    ? climb
+                    : endDistanceSqr(climb, targetPos) <= endDistanceSqr(walk, targetPos) ? climb : walk;
+            climbLog(
+                "search to " + targetPos.toShortString() + " (server thread): walk " + describe(walk) + ", climb "
+                    + describe(climb) + (climb != null && breaksBlocks(climb) ? " by breaking blocks" : "")
+                    + " -> " + (chosen == climb ? "CLIMB" : "WALK")
+            );
+
+            return noRetreat(chosen, startPos, targetPos);
+        }
+
+        // Nov 12 - a chase that already found the long way round follows it (see searchBackFromTarget).
+        var remembered = followRememberedWayRound(climber, startPos, targetPos);
+
+        if (remembered != null) {
+            return remembered;
+        }
+
+        // A target that has only shifted from where the way round led: the search from here fell short last time and
+        // will again, so the search back from the target goes first.
+        var backFirst = within(wayRoundGoal, targetPos, CLIMB_GOAL_RADIUS * 2);
+
+        if (backFirst) {
+            var round = searchBackFromTarget(climber, startPos, targetPos);
+
+            if (round != null) {
+                return round;
+            }
+
+            wayRoundGoal = Long.MIN_VALUE;
+        }
+
+        var path = searchSurfacePass(climber, startPos, targetPos);
+
+        if ((path == null || !path.isReached()) && !backFirst && (ticket == null || !ticket.shouldStop())) {
+            var round = searchBackFromTarget(climber, startPos, targetPos);
+
+            if (round != null) {
+                return round;
+            }
+        }
+
+        path = standingEnd(path, targetPos);
+        climbLog("search to " + targetPos.toShortString() + ": " + describe(path));
+
+        return noRetreat(path, startPos, targetPos);
+    }
+
+    /**
+     * 🚨 Nov 10 - AN UNFINISHED ROUTE THAT LEADS AWAY IS NOT A ROUTE. [log, praetorians and crushers on the temple] a
+     * praetorian holding the wall at 479,94,25, its prey on the roof at 491,105,30, was handed "partial (16 steps, 4 on
+     * walls, ends 489,87,30 GROUND)" - and let go: "dropping to the route below". Seven blocks DOWN, for a route that
+     * does not arrive. Then a search that did arrive sent it back up; then another partial dropped it again. That is
+     * the [tester] "instead of leveling themselves to attack they often simply crawled back down". A route that falls
+     * short is only worth following if it ends nearer the target than the mob already is. One that does not is thrown
+     * away: the mob holds where it is (on its wall, on its ledge) and the next search - its prey moves, a route opens -
+     * takes it on from there.
+     *
+     * @return the path, or null when it falls short and gains nothing
+     */
+    private @Nullable BLibPath noRetreat(@Nullable BLibPath path, BlockPos startPos, BlockPos targetPos) {
+        if (path == null || path.isReached() || path.getNodes().isEmpty()) {
+            return path;
+        }
+
+        var dx = (double) (startPos.getX() - targetPos.getX());
+        var dy = (double) (startPos.getY() - targetPos.getY());
+        var dz = (double) (startPos.getZ() - targetPos.getZ());
+        var from = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        var to = Math.sqrt(endDistanceSqr(path, targetPos));
+
+        if (to > from - RETREAT_MIN_GAIN) {
+            climbLog(
+                "search to " + targetPos.toShortString() + ": that route falls short and ends no nearer ("
+                    + String.format(java.util.Locale.ROOT, "%.1f", to) + " blocks from the target, "
+                    + String.format(java.util.Locale.ROOT, "%.1f", from) + " now) - staying put"
+            );
+            return null;
+        }
+
+        return path;
+    }
+
+    /** How much nearer its target (in blocks) an unfinished route must end than where the mob is, to be followed. */
+    private static final double RETREAT_MIN_GAIN = 1.0;
+
+    /**
+     * {@return the route, cut back to its last standing step if it stops short of the target hanging on a wall} A route
+     * that does not arrive is followed to its end and then searched again from there, so its end has to be somewhere a
+     * body can wait: the last floor it reached, not a hold on a wall that leads nowhere (the inside of a closed room's
+     * wall, the underside of a roof). A route that arrives, or never stood anywhere after its start, is kept.
+     */
+    private static @Nullable BLibPath standingEnd(@Nullable BLibPath path, BlockPos targetPos) {
+        if (path == null || path.isReached() || path.getNodes().isEmpty() || !path.getNodes().getLast().isSurface()) {
+            return path;
+        }
+
+        var nodes = path.getNodes();
+
+        for (var index = nodes.size() - 1; index > 0; index--) {
+            if (!nodes.get(index).isSurface()) {
+                // ⚠ Nov 10 - unless the climb beyond that floor gets it much nearer its target. Cutting every
+                // unfinished
+                // climb back to the last floor meant a target with nowhere to STAND beside it (a marine in a tree, for
+                // a praetorian four blocks tall) was never climbed to at all, or was climbed to and then left: the cut
+                // route ended back on the ground. A hold on the wall a few blocks from its prey is where a xenomorph
+                // should be - it can strike from there. Only a climb that gains little is still cut back.
+                var standing = nodes.get(index);
+                var sx = (double) (standing.getX() - targetPos.getX());
+                var sy = (double) (standing.getY() - targetPos.getY());
+                var sz = (double) (standing.getZ() - targetPos.getZ());
+                var standingDistance = Math.sqrt(sx * sx + sy * sy + sz * sz);
+
+                if (Math.sqrt(endDistanceSqr(path, targetPos)) + HANGING_END_GAIN <= standingDistance) {
+                    return path;
+                }
+
+                return new BLibPath(new ArrayList<>(nodes.subList(0, index + 1)), false);
+            }
+        }
+
+        return path;
+    }
+
+    /** How much nearer its target (in blocks) an unfinished climb must end than its last floor to be kept whole. */
+    private static final double HANGING_END_GAIN = 4.0;
+
+    /** {@return how far a route's last step is from the target, squared, in blocks} */
+    private static double endDistanceSqr(BLibPath path, BlockPos targetPos) {
+        var end = path.getNodes().getLast();
+        var dx = (double) (end.getX() - targetPos.getX());
+        var dy = (double) (end.getY() - targetPos.getY());
+        var dz = (double) (end.getZ() - targetPos.getZ());
+
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    /** Runs the climbing pass. The caller has already run the ordinary pass on the same prepared evaluator. */
+    private @Nullable BLibPath searchSurfacePass(UnifiedTerrainEvaluator climber, BlockPos startPos, BlockPos targetPos) {
+        return searchSurfacePass(climber, startPos, targetPos, false);
+    }
+
+    private @Nullable BLibPath searchSurfacePass(
+        UnifiedTerrainEvaluator climber,
+        BlockPos startPos,
+        BlockPos targetPos,
+        boolean surfaceGoal
+    ) {
+        climber.beginSurfacePass(surfaceGoal);
+        var ordinaryConfig = config;
+
+        // Nov 10 - [tester] "some dont recognize they can climb". A climbing search is a search over a wall's face as
+        // well as the floor, and with the ordinary budget it spent it all wandering the foot of the cliff and ended
+        // there. The climbing pass now gets twice the budget and a heuristic that leans hard toward closing the height
+        // gap, so it goes UP the face first. It only runs when climbing is already the answer, so it stays rare.
+        // ⚠ Nov 10 (second log) - NO LONGER WEIGHTED TOWARD HEIGHT. Leaning the search hard upward sent drones inside
+        // the jungle temple straight up its INNER walls to the underside of the roof - a dead end - and the whole
+        // budget
+        // went there before the way out through the doorway was ever tried: [log] "climb partial (11 steps, 11 on
+        // walls, ends 493,95,30 SURFACE)" for a marine on the roof at y 105. A plain search with a bigger budget finds
+        // the doorway, then the outside face.
+        config = new SearchConfig(
+            // On the background thread the bigger budget is free; on the server thread (a chase re-plan, a stuck
+            // re-plan, any block-breaking search) it would be a lag spike per xenomorph, so half of it there.
+            // Nov 10 - and never below a floor: AzureCortex searches up to 12 000 nodes for its crawlers, and a climb
+            // up a temple from inside it needs thousands - a budget scaled off a short follow range ran out first.
+            // ⚠ Nov 10 (perf report) - no floor on the server thread. A failed search spends its whole budget, and the
+            // 3 000-node floor made every failed climbing search there cost 30 ms of server tick. Climbing chases now
+            // run in the background (the chase stops asking to dig when its target is above it), so a climbing search
+            // on the server thread is the rare one; it gets the plain doubled budget.
+            RUNNING_TICKET.get() != null
+                ? Math.max(ordinaryConfig.maxSearchNodes() * SURFACE_PASS_BUDGET_MULTIPLIER, MIN_ASYNC_SURFACE_PASS_NODES)
+                : ordinaryConfig.maxSearchNodes() * SYNC_SURFACE_PASS_BUDGET_MULTIPLIER,
+            ordinaryConfig.heuristicWeight(),
+            // Nov 12 - a route is built back from its end and cut at this many steps, so a longer one LOST ITS START:
+            // the mob was handed the last 128 steps of a climb whose first step was somewhere it was not. A climb up
+            // and round something tall is easily longer than a walk across a room.
+            Math.max(ordinaryConfig.maxPathLength(), SURFACE_PASS_MAX_PATH_LENGTH),
+            ordinaryConfig.elevationWeight()
+        );
+
+        try {
+            // No section corridor: the corridor is built from walkable ground and would forbid the climb itself.
+            return searchBlocks(startPos, targetPos, null, PathSearchMode.DIRECT, false);
+        } finally {
+            config = ordinaryConfig;
+            climber.endSurfacePass();
+        }
+    }
+
+    /** The most steps a climbing route may have. */
+    private static final int SURFACE_PASS_MAX_PATH_LENGTH = 384;
+
+    // ------------------------------------------------------------ Nov 12: over before through; the way round
+
+    /** Nodes the look for a way OVER gets, on the server thread, before a route that breaks blocks is taken. */
+    private static final int CLIMB_BEFORE_DIG_NODES = 600;
+
+    /** How many searches near a goal keep the dig once no way over it was found. */
+    private static final int DIG_STANDS_SEARCHES = 8;
+
+    private long digStandsGoal = Long.MIN_VALUE;
+
+    private int digStandsSearchesLeft;
+
+    /** {@return whether following this route means breaking a block} */
+    private static boolean breaksBlocks(BLibPath path) {
+        for (var node : path.getNodes()) {
+            if (node.requiresBlockBreaking()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean within(long cell, BlockPos pos, int radius) {
+        return cell != Long.MIN_VALUE
+            && Math.abs(BlockPos.getX(cell) - pos.getX()) <= radius
+            && Math.abs(BlockPos.getY(cell) - pos.getY()) <= radius
+            && Math.abs(BlockPos.getZ(cell) - pos.getZ()) <= radius;
+    }
+
+    /**
+     * 🚨 Nov 12 - OVER BEFORE THROUGH. [tester] "fences continue to be a foil ... even when sitting there it takes them
+     * a while to even consider breaking them to get inside". [log] a warrior standing on the rim outside a watchtower's
+     * railing: "(server thread): walk reached (4 steps, 0 on walls)" - a route THROUGH the fence, to be dug - while the
+     * fence was a hop high. On the server thread the walk goes first, and a walk that digs is still a walk that
+     * arrives, so the climb was never looked at. [stated priority: walk > leap > climb > dig.]
+     * <p>
+     * A walk that breaks blocks now gives a climbing pass one short look first - with digging off, so it can only
+     * answer with a way over or round - and the dig is kept only if that finds nothing. Short: a way over a fence is a
+     * few steps away or it is not there, and a failed search spends its whole allowance on the server tick. And once it
+     * has found nothing, the next few searches near that goal keep the dig without asking again.
+     * </p>
+     *
+     * @return a route that arrives without breaking anything, or null to keep the dig
+     */
+    private @Nullable BLibPath wayOverInsteadOfDig(UnifiedTerrainEvaluator climber, BlockPos startPos, BlockPos targetPos) {
+        if (digStandsSearchesLeft > 0 && within(digStandsGoal, targetPos, CLIMB_GOAL_RADIUS)) {
+            digStandsSearchesLeft--;
+            return null;
+        }
+
+        climber.beginSurfacePass(false);
+        climber.setDiggingSuppressed(true);
+        var ordinaryConfig = config;
+        config = new SearchConfig(
+            Math.min(CLIMB_BEFORE_DIG_NODES, ordinaryConfig.maxSearchNodes() * SYNC_SURFACE_PASS_BUDGET_MULTIPLIER),
+            ordinaryConfig.heuristicWeight(),
+            Math.max(ordinaryConfig.maxPathLength(), SURFACE_PASS_MAX_PATH_LENGTH),
+            ordinaryConfig.elevationWeight()
+        );
+
+        BLibPath over;
+
+        try {
+            over = searchBlocks(startPos, targetPos, null, PathSearchMode.DIRECT, false);
+        } finally {
+            config = ordinaryConfig;
+            climber.setDiggingSuppressed(false);
+            climber.endSurfacePass();
+        }
+
+        if (over != null && over.isReached() && !breaksBlocks(over)) {
+            digStandsSearchesLeft = 0;
+            return over;
+        }
+
+        digStandsGoal = targetPos.asLong();
+        digStandsSearchesLeft = DIG_STANDS_SEARCHES;
+
+        return null;
+    }
+
+    /**
+     * The blocks a search is held to while it plans along a way round found from the far end, or null. Read by the
+     * search loop; set and cleared around one search on the thread running it.
+     */
+    private @Nullable java.util.Set<Long> wayRoundLimit;
+
+    /** The last way round found, kept for the re-plans of the same chase; and the target it leads to. */
+    private @Nullable java.util.Set<Long> wayRound;
+
+    private long wayRoundGoal = Long.MIN_VALUE;
+
+    private int wayRoundUsesLeft;
+
+    /** Searches still to pass before the next search back from a target, after ones that found nothing. */
+    private int backSearchSkips;
+
+    private int backSearchFailures;
+
+    /** The target the count of failed searches back belongs to. */
+    private long backSearchGoal = Long.MIN_VALUE;
+
+    /** How far (per axis, in blocks) a target may move and its remembered way round still be tried. */
+    private static final int WAY_ROUND_GOAL_RADIUS = 2;
+
+    /** How many re-plans a remembered way round serves before it is looked for afresh. */
+    private static final int WAY_ROUND_USES = 400;
+
+    /** The most steps the search back from a target may run to. */
+    private static final int BACK_SEARCH_MAX_PATH_LENGTH = 2048;
+
+    /** The steps nearest the target that get a wider margin, so a target that shifts a block is still inside it. */
+    private static final int WAY_ROUND_GOAL_END_STEPS = 8;
+
+    /** The most searches skipped between two searches back that found nothing. */
+    private static final int BACK_SEARCH_MAX_SKIPS = 32;
+
+    /**
+     * 🚨 Nov 12 - THE LONG WAY ROUND, FOUND FROM THE FAR END. [tester] in the city "they all bunch up like roaches atop
+     * that singular building with literally no where else to go once they reach its apex ... they all pay no mind to
+     * the longer more successful path and remain deadset on the dead-end building thats closer to the elevated marine".
+     * [log] 752 searches to a marine on a mesa at 1390,92,29: every one "partial", every one ending at the top corner
+     * of the building across the street, twelve blocks short. Not one arrived - though in the session before,
+     * xenomorphs that happened to start on the mesa's far side climbed it to him.
+     * <p>
+     * A search works outward from the mob toward its target, nearest-looking first. A building beside the target looks
+     * nearer than a street that leads away from it, and a building is a great many holds: the search's whole allowance
+     * went on its walls, floors and roof before the mesa's foot was ever tried. From the TARGET the same search has
+     * almost nowhere to go wrong: a marine up on something is on a small island of rock, and the only ways off it are
+     * the ways up to it.
+     * </p>
+     * <p>
+     * So when the search from the mob falls short, one runs back from the target to the mob, using only moves that work
+     * in both directions (UnifiedTerrainEvaluator.setTwoWayMovesOnly: steps and climbs - no drops, leaps, hops or
+     * digging). What it finds is not handed out: it is a strip of blocks, and the ordinary forward search is run again
+     * held to that strip, so the route the mob follows is planned exactly as every other route is. The strip is kept
+     * for the chase's re-plans, which then cost a few hundred nodes instead of thousands. Background thread only.
+     * </p>
+     *
+     * @return a route that arrives, or null (nothing found, or not looked for this time)
+     */
+    private @Nullable BLibPath searchBackFromTarget(UnifiedTerrainEvaluator climber, BlockPos startPos, BlockPos targetPos) {
+        // (second review pass) The wait after searches that found nothing belongs to the target they were for: a new
+        // target somewhere else starts with a clean count, not with the last one's thirty-two searches to sit out.
+        if (!within(backSearchGoal, targetPos, CLIMB_GOAL_RADIUS * 2)) {
+            backSearchGoal = targetPos.asLong();
+            backSearchSkips = 0;
+            backSearchFailures = 0;
+        }
+
+        if (backSearchSkips > 0) {
+            backSearchSkips--;
+            return null;
+        }
+
+        java.util.Set<Long> strip = null;
+        var steps = 0;
+        var ordinaryConfig = config;
+        config = new SearchConfig(
+            Math.max(ordinaryConfig.maxSearchNodes() * SURFACE_PASS_BUDGET_MULTIPLIER, MIN_ASYNC_SURFACE_PASS_NODES),
+            ordinaryConfig.heuristicWeight(),
+            BACK_SEARCH_MAX_PATH_LENGTH,
+            ordinaryConfig.elevationWeight()
+        );
+        climber.beginSurfacePass(false);
+        climber.setTwoWayMovesOnly(true);
+
+        try {
+            // The same two ends the forward search has, the other way round.
+            var start = evaluator.getStartNode(startPos);
+            var mobCell = new BlockPos(start.getX(), start.getY(), start.getZ());
+            var goal = evaluator.getGoalNode(mobCell, targetPos);
+            var targetCell = new BlockPos(goal.getX(), goal.getY(), goal.getZ());
+
+            climber.beginSurfacePass(false);
+
+            var back = searchBlocks(targetCell, mobCell, null, PathSearchMode.DIRECT, false);
+
+            if (back != null && back.isReached() && !back.getNodes().isEmpty()) {
+                var nodes = back.getNodes();
+                steps = nodes.size();
+                strip = new java.util.HashSet<>(steps * 32);
+
+                // The search back may end on the floor under a mob that is up a wall above it (its end is resolved
+                // like any target's): the blocks between the two belong to the way as well.
+                var last = nodes.getLast();
+
+                if (Math.abs(last.getX() - mobCell.getX()) <= 2 && Math.abs(last.getZ() - mobCell.getZ()) <= 2) {
+                    var low = Math.min(last.getY(), mobCell.getY());
+                    var high = Math.max(last.getY(), mobCell.getY());
+
+                    for (var y = low - 1; y <= high + 1; y++) {
+                        for (var dx = -2; dx <= 2; dx++) {
+                            for (var dz = -2; dz <= 2; dz++) {
+                                strip.add(BlockPos.asLong(mobCell.getX() + dx, y, mobCell.getZ() + dz));
+                            }
+                        }
+                    }
+                }
+
+                for (var index = 0; index < steps; index++) {
+                    var node = nodes.get(index);
+                    var margin = index < WAY_ROUND_GOAL_END_STEPS ? 2 : 1;
+
+                    for (var dx = -margin; dx <= margin; dx++) {
+                        for (var dy = -margin; dy <= margin; dy++) {
+                            for (var dz = -margin; dz <= margin; dz++) {
+                                strip.add(BlockPos.asLong(node.getX() + dx, node.getY() + dy, node.getZ() + dz));
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            config = ordinaryConfig;
+            climber.setTwoWayMovesOnly(false);
+            climber.endSurfacePass();
+        }
+
+        var path = strip == null ? null : searchAlongWayRound(climber, startPos, targetPos, strip);
+        var stopTicket = RUNNING_TICKET.get();
+
+        if (path == null && stopTicket != null && stopTicket.shouldStop()) {
+            return null; // superseded, not failed
+        }
+
+        if (path == null) {
+            backSearchFailures = Math.min(backSearchFailures + 1, 5);
+            backSearchSkips = Math.min(BACK_SEARCH_MAX_SKIPS, 2 << backSearchFailures);
+            climbLog(
+                "search to " + targetPos.toShortString() + ": searched back from the target - "
+                    + (strip == null ? "nothing leads from it to here" : "a way (" + steps + " steps) that cannot be followed forwards")
+                    + "; not trying again for " + backSearchSkips + " searches"
+            );
+            return null;
+        }
+
+        backSearchFailures = 0;
+        wayRound = strip;
+        wayRoundGoal = targetPos.asLong();
+        wayRoundUsesLeft = WAY_ROUND_USES;
+        climbLog(
+            "search to " + targetPos.toShortString() + ": the direct search fell short; searched back from the target and found"
+                + " a way round - " + describe(path)
+        );
+
+        return path;
+    }
+
+    /** {@return a route that arrives, planned forwards but only through these blocks; or null} */
+    private @Nullable BLibPath searchAlongWayRound(
+        UnifiedTerrainEvaluator climber,
+        BlockPos startPos,
+        BlockPos targetPos,
+        java.util.Set<Long> strip
+    ) {
+        BLibPath path;
+        wayRoundLimit = strip;
+
+        try {
+            path = searchSurfacePass(climber, startPos, targetPos);
+        } finally {
+            wayRoundLimit = null;
+        }
+
+        if (path == null || !path.isReached() || path.getNodes().isEmpty()) {
+            return null;
+        }
+
+        // A route cut for length has lost its start (it is built back from its end): not one to follow.
+        var first = path.getNodes().getFirst();
+
+        return Math.abs(first.getX() - startPos.getX()) <= 2
+            && Math.abs(first.getY() - startPos.getY()) <= 3
+            && Math.abs(first.getZ() - startPos.getZ()) <= 2
+                ? path
+                : null;
+    }
+
+    /** {@return the next route along the way round this chase already found, or null when there is none to use} */
+    private @Nullable BLibPath followRememberedWayRound(UnifiedTerrainEvaluator climber, BlockPos startPos, BlockPos targetPos) {
+        var strip = wayRound;
+
+        if (strip == null) {
+            return null;
+        }
+
+        if (!within(wayRoundGoal, targetPos, WAY_ROUND_GOAL_RADIUS) || --wayRoundUsesLeft <= 0) {
+            wayRound = null;
+            return null;
+        }
+
+        var path = searchAlongWayRound(climber, startPos, targetPos, strip);
+
+        if (path == null) {
+            wayRound = null;
+            return null;
+        }
+
+        climbLog("search to " + targetPos.toShortString() + ": along the way round found earlier - " + describe(path));
+
+        return path;
+    }
+
     /**
      * Nodes this path finder has closed over its lifetime, for {@code /blib perf}. Only ever read as a before/after
      * difference around one search, which {@code quiesce} keeps to one at a time per finder.
@@ -245,7 +1110,24 @@ public final class BLibPathFinder {
                 }
             }
 
-            return searchBlocks(startPos, targetPos, corridor, mode);
+            // Nov 10 - a full swimmer with a clear straight line through the water needs no search at all.
+            var directSwim = tryDirectSwim(startPos, targetPos);
+
+            if (directSwim != null) {
+                noteSearchOutcome(targetPos, directSwim);
+                return directSwim;
+            }
+
+            var climber = activeSurfaceEvaluator();
+
+            if (climber == null) {
+                return searchBlocks(startPos, targetPos, corridor, mode);
+            }
+
+            var path = searchWithClimbing(climber, startPos, targetPos, corridor, mode, null);
+            noteSearchOutcome(targetPos, path);
+
+            return path;
         } finally {
             var cleanupStart = BLibPerfProfiler.pathPhasesWanted() ? System.nanoTime() : 0L;
             evaluator.cleanup();
@@ -361,6 +1243,7 @@ public final class BLibPathFinder {
 
         var capturedCorridor = corridor;
         var capturedMode = mode;
+        var capturedClimber = activeSurfaceEvaluator();
 
         var ticket = new SearchTicket();
         var dispatchedGeneration = searchGeneration;
@@ -376,7 +1259,17 @@ public final class BLibPathFinder {
             RUNNING_TICKET.set(ticket);
 
             try {
-                var path = searchBlocks(startPos, targetPos, capturedCorridor, capturedMode);
+                BLibPath path = tryDirectSwim(startPos, targetPos);
+
+                if (path != null) {
+                    noteSearchOutcome(targetPos, path);
+                } else if (capturedClimber == null) {
+                    path = searchBlocks(startPos, targetPos, capturedCorridor, capturedMode);
+                } else {
+                    // Nov 9 - same two passes as findPath, on the same chunk snapshot.
+                    path = searchWithClimbing(capturedClimber, startPos, targetPos, capturedCorridor, capturedMode, ticket);
+                    noteSearchOutcome(targetPos, path);
+                }
 
                 if (ticket.shouldStop()) {
                     throw new CancellationException("Path search superseded");
@@ -435,11 +1328,45 @@ public final class BLibPathFinder {
         applyExcludedTerrains();
 
         try {
-            return searchBlocks(startPos, targetPos, null, PathSearchMode.DIRECT);
+            return searchSegment(startPos, targetPos, null, PathSearchMode.DIRECT);
         } finally {
             evaluator.cleanup();
             releaseEvaluatorChunks();
         }
+    }
+
+    /**
+     * 🚨 Nov 10 - ONE SEARCH FOR EVERY ENTRY POINT. The segmented planner's searches (this class's findPathDirect and
+     * findPathInCorridor) went straight to {@link #searchBlocks} - walking only. They are what EVERY synchronous search
+     * runs through: the navigator's re-plan when a chased target moves, a stuck re-plan, and every search that may
+     * break blocks (a xenomorph chase asks for block breaking, so all of its searches). So a xenomorph climbed only
+     * when its very first route happened to come from the async path; the next re-plan replaced the climb with a walk
+     * around the foot of the building, or with a fall from the wall it was already on. Now they search exactly as
+     * {@link #findPath} does: the straight swim, then the climbing pass when climbing is allowed, else the walk.
+     */
+    private @Nullable BLibPath searchSegment(
+        BlockPos startPos,
+        BlockPos targetPos,
+        @Nullable Set<Long> corridor,
+        PathSearchMode mode
+    ) {
+        var directSwim = tryDirectSwim(startPos, targetPos);
+
+        if (directSwim != null) {
+            noteSearchOutcome(targetPos, directSwim);
+            return directSwim;
+        }
+
+        var climber = activeSurfaceEvaluator();
+
+        if (climber == null) {
+            return searchBlocks(startPos, targetPos, corridor, mode);
+        }
+
+        var path = searchWithClimbing(climber, startPos, targetPos, corridor, mode, null);
+        noteSearchOutcome(targetPos, path);
+
+        return path;
     }
 
     /**
@@ -463,7 +1390,7 @@ public final class BLibPathFinder {
         try {
             var activeCorridor = features.sectionCorridor() ? corridor : null;
 
-            return searchBlocks(
+            return searchSegment(
                 startPos,
                 targetPos,
                 activeCorridor,
@@ -479,6 +1406,23 @@ public final class BLibPathFinder {
         if (excludedTerrains != null && !excludedTerrains.isEmpty() && evaluator instanceof UnifiedTerrainEvaluator unified) {
             unified.excludeTerrains(excludedTerrains);
         }
+
+        // Nov 10 - and the cells this mob could not get into (every search entry point comes through here).
+        if (evaluator instanceof UnifiedTerrainEvaluator unified) {
+            unified.setAvoidedCells(avoidedCells);
+        }
+    }
+
+    private long @Nullable [] avoidedCells;
+
+    /**
+     * Nov 10 - cells to leave out of this path finder's searches, as {@code BlockPos.asLong} keys sorted ascending, or
+     * null for none. See {@link UnifiedTerrainEvaluator#setAvoidedCells}.
+     *
+     * @param cells the cells, or null
+     */
+    public void setAvoidedCells(long @Nullable [] cells) {
+        this.avoidedCells = cells;
     }
 
     private void applyFeatures() {
@@ -609,10 +1553,32 @@ public final class BLibPathFinder {
         @Nullable Set<Long> corridor,
         PathSearchMode mode
     ) {
+        return searchBlocks(startPos, targetPos, corridor, mode, true);
+    }
+
+    /**
+     * One block-level search.
+     *
+     * @param noteOutcome false when the caller will record the outcome itself - the two-pass climbing search does, so a
+     *                    failed ordinary pass followed by a successful climb never counts as a failure, and the failed-
+     *                    search budget cap never shrinks the climbing pass just because the ordinary pass before it
+     *                    failed
+     */
+    private @Nullable BLibPath searchBlocks(
+        BlockPos startPos,
+        BlockPos targetPos,
+        @Nullable Set<Long> corridor,
+        PathSearchMode mode,
+        boolean noteOutcome
+    ) {
         // Oct 5 - /blib perf. Every block-level search, blocking or background, goes through here.
         if (!BLibPerfProfiler.isActive()) {
             var unprofiled = searchBlocksUnprofiled(startPos, targetPos, corridor, mode);
-            noteSearchOutcome(targetPos, unprofiled);
+
+            if (noteOutcome) {
+                noteSearchOutcome(targetPos, unprofiled);
+            }
+
             return unprofiled;
         }
 
@@ -625,7 +1591,11 @@ public final class BLibPathFinder {
             path == null,
             path != null && !path.isReached()
         );
-        noteSearchOutcome(targetPos, path);
+
+        if (noteOutcome) {
+            noteSearchOutcome(targetPos, path);
+        }
+
         return path;
     }
 
@@ -790,6 +1760,14 @@ public final class BLibPathFinder {
                 if (corridor != null && !SectionCorridorFinder.isInCorridor(neighbor, corridor)) {
                     reject(recorder, PathRejectionReason.OUTSIDE_CORRIDOR, neighbor);
                     rejectEdge(recorder, current, neighbor, PathRejectionReason.OUTSIDE_CORRIDOR, false);
+                    recordTiming(recorder, PathSearchTimingPhase.NEIGHBOR_FILTERING, filterStart);
+                    continue;
+                }
+
+                // Nov 12 - a search held to a way round found from the far end (see searchBackFromTarget).
+                var along = wayRoundLimit;
+
+                if (along != null && !along.contains(BlockPos.asLong(neighbor.getX(), neighbor.getY(), neighbor.getZ()))) {
                     recordTiming(recorder, PathSearchTimingPhase.NEIGHBOR_FILTERING, filterStart);
                     continue;
                 }

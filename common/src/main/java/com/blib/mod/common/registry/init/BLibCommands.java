@@ -20,7 +20,9 @@ public class BLibCommands {
             .requires(source -> source.hasPermission(2))
             .then(BLibReputationCommands.build())
             .then(BLibPropertyCommands.build())
-            .then(BLibPerfCommands.build());
+            .then(BLibPerfCommands.build())
+            // Nov 10 - /blib debug climbing on|off.
+            .then(com.blib.mod.common.command.BLibDebugCommands.build());
 
         REGISTRY.register(root);
         REGISTRY.register(BLibPlayerClaimCommands.build());

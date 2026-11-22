@@ -117,7 +117,14 @@ jar {
 }
 
 processResources {
+    // Nov 6 - [stated] "human should accept d or higher". Fabric Loader cannot compare letter-suffixed versions
+    // (0.3.12d is not a semantic version, so it silently turns ">=" into "exactly"). Fabric is given each
+    // version with a hyphen before the letter instead - 0.3.12e becomes 0.3.12-e - which it CAN compare, e coming
+    // after d. Only fabric.mod.json uses these *_fabric names; Gradle, jar names and NeoForge keep 0.3.12e.
+    def fabricSafe = { Object v -> v == null ? null : v.toString().replaceFirst(/^(\d+(?:\.\d+)*)([A-Za-z]+)$/, '$1-$2') }
+
     var expandProps = [
+            'version_fabric': fabricSafe(version),
             'version'                      : version,
             'group'                        : project.group, //Else we target the task's group.
             'minecraft_version'            : minecraft_version,

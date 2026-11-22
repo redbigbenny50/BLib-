@@ -32,6 +32,7 @@ import com.blib.api.common.pathfinding.v1.node.PathNode;
 import com.blib.api.common.pathfinding.v1.node.PathNodePool;
 import com.blib.api.common.pathfinding.v1.node.PathPosture;
 import com.blib.api.common.pathfinding.v1.terrain.TerrainType;
+import com.blib.api.common.tag.v1.BLibBlockTags;
 
 /**
  * Ground and water terrain evaluator. Ground nodes require open feet space and support below. Water nodes require a
@@ -108,6 +109,9 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     private final Map<FootprintScanKey, Boolean> steppedFootprintSupportCache;
 
     private final Map<FootprintScanKey, Boolean> anySteppedFootprintSupportCache;
+
+    /** Nov 9 - surface climbing: per cell, whether the body fits there and what it can grip (SURFACE_* bits). */
+    private final Long2ByteOpenHashMap surfaceCellCache;
 
     private final PathNode[] reverseNeighborScratch;
 
@@ -199,6 +203,7 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
         this.nodePool = new PathNodePool();
         this.snapshotCosts = new EnumMap<>(TerrainType.class);
         this.blockAccessor = new BlockAccessor();
+        this.blockAccessor.setLavaSwimmable(config.getAquaticConfig().swimsInLava());
         this.feetOpenCache = new Long2ByteOpenHashMap();
         this.waterBlockCache = new Long2ByteOpenHashMap();
         this.groundSupportCache = new Long2ByteOpenHashMap();
@@ -214,6 +219,7 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
         this.entityBoxClearanceCache = new HashMap<>();
         this.steppedFootprintSupportCache = new HashMap<>();
         this.anySteppedFootprintSupportCache = new HashMap<>();
+        this.surfaceCellCache = new Long2ByteOpenHashMap();
         this.reverseNeighborScratch = new PathNode[REVERSE_NEIGHBOR_SCRATCH_SIZE];
     }
 
@@ -403,6 +409,7 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
         evictKeys(supportTopSearchCache.keySet(), boxes);
         evictKeys(stepDownLandingScanCache.keySet(), boxes);
         evictKeys(dropOpeningLandingScanCache.keySet(), boxes);
+        evictKeys(surfaceCellCache.keySet(), boxes);
         entityBoxClearanceCache.keySet()
             .removeIf(
                 key -> insideAny(
@@ -468,6 +475,7 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             + supportTopSearchCache.size()
             + stepDownLandingScanCache.size()
             + dropOpeningLandingScanCache.size()
+            + surfaceCellCache.size()
             + entityBoxClearanceCache.size()
             + steppedFootprintSupportCache.size()
             + anySteppedFootprintSupportCache.size();
@@ -544,6 +552,22 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
      * Excludes terrain types from the current search. Excluded terrains are removed from the cost snapshot, making them
      * impassable. Call after {@link #prepare(LevelReader)} or {@link #prepareAsync()}.
      */
+    /** Nov 10 - cells to leave out of the next search (sorted BlockPos.asLong keys), or null; see setAvoidedCells. */
+    private volatile long @Nullable [] avoidedCells;
+
+    /**
+     * Nov 10 - cells this mob tried to move into and could not, left out of its searches for a while. Lesson from the
+     * yautja's climb, which shimmies round a block that stops it instead of pushing into it: the plan here can be right
+     * about the world and still wrong about one spot (an odd block shape, a mob in the way, a box a hair too wide), and
+     * a re-plan from the same spot finds the same route into the same block. Leaving that one cell out makes the next
+     * route go round it. Set from the server thread before a search, read by that search; never changed while one runs.
+     *
+     * @param cells the cells to avoid, as {@code BlockPos.asLong} keys sorted ascending, or null for none
+     */
+    public void setAvoidedCells(long @Nullable [] cells) {
+        this.avoidedCells = cells;
+    }
+
     public void excludeTerrains(Set<TerrainType> terrains) {
         for (var terrain : terrains) {
             snapshotCosts.remove(terrain);
@@ -594,6 +618,7 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
         supportTopSearchCache.clear();
         stepDownLandingScanCache.clear();
         dropOpeningLandingScanCache.clear();
+        surfaceCellCache.clear();
         entityBoxClearanceCache.clear();
         steppedFootprintSupportCache.clear();
         anySteppedFootprintSupportCache.clear();
@@ -610,7 +635,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     public PathNode getGoalNode(BlockPos targetPos) {
         ensureCachesMatchThisSearch();
         noteBounds(targetPos.getX(), targetPos.getY(), targetPos.getZ());
-        return getOrCreateResolvedNode(targetPos, 0);
+        var surfaceGoal = resolveSurfaceGoal(targetPos);
+        return surfaceGoal != null ? surfaceGoal : getOrCreateResolvedNode(targetPos, 0);
     }
 
     @Override
@@ -618,8 +644,9 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
         ensureCachesMatchThisSearch();
         noteBounds(targetPos.getX(), targetPos.getY(), targetPos.getZ());
         var maxStepDown = targetPos.getY() < startPos.getY() ? config.getMaxFallDistance() : 0;
+        var surfaceGoal = resolveSurfaceGoal(targetPos);
 
-        return getOrCreateResolvedNode(targetPos, maxStepDown);
+        return surfaceGoal != null ? surfaceGoal : getOrCreateResolvedNode(targetPos, maxStepDown);
     }
 
     @Override
@@ -632,22 +659,242 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
         ensureCachesMatchThisSearch();
         noteBounds(node.getX(), node.getY(), node.getZ());
 
+        var count = 0;
+
         if (node.getTerrainType() == TerrainType.GROUND && snapshotCosts.containsKey(TerrainType.GROUND)) {
-            return getGroundNeighbors(node, previous, neighbors);
+            count = getGroundNeighbors(node, previous, neighbors);
+        } else if (node.getTerrainType() == TerrainType.WATER && usesWaterPathfinding()) {
+            count = getWaterNeighbors(node, previous, neighbors);
+        } else if (node.getTerrainType() == TerrainType.SURFACE && surfacePass) {
+            count = getSurfaceNeighbors(node, previous, neighbors);
         }
 
-        if (node.getTerrainType() == TerrainType.WATER && usesWaterPathfinding()) {
-            return getWaterNeighbors(node, previous, neighbors);
+        if (twoWayMovesOnly) {
+            count = keepTwoWayMoves(node, neighbors, count);
         }
 
-        return 0;
+        return config.getAquaticConfig().leashed() ? applyLandLeash(node, neighbors, count) : count;
+    }
+
+    /**
+     * Nov 12 - set while a search runs BACK from a target toward the mob (BLibPathFinder.searchBackFromTarget): only
+     * moves that can also be made the other way round are offered - a step, a climb, over an edge onto the face below
+     * it - and never a drop, a leap, a hop over a wall, a mantle or a dug block. Whatever such a search finds, the mob
+     * can follow in the opposite direction; the route it is then given is planned forwards along it, as always.
+     */
+    private boolean twoWayMovesOnly;
+
+    /** Nov 12 - set while a climbing pass must not dig (the look for a way OVER before a route that breaks blocks). */
+    private boolean diggingSuppressed;
+
+    /**
+     * Restricts the moves offered to those that work in both directions, or lifts that again. Set and cleared by the
+     * pathfinder around one search, on the thread running it.
+     *
+     * @param twoWayOnly true to offer two-way moves only
+     */
+    public void setTwoWayMovesOnly(boolean twoWayOnly) {
+        this.twoWayMovesOnly = twoWayOnly;
+    }
+
+    /**
+     * Stops the next searches planning to break blocks, or allows it again. Set and cleared by the pathfinder around
+     * one search, on the thread running it.
+     *
+     * @param suppressed true to plan without digging
+     */
+    public void setDiggingSuppressed(boolean suppressed) {
+        this.diggingSuppressed = suppressed;
+    }
+
+    /** Keeps the neighbours one step away (a block across, a block up or down) that break nothing. */
+    private int keepTwoWayMoves(PathNode node, PathNode[] neighbors, int count) {
+        var kept = 0;
+
+        for (var i = 0; i < count; i++) {
+            var neighbor = neighbors[i];
+
+            // Through a railing (surfaceThroughRailing / groundThroughRailing): two blocks straight across, level,
+            // between a hold and a floor. The only move of that shape offered while this is set - the hop over a
+            // wall and the mantle, which have it too, are switched off - and it works both ways.
+            var throughRailing = neighbor.getY() == node.getY()
+                && (node.getTerrainType() == TerrainType.SURFACE) != (neighbor.getTerrainType() == TerrainType.SURFACE)
+                && Math.abs(neighbor.getX() - node.getX()) + Math.abs(neighbor.getZ() - node.getZ()) == 2
+                && (neighbor.getX() == node.getX() || neighbor.getZ() == node.getZ())
+                && neighbor.getPendingBlockBreakPlan().isEmpty();
+
+            if (
+                !throughRailing
+                    && (Math.abs(neighbor.getX() - node.getX()) > 1
+                        || Math.abs(neighbor.getY() - node.getY()) > 1
+                        || Math.abs(neighbor.getZ() - node.getZ()) > 1
+                        || !neighbor.getPendingBlockBreakPlan().isEmpty())
+            ) {
+                continue;
+            }
+
+            neighbors[kept++] = neighbor;
+        }
+
+        return kept;
+    }
+
+    // ---------------------------------------------------------------- aquatic (Nov 10)
+
+    /**
+     * Extra cost per block a swimming node sits shallower than the preferred depth. [stated] aquamorphs "prefer to be 2
+     * blocks under the surface": a route along the surface still exists, it is just dearer than one below it.
+     */
+    private static final float AQUATIC_DEPTH_COST = 0.6f;
+
+    /** Extra cost per block a swimming node sits above or below the preferred level (the hive's), capped. */
+    private static final float AQUATIC_LEVEL_COST = 0.08f;
+
+    private static final int AQUATIC_LEVEL_COST_CAP = 12;
+
+    /** The furthest straight swim the direct-swim shortcut tries, in blocks. */
+    private static final double DIRECT_SWIM_MAX_DISTANCE = 64.0;
+
+    /** Sample spacing along a direct swim, in blocks. */
+    private static final double DIRECT_SWIM_STEP = 0.5;
+
+    /** The level an aquatic mob prefers to swim at (its hive's), or {@link Integer#MIN_VALUE} for none. */
+    private int preferredSwimLevel = Integer.MIN_VALUE;
+
+    /**
+     * Nov 10 - sets the level an aquatic mob prefers to swim at - [stated] "at the level of their hive when [they] have
+     * one". A soft preference: routes away from it cost a little more per block, never forbidden.
+     *
+     * @param y the preferred feet Y, or {@link Integer#MIN_VALUE} for none
+     */
+    public void setPreferredSwimLevel(int y) {
+        this.preferredSwimLevel = y;
+    }
+
+    /**
+     * [stated] the aquamorph "can follow prey onto land ... but it will only go so far before turning back around".
+     * Every step on land (ground, a wall) carries the count of land blocks since the route left the fluid; one past
+     * {@link PathAquaticConfig#maxLandDistance} is never offered. A target further inland is simply not reached: the
+     * search returns its closest approach, the shore.
+     */
+    private int applyLandLeash(PathNode node, PathNode[] neighbors, int count) {
+        var max = config.getAquaticConfig().maxLandDistance();
+        var from = node.getTerrainType() == TerrainType.WATER ? 0 : node.getLandRun();
+        var kept = 0;
+
+        for (var i = 0; i < count; i++) {
+            var neighbor = neighbors[i];
+
+            if (neighbor.getTerrainType() == TerrainType.WATER) {
+                neighbor.setPendingLandRun(0);
+                neighbors[kept++] = neighbor;
+                continue;
+            }
+
+            var run = from + 1;
+
+            if (run > max) {
+                continue;
+            }
+
+            neighbor.setPendingLandRun(run);
+            neighbors[kept++] = neighbor;
+        }
+
+        return kept;
+    }
+
+    /** The depth and level preferences, as a cost on a swimming node. 0 unless the mob is aquatic. */
+    private float aquaticSwimMalus(int x, int y, int z) {
+        var aquatic = config.getAquaticConfig();
+
+        if (aquatic.mode() != PathAquaticConfig.Mode.AQUATIC) {
+            return 0.0f;
+        }
+
+        var malus = 0.0f;
+        var preferred = aquatic.preferredDepth();
+
+        if (preferred > 0) {
+            var head = y + (int) Math.ceil(entityHeight(waterPosture()));
+            var depth = 0;
+
+            while (depth < preferred && isWaterAt(x, head + depth, z)) {
+                depth++;
+            }
+
+            malus += AQUATIC_DEPTH_COST * (preferred - depth);
+        }
+
+        if (preferredSwimLevel != Integer.MIN_VALUE) {
+            malus += AQUATIC_LEVEL_COST * Math.min(Math.abs(y - preferredSwimLevel), AQUATIC_LEVEL_COST_CAP);
+        }
+
+        return malus;
+    }
+
+    /**
+     * Nov 10 - THE DIRECT-SWIM SHORTCUT. Open water is a huge 3D volume to search node by node. When start and target
+     * are both in the swim fluid and the straight line between them stays in it with room for the body all the way, the
+     * route is just that line: two waypoints, no search. Only for full swimmers (aquatic and amphibious). {@return the
+     * two-node route, or null when the straight line does not work}
+     *
+     * @param start  the start cell
+     * @param target the target cell
+     */
+    public @Nullable java.util.List<PathNode> tryDirectSwim(BlockPos start, BlockPos target) {
+        if (!config.getAquaticConfig().fullSwim() || !usesWaterPathfinding()) {
+            return null;
+        }
+
+        ensureCachesMatchThisSearch();
+
+        var dx = (double) (target.getX() - start.getX());
+        var dy = (double) (target.getY() - start.getY());
+        var dz = (double) (target.getZ() - start.getZ());
+        var length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+
+        if (length > DIRECT_SWIM_MAX_DISTANCE) {
+            return null;
+        }
+
+        var startNode = tryCreateWaterNode(start.getX(), start.getY(), start.getZ());
+        var goalNode = tryCreateWaterNode(target.getX(), target.getY(), target.getZ());
+
+        if (startNode == null || goalNode == null) {
+            return null;
+        }
+
+        var steps = (int) Math.ceil(length / DIRECT_SWIM_STEP);
+
+        for (var i = 1; i < steps; i++) {
+            var t = (double) i / steps;
+            var x = (int) Math.floor(start.getX() + 0.5 + dx * t);
+            var y = (int) Math.floor(start.getY() + dy * t);
+            var z = (int) Math.floor(start.getZ() + 0.5 + dz * t);
+
+            if (!hasWaterFootprint(x, y, z) || !hasWaterNodeClearance(x, y, z)) {
+                return null;
+            }
+        }
+
+        startNode.commitPendingTraversal();
+        goalNode.commitPendingTraversal();
+        goalNode.setParent(startNode);
+
+        return java.util.List.of(startNode, goalNode);
     }
 
     @Override
     public boolean supportsBidirectionalSearch() {
         // ⚠ Leaps are forward-only moves (they need the step BEFORE the take-off to tell a run-up from a standstill),
         // so a leaper searches one way, exactly as a block breaker already does.
-        return !usesGroundBlockBreaking() && !config.getLeapConfig().enabled();
+        // Nov 9 - and so does a climbing pass: surface moves are forward-only too (no predecessor rules for them).
+        // Nov 10 - and so does an aquatic mob: the land leash counts land steps forward from the water.
+        return !usesGroundBlockBreaking()
+            && !config.getLeapConfig().enabled()
+            && !surfacePass
+            && !config.getAquaticConfig().leashed();
     }
 
     @Override
@@ -694,6 +941,10 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
 
         if (config.getLeapConfig().enabled() && node.getPosture() == PathPosture.STANDING) {
             count = appendLeapNeighbors(node, previous, neighbors, count);
+        }
+
+        if (surfacePass && node.getPosture() == PathPosture.STANDING) {
+            count = appendGroundToSurfaceNeighbors(node, previous, neighbors, count);
         }
 
         return count;
@@ -822,6 +1073,1107 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
         return null;
     }
 
+    // ---------------------------------------------------------------- surface climbing (Nov 9)
+
+    /*
+     * Nov 9 - WALLS AND CEILINGS. [stated] "we also want to control it so they aren't climbing on everything for no
+     * reason". Surface moves exist only during the CLIMBING PASS of a search (beginSurfacePass), which BLibPathFinder
+     * runs only when the mob's navigator allows climbing for this request AND the ordinary search could not reach the
+     * target, or reached a target above only by a long detour. The ordinary pass never reads anything below, so a mob
+     * without a surface config, and every search that can simply walk, costs exactly what it did before. A SURFACE node
+     * is a cell where the upright body box is clear, has nothing to stand on (that would be GROUND), and has a grip
+     * within reach beside it (a wall) or, for a ceiling climber, above it (a ceiling). One node per cell, not one per
+     * face: which face the body holds is worked out by the movement side from the real blocks every tick, so a node
+     * type per face would only multiply the search. A walls-only climber simply never accepts a cell that only a
+     * ceiling holds. A grip is ANY block with a collision shape - fences, bars, panes, glass, ice, every facade shape -
+     * except liquids, passable doors and blocks in blib:pathfinding/unclimbable. [stated] "they are expert climbers ...
+     * a fence or bars shouldnt stop them". The probe works on collision boxes, not whole cells, so a vertical slab or a
+     * sideways facade slope (stepped 2-pixel columns) grips by its real surface.
+     */
+
+    /**
+     * How far beyond the body a grip may be. Just over half a block, so a surface set half a block back - the far half
+     * of a vertical slab, a top slab overhead - still counts; the movement side closes that gap by pressing the body to
+     * it.
+     * <p>
+     * 🚨 Nov 11 - 0.55 -> 0.65. [tester] "difficulty even beginning and making the climbing transition onto gates with
+     * trapdoors". The climbing body is 0.6 wide in the middle of its block, so its side is 0.2 from the block's edge -
+     * and a fence gate, a fence post or an iron bar stands in the MIDDLE of the next block, 0.375 to 0.44 in: 0.575 to
+     * 0.64 away. At 0.55 every one of them was a hair out of reach, so a gate or a fence was not a thing that could be
+     * climbed at all, and a route up a gatehouse had nowhere to begin. The body's own reach (SurfaceClimbController) is
+     * kept above this one, as it must be.
+     * </p>
+     */
+    private static final double SURFACE_GRIP_REACH = 0.65;
+
+    /**
+     * How far above its back a body lying flat may hang from: anything in the block over it.
+     * <p>
+     * Nov 12 - [stated] "make sure they will be able to crawl over obstacles on the ceiling - fences walls blocks light
+     * fixtures models", "nothing should impede ceiling movement especially if its only 1-2 blocks tall or less". At the
+     * side reach (0.65) one kind of ceiling fitting was a dead end: something THIN fixed up against the ceiling - a
+     * closed trapdoor, a flat lamp, a plate a few pixels thick. It hangs too low for a flat body to pass in its own
+     * block (a flat body is 0.99 tall, the room left under a 3-pixel plate is 0.81), and its underside was too high to
+     * count as a hold from the block below (0.82 up, over a 0.65 reach). A ceiling covered in them had no route across
+     * it at all. A full block of reach makes the underside of anything in the block above a hold - and still stops
+     * short of an open ceiling two blocks up (1.01), so there is no second row of "holds" in mid-air under every roof.
+     * The body's own reach for a ceiling (SurfaceClimbController, 1.2) is already longer.
+     * </p>
+     */
+    private static final double SURFACE_CEILING_REACH = 1.0;
+
+    /** Extra cost for leaving the floor for a wall: a route that climbs must beat a walk by a clear margin. */
+    private static final float SURFACE_ATTACH_MALUS = 1.0f;
+
+    /** Extra cost for letting go and dropping from a wall or ceiling to the floor. */
+    private static final float SURFACE_LET_GO_MALUS = 0.5f;
+
+    /** Extra cost for a mantle over an overhanging lip (grab, hang, pull, vault): a big, slow move. */
+    private static final float SURFACE_MANTLE_MALUS = 3.0f;
+
+    /** The thickest overhanging lip a mantle pulls up over, in blocks. */
+    private static final int SURFACE_MANTLE_MAX_LIP_THICKNESS = 3;
+
+    private static final byte SURFACE_COMPUTED = 1;
+
+    private static final byte SURFACE_CLEAR = 2;
+
+    private static final byte SURFACE_WALL = 4;
+
+    private static final byte SURFACE_CEILING = 8;
+
+    /** Nov 9 - the FLAT body (crawl height) fits at this cell. */
+    private static final byte SURFACE_FLAT_CLEAR = 16;
+
+    /** Nov 9 - the flat body has a ceiling within reach above it. */
+    private static final byte SURFACE_FLAT_CEILING = 32;
+
+    /**
+     * 🚨 Nov 13 - the flat body, where the upright one does not fit, has a WALL beside it: the last stretch of a wall
+     * under a ceiling, for a body much taller upright than flat.
+     * <p>
+     * A climber goes from a wall to a ceiling one block at a time, each block a hold. A body two tall and one flat has
+     * its last upright hold two under the ceiling and its ceiling hold one under it: next to each other. A predalien -
+     * four tall, two flat - has its last upright hold FOUR under the ceiling and its ceiling hold TWO under: between
+     * them a block where the upright body does not fit and the flat one, one block short of the ceiling, had nothing
+     * that counted as a hold. No route ever joined its walls to its ceilings. In that gap the flat body is still
+     * pressed to the wall it came up, and that is a hold. The body already lies flat there by itself
+     * (SurfaceClimbController: it lies flat when the hold above has no room for it upright).
+     * </p>
+     * <p>
+     * ⚠ Only for a body at least two blocks taller upright than flat (see computeSurfaceCellBits): for every other
+     * climber the gap does not exist and nothing about its holds changes.
+     * </p>
+     */
+    private static final byte SURFACE_FLAT_WALL = 64;
+
+    /** True only while BLibPathFinder runs the climbing pass of a search. */
+    private boolean surfacePass;
+
+    /** {@return whether this mob's config lets it climb walls at all} */
+    public boolean canClimbSurfaces() {
+        return config.getSurfaceConfig().enabled();
+    }
+
+    /** {@return this mob's climbing rules} */
+    public PathSurfaceConfig getSurfaceConfig() {
+        return config.getSurfaceConfig();
+    }
+
+    /**
+     * Starts the climbing pass of a search: nodes from the ordinary pass are dropped (their costs belong to a different
+     * search), every block lookup cache is kept - the blocks have not changed between the two passes.
+     */
+    public void beginSurfacePass() {
+        beginSurfacePass(false);
+    }
+
+    /**
+     * Starts the climbing pass, optionally with the target itself a hold on a wall or ceiling.
+     *
+     * @param surfaceGoal true when the mob is going TO a hold (a xeno taking the ceiling above its prey), so the goal
+     *                    resolves to the nearest surface cell at the target instead of the floor under it
+     */
+    public void beginSurfacePass(boolean surfaceGoal) {
+        nodePool.reset();
+        surfacePass = true;
+        surfaceGoalPass = surfaceGoal;
+    }
+
+    /** True while the climbing pass is aiming at a hold rather than at the floor. */
+    private boolean surfaceGoalPass;
+
+    /** How far up or down from the requested cell a surface goal may be found. */
+    private static final int SURFACE_GOAL_SEARCH = 3;
+
+    /** {@return a surface node at or near this cell for a surface goal, or null} */
+    private @Nullable PathNode resolveSurfaceGoal(BlockPos targetPos) {
+        if (!surfacePass || !surfaceGoalPass) {
+            return null;
+        }
+
+        for (var i = 0; i <= SURFACE_GOAL_SEARCH * 2; i++) {
+            // 0, +1, -1, +2, -2 ... - the nearest hold to the requested cell wins.
+            var dy = (i + 1) / 2 * (i % 2 == 1 ? 1 : -1);
+            var x = targetPos.getX();
+            var y = targetPos.getY() + dy;
+            var z = targetPos.getZ();
+
+            if (isSurfaceCell(x, y, z) && !hasNodeSupport(x, y, z)) {
+                return getOrCreateSurfaceNode(x, y, z, 0.0f);
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * {@return whether a body anchored at this position is clinging rather than standing}: it fits there, has nothing
+     * under it, and has a grip this mob may use. A search starting here must climb - an ordinary search would just have
+     * it let go. Call after {@link #prepare} (or {@link #prepareAsync}) for the search it belongs to.
+     *
+     * @param pos the body's anchor cell
+     */
+    public boolean startsOnSurface(BlockPos pos) {
+        ensureCachesMatchThisSearch();
+
+        return isSurfaceCell(pos.getX(), pos.getY(), pos.getZ()) && !hasNodeSupport(pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    /** Ends the climbing pass. Always called, in a finally, by the pathfinder. */
+    public void endSurfacePass() {
+        // The climbing pass's nodes carry its costs and closed flags; a second search on this preparation (the ordinary
+        // fallback for a mob that started on a wall) must not inherit them. A finished path keeps its own node objects.
+        nodePool.reset();
+        surfacePass = false;
+        surfaceGoalPass = false;
+    }
+
+    private int getSurfaceNeighbors(PathNode node, @Nullable PathNode previous, PathNode[] neighbors) {
+        var count = 0;
+
+        for (var offset : CARDINAL_OFFSETS) {
+            count = appendNeighbor(neighbors, count, previous, surfaceStep(node, offset[0], 0, offset[1]));
+            count = appendNeighbor(neighbors, count, previous, surfaceCrest(node, offset[0], offset[1]));
+        }
+
+        count = appendNeighbor(neighbors, count, previous, surfaceStep(node, 0, 1, 0));
+        count = appendNeighbor(neighbors, count, previous, surfaceStep(node, 0, -1, 0));
+        var straightDrop = surfaceLetGo(node);
+        count = appendNeighbor(neighbors, count, previous, straightDrop);
+
+        // Nov 12 - through a railing it holds at the top of its climb (see the method).
+        for (var offset : CARDINAL_OFFSETS) {
+            count = appendNeighbor(neighbors, count, previous, surfaceThroughRailing(node, offset[0], offset[1]));
+        }
+
+        // Nov 12 - no straight drop from here (a fence under it, a ledge): the air to either side (see the method).
+        if (straightDrop == null) {
+            count = appendNeighbor(neighbors, count, previous, surfaceLetGoSideways(node, 1, 0));
+            count = appendNeighbor(neighbors, count, previous, surfaceLetGoSideways(node, -1, 0));
+            count = appendNeighbor(neighbors, count, previous, surfaceLetGoSideways(node, 0, 1));
+            count = appendNeighbor(neighbors, count, previous, surfaceLetGoSideways(node, 0, -1));
+        }
+
+        var surface = config.getSurfaceConfig();
+
+        // Nov 10 - every climber with a mantle depth, ceiling climbers included: the mantle and the crawl under a lip
+        // are both in the graph, and the search takes the shorter. Only from a hold on a WALL, which is where a mantle
+        // starts - a body already hanging from a ceiling crawls on along it, and leaving the mantle out there keeps
+        // ceiling-heavy searches (corridors, hive tunnels, the ceiling ambush) exactly as cheap as they were.
+        if (surface.mantleDepth() > 0 && (surfaceCellBits(node.getX(), node.getY(), node.getZ()) & SURFACE_WALL) != 0) {
+            for (var offset : CARDINAL_OFFSETS) {
+                count = appendNeighbor(neighbors, count, previous, surfaceMantle(node, previous, offset[0], offset[1]));
+            }
+        }
+
+        return count;
+    }
+
+    /**
+     * The floor-to-wall moves, added to a standing ground node's or a water node's neighbours during the climbing pass
+     * only: straight up the wall beside it, or sideways off a ledge onto a wall or ceiling (crossing a gap with no
+     * floor). From water only the move up counts in practice - the cells beside a swimmer are water, and a body in
+     * water is never a surface cell, so nothing climbs underwater.
+     */
+    private int appendGroundToSurfaceNeighbors(
+        PathNode node,
+        @Nullable PathNode previous,
+        PathNode[] neighbors,
+        int count
+    ) {
+        var x = node.getX();
+        var y = node.getY();
+        var z = node.getZ();
+
+        // ⚠ hasNodeSupport, NOT tryCreateGroundNode, for "is this walkable anyway": tryCreateGroundNode resets the
+        // pending traversal of a node this same expansion may already have handed out with its own cost.
+        if (isSurfaceCell(x, y + 1, z) && !hasNodeSupport(x, y + 1, z)) {
+            count = appendNeighbor(neighbors, count, previous, getOrCreateSurfaceNode(x, y + 1, z, SURFACE_ATTACH_MALUS));
+        }
+
+        for (var offset : CARDINAL_OFFSETS) {
+            var nx = x + offset[0];
+            var nz = z + offset[1];
+
+            if (
+                !isSurfaceCell(nx, y, nz)
+                    || hasNodeSupport(nx, y, nz)
+                    || !isSurfacePassageClear(x, y, z, offset[0], offset[1], nx, nz)
+            ) {
+                continue;
+            }
+
+            count = appendNeighbor(neighbors, count, previous, getOrCreateSurfaceNode(nx, y, nz, SURFACE_ATTACH_MALUS));
+        }
+
+        // Nov 9 - [stated] "xenos can climb down as well as they can climb up". Over the edge and DOWN onto the face
+        // below it: the top of a cliff, the lip of a pit or shaft. Without this a climber could only ever start a
+        // climb by going up, and a drop deeper than its safe fall had no way down at all. The body steps out over the
+        // edge first, so that cell must have room for it.
+        for (var offset : CARDINAL_OFFSETS) {
+            var nx = x + offset[0];
+            var nz = z + offset[1];
+
+            if (
+                !isSurfaceCell(nx, y - 1, nz)
+                    || hasNodeSupport(nx, y - 1, nz)
+                    || !isSurfaceBodyClear(nx, y, nz)
+                    || !isSurfacePassageClear(x, y, z, offset[0], offset[1], nx, nz)
+            ) {
+                continue;
+            }
+
+            count = appendNeighbor(neighbors, count, previous, getOrCreateSurfaceNode(nx, y - 1, nz, SURFACE_ATTACH_MALUS));
+        }
+
+        // Nov 12 - out through a railing on the edge of this floor, to the hold on its far side (see
+        // surfaceThroughRailing).
+        for (var offset : CARDINAL_OFFSETS) {
+            count = appendNeighbor(neighbors, count, previous, groundThroughRailing(node, offset[0], offset[1]));
+        }
+
+        return count;
+    }
+
+    /**
+     * 🚨 Nov 12 - THROUGH THE RAILING AT THE TOP OF A CLIMB. [stated] "if a fence is at the top of a climb or edge the
+     * xenomorph can just pass through its hitbox as if the fence isnt even there. Its implied it crawls over it. It
+     * still shouldn't do this in all situations though because it still needs to be able to scale fences for example
+     * fence walls etc. Its just if theres a fences at the very top of what its scaling." And, asked about a fence on
+     * flat ground with floor on both sides: "No, only railings on an edge".
+     * <p>
+     * Every other way past a railing depends on something outside the climber's control: the vault needs two blocks of
+     * open air over the fence, the crawl under an eave needs a roof of the right shape, the dig needs a block that may
+     * be broken (not in a protected chunk, not of a material xenomorphs cannot break). [log, 0.3.12w and x] a
+     * watchtower whose railing had the next floor half a block above its top, and one under a roof with its hatch
+     * plugged: both sealed boxes, session after session.
+     * </p>
+     * <p>
+     * The move: from a hold on a WALL with no floor under it, when the block it holds at its own level is a railing - a
+     * fence, wall, closed gate, pane or bars with nothing else in its column for the body's height - straight through
+     * that block to the far side: the floor there at the railing's level, or the first floor below it (the top row of a
+     * fence wall; the rows under it are still climbed, they have fence above them). A fence standing on ground the
+     * climber could walk up to is never this: there is floor under the block in front of it.
+     * </p>
+     * <p>
+     * Where the far floor is level with the railing the move works both ways ({@link #groundThroughRailing}), so the
+     * search back from a target (twoWayMovesOnly) can leave a railed platform by it.
+     * </p>
+     */
+    private @Nullable PathNode surfaceThroughRailing(PathNode from, int dx, int dz) {
+        var x = from.getX();
+        var y = from.getY();
+        var z = from.getZ();
+
+        // (review pass) not for a mob fences do not stop at all: its ordinary steps already go straight across.
+        if (
+            config.canWalkOverFences()
+                || entityWidth() > 1.0
+                || hasNodeSupport(x, y, z)
+                || !isUprightWallHold(x, y, z)
+                || !isRailing(x + dx, y, z + dz)
+        ) {
+            return null;
+        }
+
+        var farX = x + 2 * dx;
+        var farZ = z + 2 * dz;
+        var maxDrop = twoWayMovesOnly ? 0 : config.getSurfaceConfig().maxLetGoDrop();
+
+        for (var drop = 0; drop <= maxDrop; drop++) {
+            var landingY = y - drop;
+
+            if (!isSurfaceBodyClear(farX, landingY, farZ)) {
+                return null;
+            }
+
+            if (hasNodeSupport(farX, landingY, farZ)) {
+                var landing = tryCreateGroundNode(farX, landingY, farZ, PathPosture.STANDING);
+
+                if (landing != null) {
+                    landing.setPendingTraversal(landing.getPendingCostMalus() + SURFACE_RAILING_MALUS);
+                }
+
+                return landing;
+            }
+        }
+
+        return null;
+    }
+
+    /** The same railing the other way: from the floor it edges, through it, to the hold on its outer face. */
+    private @Nullable PathNode groundThroughRailing(PathNode from, int dx, int dz) {
+        if (!surfacePass || config.canWalkOverFences() || entityWidth() > 1.0 || from.getPosture() != PathPosture.STANDING) {
+            return null;
+        }
+
+        var x = from.getX();
+        var y = from.getY();
+        var z = from.getZ();
+        var farX = x + 2 * dx;
+        var farZ = z + 2 * dz;
+
+        if (!isRailing(x + dx, y, z + dz) || hasNodeSupport(farX, y, farZ) || !isUprightWallHold(farX, y, farZ)) {
+            return null;
+        }
+
+        return getOrCreateSurfaceNode(farX, y, farZ, SURFACE_RAILING_MALUS);
+    }
+
+    /** {@return whether the body can hold a wall here standing upright} (not a hold that only takes a flat body). */
+    private boolean isUprightWallHold(int x, int y, int z) {
+        var bits = surfaceCellBits(x, y, z);
+
+        return (bits & SURFACE_CLEAR) != 0 && (bits & SURFACE_WALL) != 0;
+    }
+
+    /**
+     * {@return whether the block here is a railing a climber may pass through}: a thin barrier with a collision shape
+     * (an open gate has none and is simply walked through), and nothing but itself in this column for the height of the
+     * body - so never a lower row of a fence wall, which has fence above it.
+     */
+    private boolean isRailing(int x, int y, int z) {
+        var state = blockAccessor.getBlockState(x, y, z);
+
+        if (!isThinBarrier(state) || blockAccessor.getCollisionShape(state, x, y, z).isEmpty()) {
+            return false;
+        }
+
+        var body = entityBox(nodeCenterX(x), y, nodeCenterZ(z), climbWidth(), entityHeight());
+        var top = (int) Math.floor(y + entityHeight() - COLLISION_EPSILON);
+
+        for (var cellY = y + 1; cellY <= top; cellY++) {
+            var above = blockAccessor.getBlockState(x, cellY, z);
+
+            if (above.isAir()) {
+                continue;
+            }
+
+            for (var box : blockAccessor.getCollisionShape(above, x, cellY, z).toAabbs()) {
+                if (body.intersects(box.move(x, cellY, z))) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * {@return whether this block is one of the thin barriers that make a railing}: a fence, a wall, a fence gate, a
+     * glass pane or iron bars (panes and bars are the same block class). Shared with SurfaceClimbController, which
+     * checks the block again before it carries a body through.
+     */
+    public static boolean isThinBarrier(BlockState state) {
+        if (state.isAir()) {
+            return false;
+        }
+
+        var block = state.getBlock();
+
+        return block instanceof net.minecraft.world.level.block.FenceBlock
+            || block instanceof net.minecraft.world.level.block.WallBlock
+            || block instanceof net.minecraft.world.level.block.FenceGateBlock
+            || block instanceof net.minecraft.world.level.block.IronBarsBlock;
+    }
+
+    /** What passing through a railing costs: little - it is the way a climber is meant to take. */
+    private static final float SURFACE_RAILING_MALUS = 0.5f;
+
+    /**
+     * One step along a wall or ceiling - sideways, up or down - from a surface node. A step that ends where the body
+     * can stand (beside it or one below) becomes that ground node: the climb is over.
+     */
+    private @Nullable PathNode surfaceStep(PathNode from, int dx, int dy, int dz) {
+        var x = from.getX() + dx;
+        var y = from.getY() + dy;
+        var z = from.getZ() + dz;
+
+        // Nov 11 - a sideways step must be able to get THROUGH (see isSurfacePassageClear).
+        if ((dx != 0 || dz != 0) && !isSurfacePassageClear(from.getX(), y, from.getZ(), dx, dz, x, z)) {
+            return surfaceStepByDigging(x, y, z, dy);
+        }
+
+        if (dy <= 0) {
+            var ground = tryCreateGroundNode(x, y, z, PathPosture.STANDING);
+
+            if (ground != null) {
+                return ground;
+            }
+
+            // Nov 9 - straight off the wall into a crawl-height opening: a vent or a hole high up a wall. The body lies
+            // flat for the move in and is crawling once inside.
+            if (dy == 0 && usesCrawling() && !twoWayMovesOnly) {
+                var crawl = tryCreateGroundNode(x, y, z, PathPosture.CRAWLING);
+
+                if (crawl != null) {
+                    return crawl;
+                }
+            }
+        }
+
+        return isSurfaceCell(x, y, z) ? getOrCreateSurfaceNode(x, y, z, 0.0f) : surfaceStepByDigging(x, y, z, dy);
+    }
+
+    /**
+     * 🚨 Nov 12 - A CLIMBER THAT MAY DIG, DIGS WHERE IT CLIMBS. [tester] the marine on a tower's top platform, its
+     * ladder hatch plugged with a dirt block: xenomorphs "bunch up and crowd underneath where the dirt block was placed
+     * ... even that they don't even try to break". [log] 54 searches from right under it, every one ending on the
+     * ladder's top rung, one block below the plug.
+     * <p>
+     * The planner broke blocks on a level walk and on a step up a slope - both moves of a body on a FLOOR. A body on a
+     * wall or a ladder had no move that breaks anything: the block over its head, or the fence beside the hold it hung
+     * from, was simply the end of the route. A climbing step into a block that is in the way (up, down or sideways) can
+     * now be a step that breaks it, by the same rules a level dig obeys (what may be broken, how many blocks, the
+     * hive's own walls, protected ground): onto a floor if there is one there, or into a hold if - once it is open -
+     * there is something beside it to hold, which for a hatch is the floor all round it.
+     * </p>
+     * <p>
+     * Only in a search that may dig (the server-thread chase that has already found no way without). A search that may
+     * not - every background search, and the look for a way over before a dig - never sees these steps.
+     * </p>
+     */
+    private @Nullable PathNode surfaceStepByDigging(int x, int y, int z, int dy) {
+        if (!surfacePass || twoWayMovesOnly || !usesGroundBlockBreaking()) {
+            return null;
+        }
+
+        var candidate = memoizedGroundBlockBreakCandidate(x, y, z, PathPosture.STANDING);
+
+        if (candidate == null || candidate.plan().isEmpty()) {
+            return null;
+        }
+
+        if (dy <= 0 && hasNodeSupport(x, y, z)) {
+            var ground = getOrCreateGroundNode(x, y, z, PathPosture.STANDING);
+            ground.setPendingTraversal(candidate.costMalus(), candidate.plan());
+            markFeatureUsed(PathfindingFeature.BLOCK_BREAKING);
+
+            return ground;
+        }
+
+        var body = entityBox(nodeCenterX(x), y, nodeCenterZ(z), climbWidth(), entityHeight());
+
+        if ((probeSurfaceGrips(body, true, false) & SURFACE_WALL) == 0) {
+            return null;
+        }
+
+        var hold = getOrCreateSurfaceNode(x, y, z, 0.0f);
+        hold.setPendingTraversal(candidate.costMalus(), candidate.plan());
+        markFeatureUsed(PathfindingFeature.BLOCK_BREAKING);
+
+        return hold;
+    }
+
+    /**
+     * 🚨 Nov 12 - STEPPING OFF A HOLD INTO THE AIR BESIDE IT, AND DROPPING. [stated] "its not as easy as breaking the
+     * fences either because what if it happens in a protected chunk or a material xenos cant break. They need to be
+     * able to get past these damned fences."
+     * <p>
+     * A railing under a roof. With a block and a half between the fence's top and the roof, only a body lying flat fits
+     * through - and that the routes already had: up the outside, on to the underside of the eave, in over the fence.
+     * What they did not have was the way DOWN from there. Letting go only ever dropped straight down, in the hold's own
+     * block; over a railing that block has the fence in it, and under a roof that climbs away inward (any roof of
+     * stairs) the next block in has nothing within reach to hold. So the route ended in the air above the fence, the
+     * railing was a sealed box to the planner, and "searched back from the target - nothing leads from it to here" was
+     * the honest answer.
+     * </p>
+     * <p>
+     * From a hold, where there is no straight drop: the block beside it, if the whole body fits there and it is neither
+     * a hold nor a floor (those are ordinary steps), is somewhere to step off into - and fall, to the first floor below
+     * it, within the same limit as any other drop. One-way, like every drop.
+     * </p>
+     */
+    private @Nullable PathNode surfaceLetGoSideways(PathNode from, int dx, int dz) {
+        if (twoWayMovesOnly) {
+            return null;
+        }
+
+        var x = from.getX() + dx;
+        var z = from.getZ() + dz;
+        var top = from.getY();
+
+        if (!isSurfaceBodyClear(x, top, z) || isSurfaceCell(x, top, z) || hasNodeSupport(x, top, z)) {
+            return null;
+        }
+
+        if (!isSurfacePassageClear(from.getX(), top, from.getZ(), dx, dz, x, z)) {
+            return null;
+        }
+
+        var maxDrop = config.getSurfaceConfig().maxLetGoDrop();
+
+        for (var drop = 1; drop <= maxDrop; drop++) {
+            var y = top - drop;
+
+            if (!isSurfaceBodyClear(x, y, z)) {
+                return null;
+            }
+
+            if (hasNodeSupport(x, y, z)) {
+                if (drop < 2) {
+                    return null; // one block down and one across is a step, and the steps did not offer it
+                }
+
+                var landing = tryCreateGroundNode(x, y, z, PathPosture.STANDING);
+
+                if (landing != null) {
+                    landing.setPendingTraversal(landing.getPendingCostMalus() + SURFACE_LET_GO_MALUS + SURFACE_STEP_OFF_MALUS);
+                }
+
+                return landing;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * What stepping off sideways costs on top of an ordinary drop: the straight drop, where there is one, is preferred.
+     */
+    private static final float SURFACE_STEP_OFF_MALUS = 0.5f;
+
+    /**
+     * Over the top: from the last hold below a wall's top edge, up one and onto the top of the wall. The body rises in
+     * its own column first, so that column must be clear one block up.
+     */
+    private @Nullable PathNode surfaceCrest(PathNode from, int dx, int dz) {
+        var x = from.getX();
+        var y = from.getY() + 1;
+        var z = from.getZ();
+
+        if (!isSurfaceBodyClear(x, y, z)) {
+            return null;
+        }
+
+        // Nov 11 - and across onto the top: nothing thin standing on the edge between them (isSurfacePassageClear).
+        if (!isSurfacePassageClear(x, y, z, dx, dz, x + dx, z + dz)) {
+            return null;
+        }
+
+        var top = tryCreateGroundNode(x + dx, y, z + dz, PathPosture.STANDING);
+
+        return top != null || twoWayMovesOnly ? top : surfaceOverAndDown(from, dx, dz);
+    }
+
+    /**
+     * 🚨 Nov 11 - OVER A WALL WITH NO TOP TO STAND ON, AND DOWN THE FAR SIDE. [stated] "build that move".
+     * <p>
+     * A wall of trapdoor boards, fences, panes or bars is too thin to stand on: cresting it found no top, so to the
+     * planner there was no way over it at all - a parapet two boards high all the way round was a sealed box, and the
+     * routes that did exist only went through the gaps where it happened to be lower. From the last hold under the
+     * wall's top it now goes up, across over the top, and down the far side to the first place there is floor: a
+     * standing node, or - where the wall's own board takes up the edge of that floor - a hold on its inner face, from
+     * which it steps off onto the floor like any other.
+     * </p>
+     * <p>
+     * Only OVER something: at the hold's own level the way across must be shut (that is the wall). Otherwise this would
+     * be "jump off sideways" from every hold with open air beside it. And only as far down as it would let go and drop
+     * anyway ({@code maxLetGoDrop}), with the whole fall clear.
+     * </p>
+     * <p>
+     * Where the far side is depends on where in its block the wall stands. A board on a block's EDGE leaves the next
+     * block itself free: that is the far side. A fence, a pane or a bar stands in the MIDDLE of the next block and
+     * fills it, so the far side is the block beyond - two across, which a hop still carries.
+     * </p>
+     * The body side is SurfaceClimbController's vault over.
+     */
+    private @Nullable PathNode surfaceOverAndDown(PathNode from, int dx, int dz) {
+        var holdY = from.getY();
+        var topY = holdY + 1;
+        var x = from.getX() + dx;
+        var z = from.getZ() + dz;
+        var wallFillsNextBlock = !isSurfaceBodyClear(x, holdY, z);
+
+        if (!wallFillsNextBlock && isSurfacePassageClear(from.getX(), holdY, from.getZ(), dx, dz, x, z)) {
+            return null; // nothing is in the way at the hold's own level: not a wall being climbed over
+        }
+
+        if (!isSurfaceBodyClear(x, topY, z)) {
+            return null;
+        }
+
+        if (wallFillsNextBlock) {
+            // On over the block the wall stands in, to the one beyond it.
+            if (!isSurfacePassageClear(x, topY, z, dx, dz, x + dx, z + dz) || !isSurfaceBodyClear(x + dx, topY, z + dz)) {
+                return null;
+            }
+
+            x += dx;
+            z += dz;
+        }
+
+        var maxDrop = config.getSurfaceConfig().maxLetGoDrop();
+
+        for (var drop = 1; drop <= maxDrop; drop++) {
+            var y = topY - drop;
+
+            if (!isSurfaceBodyClear(x, y, z)) {
+                return null; // something in the fall
+            }
+
+            if (!hasNodeSupport(x, y, z)) {
+                continue;
+            }
+
+            var landing = tryCreateGroundNode(x, y, z, PathPosture.STANDING);
+
+            if (landing != null) {
+                landing.setPendingTraversal(landing.getPendingCostMalus() + SURFACE_LET_GO_MALUS);
+                return landing;
+            }
+
+            return isSurfaceCell(x, y, z) ? getOrCreateSurfaceNode(x, y, z, SURFACE_LET_GO_MALUS) : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * 🚨 Nov 11 - {@return whether the climbing body can pass sideways out of one cell into the next at this height}
+     * <p>
+     * [tester, video + climb reports, 0.3.12t] "climbing walls made of trapdoors ... they misread their jumping" at the
+     * top. A watchtower walled with OPEN TRAPDOORS - upright boards three sixteenths of a block thick, standing on the
+     * very edge of their block. Every drone hopped at the board from outside, hit it, fell, hopped again: "hop onto the
+     * top ... failed 3 times". Lower down they were "blocked short" of a floor on the far side of a whole wall of them.
+     * </p>
+     * <p>
+     * The climbing body is checked 0.6 wide in the middle of its cell, which leaves 0.2 of the cell free on every side
+     * - and a board 0.1875 thick on a cell's edge sits entirely inside that margin. Both cells were "clear", each on
+     * its own, with the board between them belonging to neither check: the planner stepped, crested and mantled
+     * straight through trapdoor walls (and would through any thin plate on an edge). The body's own width is now also
+     * checked HALFWAY between the two cells, where it overlaps both checks, so the three together cover the whole move.
+     * Walking never had this: a walking body is checked as wide as its whole cell.
+     * </p>
+     *
+     * @param x   the cell being left
+     * @param y   the height the move across happens at
+     * @param z   the cell being left
+     * @param dx  the step across, -1, 0 or 1
+     * @param dz  the step across, -1, 0 or 1
+     * @param toX the cell being entered
+     * @param toZ the cell being entered
+     */
+    private boolean isSurfacePassageClear(int x, int y, int z, int dx, int dz, int toX, int toZ) {
+        // Lying flat if the upright body does not fit at either end (a crawl along a ceiling), upright otherwise.
+        var height = isSurfaceBodyClear(x, y, z) && isSurfaceBodyClear(toX, y, toZ) ? entityHeight() : surfaceFlatHeight();
+
+        // ⚠ From a little above the floor of the move: a carpet, a layer of snow or a low sill on the edge of a top is
+        // stepped over (the hop onto a top clears as much), and must not read as a wall.
+        return isEntityBoxClear(
+            nodeCenterX(x) + dx * 0.5,
+            y + SURFACE_PASSAGE_SILL,
+            nodeCenterZ(z) + dz * 0.5,
+            climbWidth(),
+            height - SURFACE_PASSAGE_SILL
+        );
+    }
+
+    /** The height (in blocks) of what a climbing move across steps over without it counting as in the way. */
+    private static final double SURFACE_PASSAGE_SILL = 0.3;
+
+    /**
+     * Letting go: the floor straight below, two or more blocks down and no deeper than the config allows, with the
+     * whole fall clear. (One block down is an ordinary step.)
+     */
+    private @Nullable PathNode surfaceLetGo(PathNode from) {
+        if (twoWayMovesOnly) {
+            return null;
+        }
+
+        var x = from.getX();
+        var z = from.getZ();
+        var maxDrop = config.getSurfaceConfig().maxLetGoDrop();
+
+        // Nov 9 - letting go turns a flat body upright again, so it may only let go where the upright body fits.
+        if (!isSurfaceBodyClear(x, from.getY(), z)) {
+            return null;
+        }
+
+        for (var drop = 1; drop <= maxDrop; drop++) {
+            var y = from.getY() - drop;
+
+            if (hasNodeSupport(x, y, z) && isSurfaceBodyClear(x, y, z)) {
+                if (drop < 2) {
+                    return null;
+                }
+
+                var landing = tryCreateGroundNode(x, y, z, PathPosture.STANDING);
+
+                if (landing != null) {
+                    landing.setPendingTraversal(landing.getPendingCostMalus() + SURFACE_LET_GO_MALUS);
+                }
+
+                return landing;
+            }
+
+            if (!isSurfaceBodyClear(x, y, z)) {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The mantle, for a walls-only climber stopped under an overhanging lip: swing out sideways under the lip (the
+     * hang), rise beside its outer face once clear of it (the pull) and step back onto its top (the vault). [stated] a
+     * lip "up to 2 blocks deep, no more" - {@link PathSurfaceConfig#mantleDepth}. A deeper overhang is a deliberate
+     * hard counter.
+     */
+    private @Nullable PathNode surfaceMantle(PathNode from, @Nullable PathNode previous, int ox, int oz) {
+        var x = from.getX();
+        var y = from.getY();
+        var z = from.getZ();
+
+        if (twoWayMovesOnly || isSurfaceBodyClear(x, y + 1, z)) {
+            return null; // nothing overhead: an ordinary climb, not a lip
+        }
+
+        var depth = config.getSurfaceConfig().mantleDepth();
+
+        for (var k = 1; k <= depth; k++) {
+            var hangX = x + ox * k;
+            var hangZ = z + oz * k;
+
+            if (
+                !isSurfaceBodyClear(hangX, y, hangZ)
+                    || !isSurfacePassageClear(hangX - ox, y, hangZ - oz, ox, oz, hangX, hangZ)
+            ) {
+                return null; // the swing out is blocked
+            }
+
+            if (!isSurfaceBodyClear(hangX, y + 1, hangZ)) {
+                continue; // still under the lip
+            }
+
+            // Past the lip: pull up beside it, then step back onto its top.
+            var maxRise = (int) Math.ceil(entityHeight()) + SURFACE_MANTLE_MAX_LIP_THICKNESS;
+
+            for (var rise = 1; rise <= maxRise; rise++) {
+                var riseY = y + rise;
+
+                if (!isSurfaceBodyClear(hangX, riseY, hangZ)) {
+                    return null;
+                }
+
+                var landingX = hangX - ox;
+                var landingZ = hangZ - oz;
+
+                if (!hasNodeSupport(landingX, riseY, landingZ)) {
+                    continue;
+                }
+
+                // Nov 11 - the step back onto the top is a move across like any other: nothing thin on the edge.
+                if (!isSurfacePassageClear(hangX, riseY, hangZ, -ox, -oz, landingX, landingZ)) {
+                    return null;
+                }
+
+                if (isParentNode(previous, landingX, riseY, landingZ, TerrainType.GROUND, PathPosture.STANDING)) {
+                    return null;
+                }
+
+                var landing = tryCreateGroundNode(landingX, riseY, landingZ, PathPosture.STANDING);
+
+                if (landing == null) {
+                    continue;
+                }
+
+                landing.setPendingTraversal(landing.getPendingCostMalus() + SURFACE_MANTLE_MALUS);
+                landing.setPendingMantle(nodeCenterX(hangX), y, nodeCenterZ(hangZ));
+
+                return landing;
+            }
+
+            return null;
+        }
+
+        return null; // deeper than the mantle reaches
+    }
+
+    private PathNode getOrCreateSurfaceNode(int x, int y, int z, float costMalus) {
+        var node = nodePool.getOrCreate(x, y, z, TerrainType.SURFACE, PathPosture.STANDING);
+        node.setPendingTraversal(costMalus);
+
+        return node;
+    }
+
+    /** {@return whether the body can cling at this cell}: body clear and a usable grip (a ceiling only if allowed). */
+    private boolean isSurfaceCell(int x, int y, int z) {
+        var bits = surfaceCellBits(x, y, z);
+
+        if ((bits & SURFACE_CLEAR) != 0 && (bits & SURFACE_WALL) != 0) {
+            return true; // a wall, held upright
+        }
+
+        if (!config.getSurfaceConfig().ceilings()) {
+            return false;
+        }
+
+        // A ceiling: held flat when the mob can lie flat, upright otherwise (computeSurfaceCellBits sets one or the
+        // other).
+        // Nov 13 - or, for a tall body, flat against the wall on its way up to one (SURFACE_FLAT_WALL).
+        return ((bits & SURFACE_CLEAR) != 0 && (bits & SURFACE_CEILING) != 0)
+            || ((bits & SURFACE_FLAT_CLEAR) != 0 && (bits & (SURFACE_FLAT_CEILING | SURFACE_FLAT_WALL)) != 0);
+    }
+
+    /**
+     * {@return whether the upright body fits at this cell}
+     * <p>
+     * ⭐ PERF - the box clearance alone, from its own cache. Going through the surface bits would also run the grip
+     * scan, and the let-go column scan, the crest and the mantle only ever ask about room - often for cells nothing
+     * will ever hold on to.
+     * </p>
+     */
+    private boolean isSurfaceBodyClear(int x, int y, int z) {
+        return isEntityBoxClear(nodeCenterX(x), y, nodeCenterZ(z), climbWidth(), entityHeight());
+    }
+
+    /**
+     * The body's width while it climbs, in blocks: at most {@value #CLIMB_BODY_WIDTH}.
+     * <p>
+     * 🚨 Nov 10 - lesson taken from AzureCortex (Ovomorphosis's pathfinder, MIT): its crawlers test every climbing
+     * position with a slim body - half-width capped at 0.3 - and get over window sills, stair lips and doorframes that
+     * stopped ours. Ours tested the footprint, which is never under a full block, so a body pressed to a wall touched
+     * the wall itself and every half-slab, stair or frame that stood a pixel into its cell: past a lip like the jungle
+     * temple's there was no climbing cell at all. A climbing body is pressed flat to the face and narrow; the live box
+     * narrows to the same width while it holds on (the mob's own job, see SurfaceClimbState), so plan and body agree.
+     * </p>
+     */
+    private double climbWidth() {
+        // Only for a body that fits a single block. A large body (a praetorian, a queen) keeps its own width on a wall:
+        // narrowing it would let it climb through gaps a third of its size.
+        return config.getEntityWidth() <= SLIM_CLIMB_MAX_WIDTH ? CLIMB_BODY_WIDTH : entityWidth();
+    }
+
+    /** The width a climbing body that fits one block is narrowed to, in blocks. */
+    public static final double CLIMB_BODY_WIDTH = 0.6;
+
+    /** Bodies up to this wide (in blocks) climb narrowed; wider ones keep their width. */
+    public static final double SLIM_CLIMB_MAX_WIDTH = 1.0;
+
+    private byte surfaceCellBits(int x, int y, int z) {
+        var key = packBlockKey(x, y, z);
+        var cached = surfaceCellCache.get(key);
+
+        if (cached != 0) {
+            return cached;
+        }
+
+        var bits = computeSurfaceCellBits(x, y, z);
+        surfaceCellCache.put(key, bits);
+
+        return bits;
+    }
+
+    /**
+     * The surface bits for one cell.
+     * <p>
+     * Nov 9 - [stated] slim climbing box. A wall is held with the ordinary upright body. A ceiling is held with the
+     * FLAT body - the crawl height, which is the body's thickness lying down - when the mob can crawl at all, because
+     * that is what the body becomes under a ceiling (its live box shrinks to it too), and hanging the full upright box
+     * from a ceiling both blocked gaps the body visibly fits and left a 2-block box dangling under it to soak up shots.
+     * A mob without a crawl hangs from ceilings with its upright box, as before.
+     * </p>
+     */
+    private byte computeSurfaceCellBits(int x, int y, int z) {
+        var centerX = nodeCenterX(x);
+        var centerZ = nodeCenterZ(z);
+        var width = climbWidth();
+        var height = entityHeight();
+        var wantCeiling = config.getSurfaceConfig().ceilings();
+        var flatHeight = surfaceFlatHeight();
+        var flatCeiling = wantCeiling && flatHeight < height;
+        var bits = SURFACE_COMPUTED;
+
+        // Nov 12 - and not through what holds or hurts a body without stopping it: a cobweb (a climber in one moves at
+        // a
+        // twentieth of its speed and is soon judged stuck), powder snow, a berry bush, fire ([video, the city] every
+        // warrior climbing the building's corner over the burning ground floor was alight the whole way up).
+        if (isSurfaceHazard(centerX, y, centerZ, width, flatHeight)) {
+            return (byte) bits;
+        }
+
+        var uprightHazard = flatHeight < height && isSurfaceHazard(centerX, y, centerZ, width, height);
+
+        // The body: liquids count as blocked here (allowLiquids false), so nothing climbs underwater.
+        if (!uprightHazard && isEntityBoxClear(centerX, y, centerZ, width, height)) {
+            bits |= SURFACE_CLEAR;
+            // Upright: walls always; the ceiling too when there is no flat body to hang it with.
+            bits |= probeSurfaceGrips(entityBox(centerX, y, centerZ, width, height), true, wantCeiling && !flatCeiling);
+        }
+
+        if (flatCeiling && isEntityBoxClear(centerX, y, centerZ, width, flatHeight)) {
+            bits |= SURFACE_FLAT_CLEAR;
+
+            if ((probeSurfaceGrips(entityBox(centerX, y, centerZ, width, flatHeight), false, true) & SURFACE_CEILING) != 0) {
+                bits |= SURFACE_FLAT_CEILING;
+            }
+
+            // Nov 13 - see SURFACE_FLAT_WALL: flat against the wall, where the upright body is under something.
+            if (
+                (bits & SURFACE_CLEAR) == 0
+                    && Math.ceil(height) - Math.ceil(flatHeight) >= 2.0
+                    && (probeSurfaceGrips(entityBox(centerX, y, centerZ, width, flatHeight), true, false) & SURFACE_WALL) != 0
+            ) {
+                bits |= SURFACE_FLAT_WALL;
+            }
+        }
+
+        return (byte) bits;
+    }
+
+    /**
+     * {@return whether a climbing body this tall, in this block, would be in a cobweb, powder snow, a berry bush or
+     * fire}
+     */
+    private boolean isSurfaceHazard(double centerX, int y, double centerZ, double bodyWidth, double bodyHeight) {
+        // Every block the body is in: one column for the narrow climbing body, four for a crusher's.
+        var half = bodyWidth / 2.0;
+        var minX = (int) Math.floor(centerX - half + COLLISION_EPSILON);
+        var maxX = (int) Math.floor(centerX + half - COLLISION_EPSILON);
+        var minZ = (int) Math.floor(centerZ - half + COLLISION_EPSILON);
+        var maxZ = (int) Math.floor(centerZ + half - COLLISION_EPSILON);
+        var top = (int) Math.floor(y + bodyHeight - COLLISION_EPSILON);
+
+        for (var cellX = minX; cellX <= maxX; cellX++) {
+            for (var cellZ = minZ; cellZ <= maxZ; cellZ++) {
+                for (var cellY = y; cellY <= top; cellY++) {
+                    var state = blockAccessor.getBlockState(cellX, cellY, cellZ);
+
+                    if (state.isAir()) {
+                        continue;
+                    }
+
+                    if (
+                        state.is(net.minecraft.world.level.block.Blocks.COBWEB)
+                            || state.is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)
+                            || state.is(net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH)
+                            || state.is(net.minecraft.tags.BlockTags.FIRE)
+                    ) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** {@return the body's height when lying flat (its crawl height), or its upright height when it cannot crawl} */
+    private double surfaceFlatHeight() {
+        if (!usesCrawling()) {
+            return entityHeight();
+        }
+
+        // Nov 13 - a mob whose flat body is taller than its crawl height says so (PathSurfaceConfig.withFlatHeight).
+        var stated = config.getSurfaceConfig().flatHeight();
+
+        return Math.min(entityHeight(), stated > 0.0 ? stated : entityHeight(PathPosture.CRAWLING));
+    }
+
+    /**
+     * One scan of the cells around a body box, testing every collision box against thin probes - one per side (reaching
+     * round the corners) and one above, each {@link #SURFACE_GRIP_REACH} deep. The floor below is never a grip;
+     * standing on it is GROUND. {@return SURFACE_WALL and/or SURFACE_CEILING}
+     */
+    private int probeSurfaceGrips(AABB body, boolean wantWall, boolean wantCeiling) {
+        var reach = SURFACE_GRIP_REACH;
+
+        // ⚠ The side probes reach round the body's corners too. Without that a cell diagonal to the end of a wall had
+        // no
+        // grip, so a climber could never get round an outside corner: two faces of one pillar were separate walls.
+        var west = new AABB(body.minX - reach, body.minY, body.minZ - reach, body.minX, body.maxY, body.maxZ + reach);
+        var east = new AABB(body.maxX, body.minY, body.minZ - reach, body.maxX + reach, body.maxY, body.maxZ + reach);
+        var north = new AABB(body.minX - reach, body.minY, body.minZ - reach, body.maxX + reach, body.maxY, body.minZ);
+        var south = new AABB(body.minX - reach, body.minY, body.maxZ, body.maxX + reach, body.maxY, body.maxZ + reach);
+        var ceiling = new AABB(body.minX, body.maxY, body.minZ, body.maxX, body.maxY + SURFACE_CEILING_REACH, body.maxZ);
+
+        var minX = (int) Math.floor(body.minX - (wantWall ? reach : 0.0d));
+        var maxX = (int) Math.floor(body.maxX + (wantWall ? reach : 0.0d) - COLLISION_EPSILON);
+        var minY = (int) Math.floor(wantWall ? body.minY : body.maxY);
+        var maxY = (int) Math.floor(body.maxY + (wantCeiling ? SURFACE_CEILING_REACH : 0.0d) - COLLISION_EPSILON);
+        var minZ = (int) Math.floor(body.minZ - (wantWall ? reach : 0.0d));
+        var maxZ = (int) Math.floor(body.maxZ + (wantWall ? reach : 0.0d) - COLLISION_EPSILON);
+
+        var wall = false;
+        var ceilingGrip = false;
+
+        for (var cx = minX; cx <= maxX; cx++) {
+            for (var cy = minY; cy <= maxY; cy++) {
+                for (var cz = minZ; cz <= maxZ; cz++) {
+                    var state = blockAccessor.getBlockState(cx, cy, cz);
+
+                    if (state.isAir() || blockAccessor.isLiquid(state) || isDoorPassable(state)) {
+                        continue;
+                    }
+
+                    if (state.is(BLibBlockTags.UNCLIMBABLE)) {
+                        continue;
+                    }
+
+                    // (review pass) "as if the fence isnt even there": for a mob fences do not stop, a fence is not
+                    // something to hold either - or it could be routed up a fence it is standing inside.
+                    if (config.canWalkOverFences() && isFenceOrGate(state)) {
+                        continue;
+                    }
+
+                    var shape = blockAccessor.getCollisionShape(state, cx, cy, cz);
+
+                    if (shape.isEmpty()) {
+                        continue;
+                    }
+
+                    for (var box : shape.toAabbs()) {
+                        var placed = box.move(cx, cy, cz);
+
+                        if (
+                            wantWall
+                                && !wall
+                                && (placed.intersects(west)
+                                    || placed.intersects(east)
+                                    || placed.intersects(north)
+                                    || placed.intersects(south))
+                        ) {
+                            wall = true;
+                        }
+
+                        if (wantCeiling && !ceilingGrip && placed.intersects(ceiling)) {
+                            ceilingGrip = true;
+                        }
+                    }
+
+                    if ((wall || !wantWall) && (ceilingGrip || !wantCeiling)) {
+                        return (wall ? SURFACE_WALL : 0) | (ceilingGrip ? SURFACE_CEILING : 0);
+                    }
+                }
+            }
+        }
+
+        return (wall ? SURFACE_WALL : 0) | (ceilingGrip ? SURFACE_CEILING : 0);
+    }
+
     private int getWaterNeighbors(PathNode node, @Nullable PathNode previous, PathNode[] neighbors) {
         var count = appendWaterNeighbors(node, previous, neighbors, 0, CARDINAL_OFFSETS);
 
@@ -833,11 +2185,46 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             count = appendWaterVerticalNeighbors(node, previous, neighbors, count);
         }
 
+        // Nov 10 - full 3D swimming for aquatic and amphibious mobs: rising or sinking while moving across, so routes
+        // curve through open water instead of stair-stepping. The vertical-diagonal corner check in
+        // hasMovementClearance keeps them from cutting through the edge of a block.
+        if (config.getAquaticConfig().fullSwim()) {
+            for (var offset : CARDINAL_OFFSETS) {
+                for (var dy = -1; dy <= 1; dy += 2) {
+                    count = appendNeighbor(
+                        neighbors,
+                        count,
+                        previous,
+                        tryWaterMovementNeighbor(
+                            node,
+                            node.getX() + offset[0],
+                            node.getY() + dy,
+                            node.getZ() + offset[1],
+                            offset[0],
+                            offset[1],
+                            PathfindingFeature.WATER_SLOPE_SWIM
+                        )
+                    );
+                }
+            }
+        }
+
+        // Nov 9 - [stated] "if they fall in a hole or theres a sheer cliff and its the only way to their target then
+        // they should be able to climb out" - water included: a pool walled in by a sheer bank. The climbing pass lets
+        // a swimmer grab the wall at the surface, exactly as a walker grabs one from the floor.
+        if (surfacePass) {
+            count = appendGroundToSurfaceNeighbors(node, previous, neighbors, count);
+        }
+
         return count;
     }
 
     @Override
     public float getTerrainCost(TerrainType terrainType) {
+        if (terrainType == TerrainType.SURFACE) {
+            return surfacePass ? config.getSurfaceConfig().cost() : Float.MAX_VALUE;
+        }
+
         return snapshotCosts.getOrDefault(terrainType, Float.MAX_VALUE);
     }
 
@@ -891,6 +2278,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
 
     private boolean usesGroundBlockBreaking() {
         return currentLevel != null
+            && !diggingSuppressed
+            && !twoWayMovesOnly
             && features.blockBreaking()
             && config.getBlockBreakingConfig().enabled()
             && config.getBlockBreakingConfig().maxBlocksPerEdge() > 0
@@ -1462,6 +2851,18 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
 
     private int appendNeighbor(PathNode[] neighbors, int count, @Nullable PathNode neighbor) {
         if (neighbor == null || count >= neighbors.length) {
+            return count;
+        }
+
+        // Nov 10 - a cell this mob tried to get into and could not (see setAvoidedCells): leave it out of the route.
+        var avoided = avoidedCells;
+
+        if (
+            avoided != null && java.util.Arrays.binarySearch(
+                avoided,
+                BlockPos.asLong(neighbor.getX(), neighbor.getY(), neighbor.getZ())
+            ) >= 0
+        ) {
             return count;
         }
 
@@ -2305,12 +3706,42 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
         var maxY = (int) Math.floor(entityBox.maxY - COLLISION_EPSILON);
         var maxZ = (int) Math.floor(entityBox.maxZ - COLLISION_EPSILON);
 
+        // 🚨 Nov 12 - A FENCE IS A BLOCK AND A HALF TALL. Its collision reaches half a block up into the block ABOVE
+        // it, and so does a wall's and a closed gate's. Only the blocks the body itself is in were read here, so the
+        // space over a fence looked empty: somewhere to stand, to climb through, to hop onto - with half a block of
+        // fence in it. The row under the body is read too, for those blocks alone.
+        // Nov 12 - a mob that fences and fence gates do not stop (ThinBarrierPasser; the large xenomorph castes) is
+        // planned for as if they were not there: config.canWalkOverFences(), which until now nothing read.
+        var passesFences = config.canWalkOverFences();
+
+        for (var x = minX; x <= maxX; x++) {
+            for (var z = minZ; z <= maxZ; z++) {
+                var below = blockAccessor.getBlockState(x, minY - 1, z);
+
+                if (!isTallerThanItsBlock(below) || (passesFences && isFenceOrGate(below))) {
+                    continue;
+                }
+
+                for (var box : blockAccessor.getCollisionShape(below, x, minY - 1, z).toAabbs()) {
+                    if (box.maxY > 1.0 && entityBox.intersects(box.move(x, minY - 1, z))) {
+                        recordClearanceBox(entityBox, PathRejectionReason.NO_CLEARANCE);
+                        recordBlockingBlock(x, minY - 1, z, PathRejectionReason.NO_CLEARANCE);
+                        return false;
+                    }
+                }
+            }
+        }
+
         for (var x = minX; x <= maxX; x++) {
             for (var y = minY; y <= maxY; y++) {
                 for (var z = minZ; z <= maxZ; z++) {
                     var state = blockAccessor.getBlockState(x, y, z);
 
                     if (isDoorPassable(state) || blockAccessor.isClimbable(state)) {
+                        continue;
+                    }
+
+                    if (passesFences && isFenceOrGate(state)) {
                         continue;
                     }
 
@@ -2704,6 +4135,11 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             return null;
         }
 
+        // (review pass) as in collectEntityBoxBlockBreakCandidate.
+        if (config.canWalkOverFences() && isFenceOrGate(state)) {
+            return null;
+        }
+
         if (blockAccessor.isLiquid(state)) {
             reject(PathRejectionReason.BLOCK_BREAK_LIQUID_BLOCKED, x, y, z);
             return null;
@@ -2756,6 +4192,12 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
                     var state = blockAccessor.getBlockState(x, y, z);
 
                     if (isDoorPassable(state) || blockAccessor.isClimbable(state)) {
+                        continue;
+                    }
+
+                    // (review pass) not in the way of a mob that fences do not stop: nothing to plan to break, and it
+                    // must not use up the count of blocks one step may break.
+                    if (config.canWalkOverFences() && isFenceOrGate(state)) {
                         continue;
                     }
 
@@ -2948,7 +4390,14 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             markFeatureUsed(PathfindingFeature.WATER_SWIM_CLEARANCE);
         }
 
-        return nodePool.getOrCreate(x, y, z, TerrainType.WATER, posture);
+        var node = nodePool.getOrCreate(x, y, z, TerrainType.WATER, posture);
+
+        // Nov 10 - an aquatic mob's depth and level preferences, as a cost on the swimming node.
+        if (config.getAquaticConfig().mode() == PathAquaticConfig.Mode.AQUATIC) {
+            node.setPendingTraversal(aquaticSwimMalus(x, y, z));
+        }
+
+        return node;
     }
 
     private PathPosture waterPosture() {
@@ -2972,6 +4421,11 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
                     return node;
                 }
             }
+        }
+
+        // Nov 9 - a mob already clinging to a wall or ceiling starts the climbing pass from where it hangs.
+        if (surfacePass && isSurfaceCell(pos.getX(), pos.getY(), pos.getZ())) {
+            return getOrCreateSurfaceNode(pos.getX(), pos.getY(), pos.getZ(), 0.0f);
         }
 
         // Current-position starts must stay on the entity's actual anchor. Wide entities can be partially unsupported
@@ -3010,6 +4464,14 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
                 markFeatureUsed(PathfindingFeature.VERTICAL_TARGET_RESOLUTION);
                 return node;
             }
+        }
+
+        // Nov 11 - a goal with nowhere to stand but something to HOLD, in the climbing pass: prey on a ladder or a vine
+        // against a wall (which this pass climbs as the wall), or pressed to a wall where no floor is. The goal is the
+        // hold in the prey's own cell - the mirror of getOrCreateStartNode, which already starts a climber from the
+        // hold it hangs in. Without it the goal was a standing node that cannot exist, so no search could ever arrive.
+        if (surfacePass && isSurfaceCell(pos.getX(), pos.getY(), pos.getZ())) {
+            return getOrCreateSurfaceNode(pos.getX(), pos.getY(), pos.getZ(), 0.0f);
         }
 
         return getOrCreateGroundNode(pos.getX(), pos.getY(), pos.getZ());
@@ -3164,6 +4626,11 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             return true;
         }
 
+        // Nov 12 - see isEntityBoxClearUncached: fences and fence gates are not there for a mob that passes them.
+        if (config.canWalkOverFences() && isFenceOrGate(state)) {
+            return true;
+        }
+
         var open = !blockAccessor.isSolid(state) && !blockAccessor.isLiquid(state);
         if (!open) {
             recordBlockingBlock(x, y, z, PathRejectionReason.NO_CLEARANCE);
@@ -3218,8 +4685,181 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     private boolean hasGroundSupportUncached(int x, int y, int z) {
         var state = blockAccessor.getBlockState(x, y - 1, z);
 
-        return blockAccessor.isSolid(state) && !blockAccessor.isLiquid(state);
+        if (!blockAccessor.isSolid(state) || blockAccessor.isLiquid(state)) {
+            return false;
+        }
+
+        // (review pass) What a mob falls straight through cannot hold it up: no fence or gate is a floor for a mob that
+        // passes them.
+        if (config.canWalkOverFences() && isFenceOrGate(state)) {
+            return false;
+        }
+
+        // 🚨 Nov 11 - "SOLID" IS NOT "SOMETHING TO STAND ON". [tester, 0.3.12u] "trying to jump onto the gates only to
+        // fall through them", "make a jump onto an open gate, they fall through and repeat", and at the trapdoors they
+        // "crawl to the apex, make their jump, and continue to miss rather consistently". [climb reports] five of
+        // that session's seven failures were a hop "onto the top" of a cell with NOTHING listed under it.
+        // This asked vanilla's isSolid() and nothing else. Two things answer yes to that without holding a body up:
+        // - a FENCE GATE is flagged solid by the game itself whatever its state (verified: every fence gate is built
+        // with forceSolidOn) - and an OPEN one has no collision at all. A ring of open gates round a tower was a
+        // ring of ledges to hop onto, each one air;
+        // - an OPEN TRAPDOOR is solid by its size (the same rule that makes a slab solid), but it is an upright
+        // board three sixteenths thick on the EDGE of its block. A body landing in the middle of that block lands
+        // beside the board, not on it.
+        // Support is now what the game's own physics would hold a body up with: a real collision box under the middle
+        // of the block, where the body stands. A slab, a stair, a campfire, a fence post, a closed gate, a full block
+        // - all still hold; an open gate and a board on an edge do not. (hasSupportAtTop, for wider bodies, already
+        // refused a block with no collision.)
+        // ⚠ Not a ladder: the cell above a ladder's top rung is where a body stands to step off it, and a ladder is a
+        // board on an edge exactly like the trapdoor. Climbables keep the old answer.
+        if (blockAccessor.isClimbable(state)) {
+            return true;
+        }
+
+        var shape = blockAccessor.getCollisionShape(state, x, y - 1, z);
+
+        if (shape.isEmpty()) {
+            return false;
+        }
+
+        if (shape == net.minecraft.world.phys.shapes.Shapes.block()) {
+            return true; // the usual case, a full block: nothing to measure
+        }
+
+        // 🚨 Nov 12 - AND WIDE ENOUGH TO STAND ON. [climb reports, 0.3.12v] nine times at one window a warrior's hop
+        // "onto the top" failed: the top was a GLASS PANE's - an eighth of a block wide. A fence rail, an iron bar, a
+        // chain, a lantern, the tip of a stalagmite: all have a box under the middle of their block, and none is a
+        // floor. A route that ended on one sent the body hopping at a ledge it slid straight off. What holds a body
+        // up, for a route, is at least half a block wide both ways - a slab, a stair's step, a wall's post, a chest.
+        // (A wall with nothing wide enough on top is crossed by the move built for it: over, and down the far side.)
+        for (var box : shape.toAabbs()) {
+            if (
+                box.maxX > SUPPORT_MIDDLE_MIN
+                    && box.minX < SUPPORT_MIDDLE_MAX
+                    && box.maxZ > SUPPORT_MIDDLE_MIN
+                    && box.minZ < SUPPORT_MIDDLE_MAX
+                    && box.maxX - box.minX >= SUPPORT_MIN_WIDTH
+                    && box.maxZ - box.minZ >= SUPPORT_MIN_WIDTH
+            ) {
+                return true;
+            }
+        }
+
+        return coversHalfBlockSquare(shape.toAabbs());
     }
+
+    /**
+     * 🚨 Nov 13 - WIDE ENOUGH TO STAND ON, FOR A SHAPE MADE OF MANY BOXES. [stated] "remember we now have unique shapes
+     * like slops please account for those blocks too".
+     * <p>
+     * The rule above asks for ONE collision box half a block wide both ways. A slope or a corner facade passes it (read
+     * from the game's own code, BitSetDiscreteVoxelShape.forAllBoxes: it gathers a shape into boxes layer by layer from
+     * the bottom, so a slope's lowest layer is one box over the whole block). A TRIANGLE facade - the upright
+     * triangular piece, and a slope turned sideways, which is the same shape - does not: every column of it is as tall
+     * as the last but a different length, so the game cuts it into strips an eighth of a block wide, and no single
+     * strip is a floor though together they are half the block. Since Nov 12 a route could not stand on one.
+     * </p>
+     * <p>
+     * So where no single box will do, the boxes are taken TOGETHER: seen from above, is there a square half a block
+     * wide that they cover completely? A triangle's corner half is; a pane, a fence with all four arms, a chain, a
+     * lantern is not, however many boxes it is made of.
+     * </p>
+     */
+    private static boolean coversHalfBlockSquare(List<net.minecraft.world.phys.AABB> boxes) {
+        if (boxes.size() < 2) {
+            return false; // one box was already measured by itself
+        }
+
+        // Seen from above, in sixteenths of a block: which are covered (by their middle).
+        var covered = new boolean[SUPPORT_GRID][SUPPORT_GRID];
+
+        for (var box : boxes) {
+            for (var gx = 0; gx < SUPPORT_GRID; gx++) {
+                var cx = (gx + 0.5) / SUPPORT_GRID;
+
+                if (cx < box.minX || cx > box.maxX) {
+                    continue;
+                }
+
+                for (var gz = 0; gz < SUPPORT_GRID; gz++) {
+                    var cz = (gz + 0.5) / SUPPORT_GRID;
+
+                    if (cz >= box.minZ && cz <= box.maxZ) {
+                        covered[gx][gz] = true;
+                    }
+                }
+            }
+        }
+
+        var half = SUPPORT_GRID / 2;
+
+        for (var x0 = 0; x0 + half <= SUPPORT_GRID; x0++) {
+            for (var z0 = 0; z0 + half <= SUPPORT_GRID; z0++) {
+                var whole = true;
+
+                for (var gx = x0; gx < x0 + half && whole; gx++) {
+                    for (var gz = z0; gz < z0 + half; gz++) {
+                        if (!covered[gx][gz]) {
+                            whole = false;
+                            break;
+                        }
+                    }
+                }
+
+                if (whole) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** The grid (per block, each way) a many-box shape is measured on for {@link #coversHalfBlockSquare}. */
+    private static final int SUPPORT_GRID = 16;
+
+    /** The least width (in blocks, each way) of a collision box that counts as somewhere to stand. */
+    private static final double SUPPORT_MIN_WIDTH = 0.5 - 1.0E-4;
+
+    /**
+     * {@return whether this block is a fence or a fence gate}: what a mob that "can walk over fences"
+     * (ThinBarrierPasser; the large xenomorph castes) passes straight through.
+     * <p>
+     * ⚠ (review pass) NOT a wall. The wall block - a cobblestone wall - is also what the human mod builds its plastic,
+     * concrete, glass, USCM and W-Y "wall" blocks from (HumanIndustrialConcreteBlocks and the rest are plain
+     * {@code WallBlock}s): had walls been passed like fences, a praetorian would have walked through the concrete wall
+     * of a marine base. [stated] every time: "fence".
+     * </p>
+     */
+    private static boolean isFenceOrGate(BlockState state) {
+        if (state.isAir()) {
+            return false;
+        }
+
+        var block = state.getBlock();
+
+        return block instanceof net.minecraft.world.level.block.FenceBlock
+            || block instanceof net.minecraft.world.level.block.FenceGateBlock;
+    }
+
+    /** {@return whether this block's collision can stand taller than the block: a fence, a wall, a fence gate} */
+    private static boolean isTallerThanItsBlock(BlockState state) {
+        if (state.isAir()) {
+            return false;
+        }
+
+        var block = state.getBlock();
+
+        return block instanceof net.minecraft.world.level.block.FenceBlock
+            || block instanceof net.minecraft.world.level.block.WallBlock
+            || block instanceof net.minecraft.world.level.block.FenceGateBlock;
+    }
+
+    /** The middle of a block (0.2 to 0.8 across each way) that a collision box must reach under to hold a body up. */
+    private static final double SUPPORT_MIDDLE_MIN = 0.2;
+
+    /** See {@link #SUPPORT_MIDDLE_MIN}. */
+    private static final double SUPPORT_MIDDLE_MAX = 0.8;
 
     // ---------------------------------------------------------------------------------------------------------------
     // Climbables: ladders, vines, scaffolding. Vanilla's WalkNodeEvaluator treats them as walkable; the BLib planner
@@ -3232,6 +4872,29 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     // climbable physics: PathMovementController jumps the mob while its next waypoint is above it on a climbable,
     // which is the trigger LivingEntity.travel uses to lift a body up a ladder at 0.2 per tick.
     // ---------------------------------------------------------------------------------------------------------------
+
+    /**
+     * {@return whether the ladder or vine in this cell is climbed the vanilla way in this search} - in the climbing
+     * pass, only where there is no wall beside it to hold.
+     * <p>
+     * 🚨 Nov 10 - [tester] praetorians "struggle with the transition between their actual climbing vs the vines they
+     * get to grab onto", and at the leaves "many jumped up and phased through". [log] their routes up a tree were "37
+     * steps, 1 on walls": every vine cell was a vanilla ladder rung (feet in a climbable count as standing), so they
+     * went up the vines with vanilla's ladder lift - upright, slow, only while pressed into something - and the climb
+     * proper only started at the top, from mid-air, into the leaves. A wall climber does not need the vine: the trunk
+     * or the leaves behind it is a wall it holds like any other. So in the climbing pass a vine or ladder is just an
+     * open cell beside a wall - climbed with the same grip, pose and pace as the rest of the climb, and over the top
+     * the same way. Out of the climbing pass (a walk, a mob that cannot climb) vines and ladders are climbed exactly as
+     * before.
+     * </p>
+     */
+    private boolean usesLadderAt(int x, int y, int z) {
+        // ⚠ (review pass) Still a ladder where there is NO wall to hold: a vine hanging free under leaves, twisting
+        // vines
+        // in the nether, scaffolding. Those were ways up before and stay ways up; only a climbable with a wall behind
+        // it is climbed as the wall.
+        return !surfacePass || !isSurfaceCell(x, y, z);
+    }
 
     private boolean isClimbableFeet(int x, int y, int z) {
         return blockAccessor.isClimbable(blockAccessor.getBlockState(x, y, z));
@@ -3247,7 +4910,7 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
         PathNode[] neighbors,
         int count
     ) {
-        if (!isClimbColumn(node.getX(), node.getY(), node.getZ())) {
+        if (!isClimbColumn(node.getX(), node.getY(), node.getZ()) || !usesLadderAt(node.getX(), node.getY(), node.getZ())) {
             return count;
         }
 
@@ -3312,7 +4975,7 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     private boolean hasNodeSupport(int x, int y, int z) {
         // ⚠⚠ FEET IN A CLIMBABLE = SUPPORTED. A body on a ladder or in vines is held up by it; without this every rung
         // was "open but unsupported", i.e. a hole, and no route ever went up or down a shaft.
-        if (isClimbableFeet(x, y, z)) {
+        if (isClimbableFeet(x, y, z) && usesLadderAt(x, y, z)) {
             return true;
         }
 
@@ -3494,6 +5157,11 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             return false;
         }
 
+        // (review pass) as in hasGroundSupportUncached: no floor for a mob that passes straight through it.
+        if (config.canWalkOverFences() && isFenceOrGate(state)) {
+            return false;
+        }
+
         var shape = blockAccessor.getCollisionShape(state, x, supportY, z);
 
         if (shape.isEmpty()) {
@@ -3516,7 +5184,17 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             }
         }
 
-        return false;
+        // ⭐ Nov 4 - PARTIAL-HEIGHT FLOORS COUNT FOR WIDE BODIES TOO. [stated] "Yes lets fix" (wide mobs on all-slab
+        // floors).
+        // A body one block wide is supported by hasGroundSupport, which asks vanilla's isSolid() - so a bottom slab, a
+        // stair's low half or a half-height facade holds it up, and its node sits in the air cell above (the mob rests
+        // up to half a block below the node; PathNavigationWaypointFollower's reach tolerances absorb that, July 10).
+        // Wider bodies (Crusher 2, Queen/Empress/Harbinger 3) came here instead, where only a collision top reaching
+        // the cell's ceiling counted, so a floor made ENTIRELY of half-height pieces had no column at the node's own
+        // height and the whole floor was unwalkable to them. Accepting the same solid rule here makes both widths
+        // agree.
+        // shape.isEmpty() was rejected above, so a forceSolidOn block with no collision still never holds anything up.
+        return blockAccessor.isSolid(state);
     }
 
     private boolean cachedBlockBoolean(Long2ByteOpenHashMap cache, int x, int y, int z, BooleanSupplier loader) {

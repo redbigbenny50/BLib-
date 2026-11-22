@@ -22,6 +22,25 @@ public final class TerrainClassifiers {
      */
     public static final TerrainClassifier GROUND_AND_WATER = TerrainClassifiers::classifyGroundAndWater;
 
+    /**
+     * Nov 10 - like {@link #GROUND_AND_WATER}, with lava classified as swimmable too: for mobs that swim in lava (the
+     * nether strains), whose evaluator config sets {@code PathAquaticConfig#swimsInLava}. A separate classifier keeps a
+     * separate terrain cache, so ordinary mobs still see lava as impassable.
+     */
+    public static final TerrainClassifier GROUND_AND_SWIM_FLUIDS = TerrainClassifiers::classifyGroundAndSwimFluids;
+
+    private static @Nullable TerrainType classifyGroundAndSwimFluids(LevelReader level, BlockPos pos) {
+        var ground = classifyAsGround(level, pos);
+
+        if (ground != null) {
+            return ground;
+        }
+
+        var fluid = level.getBlockState(pos).getFluidState();
+
+        return fluid.is(FluidTags.WATER) || fluid.is(FluidTags.LAVA) ? TerrainType.WATER : null;
+    }
+
     private static @Nullable TerrainType classifyGroundOnly(LevelReader level, BlockPos pos) {
         return classifyAsGround(level, pos);
     }

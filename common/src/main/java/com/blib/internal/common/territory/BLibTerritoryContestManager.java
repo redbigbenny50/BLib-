@@ -214,6 +214,18 @@ public class BLibTerritoryContestManager implements TerritoryContestManager {
             return;
         }
 
+        // Nov 9 - a HIDDEN faction's claims are dormant: a contest involving one does not progress. avp_alien hides
+        // hive
+        // claims on peaceful, when every alien is in stasis - left running, a player claim (or a rival hive) would
+        // gain against a hive with nobody there and could win it, destroying the hive. The claim checks above still
+        // apply: they follow real claim changes, not power.
+        if (
+            !com.blib.api.common.territory.v1.BLibClaimVisibility.isVisible(level, contest.attacker())
+                || !com.blib.api.common.territory.v1.BLibClaimVisibility.isVisible(level, contest.defender())
+        ) {
+            return;
+        }
+
         var attackerPower = getPower(level, chunk, contest.attacker());
         var defenderPower = getPower(level, chunk, contest.defender());
         var difference = attackerPower - defenderPower;

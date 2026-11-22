@@ -41,3 +41,8 @@ replay_*.log
 
 # publishing
 key.properties
+/blib_0.3.9.zip
+/blib_0.3.10.zip
+/blib_0.3.11.zip
+/blib_0.3.12prechange.zip
+/libs/geckolib-neoforge-1.21.1-4.9.3.jar

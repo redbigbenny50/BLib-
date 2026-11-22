@@ -129,23 +129,45 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
 
     public BlockPos entityAnchorPos(double entityX, double entityY, double entityZ) {
         var centerOffset = nodeCenterOffset();
-
-        return BlockPos.containing(
+        var anchor = BlockPos.containing(
             entityX - centerOffset + 0.5,
             entityY + ANCHOR_Y_EPSILON,
             entityZ - centerOffset + 0.5
         );
+
+        // Nov 12 - a body pressed against a fence is in the fence's block, on one side of it. See the query.
+        // ⚠ (fourth review pass) Only for a body that fits one block: a wider one's anchor is the CORNER block of
+        // its footprint, not the block its middle is in, and the rule's arithmetic is about the middle.
+        return centerOffset == 0.5 ? spaceQuery.cellOnBodySideOfThinWall(anchor, entityX, entityY, entityZ) : anchor;
     }
 
     public BlockPos targetAnchorPos(double targetX, double targetY, double targetZ) {
         var centerOffset = nodeCenterOffset();
-
-        return BlockPos.containing(
+        var anchor = BlockPos.containing(
             targetX - centerOffset + 0.5,
             targetY + ANCHOR_Y_EPSILON,
             targetZ - centerOffset + 0.5
         );
+
+        // Nov 12 - a target leaning on a railing is in the fence's own block, where nothing can stand: [log] "search to
+        // 1053, 78, 78: reached (... ends 1053,79,78 GROUND)" - a route to the TOP of the fence the marine stood
+        // behind.
+        // The goal is the block on the target's side of it.
+        if (centerOffset == 0.5) {
+            anchor = spaceQuery.cellOnBodySideOfThinWall(anchor, targetX, targetY, targetZ);
+        }
+
+        // Nov 11 - the exact position is only known here; isRawTargetGrounded gets the cell alone. See there.
+        heldTargetAnchor = spaceQuery.restsOnBlockInOwnCell(targetX, targetY, targetZ) ? anchor : null;
+
+        return anchor;
     }
+
+    /**
+     * The anchor last made by {@link #targetAnchorPos} from a position whose feet were resting on a block in their own
+     * cell (or holding a ladder or vine there), or null. Server thread only, like every target update.
+     */
+    private @Nullable BlockPos heldTargetAnchor;
 
     private BlockPos resolveSearchTarget(BlockPos entityPos, BlockPos rawTarget) {
         if (!usesGroundedTargetProjection()) {
@@ -289,8 +311,30 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
 
     private boolean isRawTargetGrounded(BlockPos rawTarget) {
         var center = anchorCenter(rawTarget);
+        var x = (int) Math.floor(center.x);
+        var z = (int) Math.floor(center.z);
 
-        return spaceQuery.hasSupportAt((int) Math.floor(center.x), rawTarget.getY(), (int) Math.floor(center.z));
+        // 🚨 Nov 11 - STANDING ON A SLAB, A STAIR OR A CAMPFIRE IS STANDING ON SOMETHING. [tester, log + video] a
+        // marine
+        // on the roof of a little fenced gatehouse - a roof of campfires - and every xenomorph, wherever it started,
+        // went to one cell INSIDE the gatehouse three blocks below him and stayed there: "they all swarm underneath
+        // instead of trying to climb literally anywhere else". 2,960 of that session's searches were to that one cell,
+        // and it was never where the marine was. A target's cell is the block its FEET are in. Feet on a campfire
+        // (7/16 high), a bottom slab or the low half of a stair are inside that block's own cell, and "is it standing
+        // on anything?" only ever looked at the block BELOW that cell for a top flush with the cell's floor. Over a
+        // room - which is what a slab roof, a stair roof or this campfire roof is - that block is air, so the target
+        // counted as hanging in mid-air and was projected straight down to the first floor beneath it. The mob was
+        // sent UNDER its prey, arrived, could not reach it, and asked for the same route again for ever.
+        // A target whose feet rest on the top of a block inside its own cell is standing on it: it is passed to the
+        // search as it is, and the search's own goal resolution puts the goal on top of that block. The same for a
+        // ladder or a vine: prey climbing one is on it, not falling past it - it used to be met at the foot.
+        //
+        // ⚠ THE EXACT HEIGHT DECIDES IT, NOT "THE CELL HAS A BLOCK IN IT" (review, same day). Mobs are not the only
+        // things routed to: hive work routes to BLOCKS - an anchor to break, a vent in a wall - by the block's own
+        // position, and for a block mounted on a wall or a ceiling the old answer ("nothing under it: go to the floor
+        // beneath") is exactly what gets the worker to it. A block's position is the bottom or the middle of its cell;
+        // feet standing on something are level with the top of one of its collision boxes. Only the second is held.
+        return spaceQuery.hasSupportAt(x, rawTarget.getY(), z) || rawTarget.equals(heldTargetAnchor);
     }
 
     private boolean isRawTargetSwimmable(BlockPos rawTarget) {

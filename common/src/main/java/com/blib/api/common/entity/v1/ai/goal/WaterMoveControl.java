@@ -9,15 +9,30 @@ public class WaterMoveControl extends MoveControl {
 
     private final PathfinderMob pathfinderMob;
 
+    /** Nov 10 - whether lava counts as water for this mob's steering (the nether strains). */
+    private final boolean swimsInLava;
+
     public WaterMoveControl(PathfinderMob pathfinderMob) {
+        this(pathfinderMob, false);
+    }
+
+    /**
+     * Nov 10 - a swim steering for a mob that swims in lava too: [stated] the nether strains "should treat lava the
+     * same as water".
+     *
+     * @param pathfinderMob the mob
+     * @param swimsInLava   whether lava counts as water for steering
+     */
+    public WaterMoveControl(PathfinderMob pathfinderMob, boolean swimsInLava) {
         super(pathfinderMob);
         this.pathfinderMob = pathfinderMob;
+        this.swimsInLava = swimsInLava;
     }
 
     @Override
     public void tick() {
         var livingEntity = pathfinderMob.getTarget();
-        if (pathfinderMob.isUnderWater()) {
+        if (com.blib.api.common.pathfinding.v1.movement.SwimFluids.isUnderSwimFluid(pathfinderMob, swimsInLava)) {
             if (livingEntity != null && livingEntity.getY() > pathfinderMob.getY()) {
                 pathfinderMob.setDeltaMovement(pathfinderMob.getDeltaMovement().add(0.0, 0.002, 0.0));
             }

@@ -262,7 +262,13 @@ final class PathNavigationWaypointFollower {
     Vec3 nodeTargetCenter(PathNode node, float entityWidth, float entityHeight) {
         var center = nodeCenter(node);
 
-        if (!activePathfindingFeatures().collisionShapeWaypoints() || node.getTerrainType() == TerrainType.WATER) {
+        // Nov 9 - a surface node is a hold in mid-air beside a wall or under a ceiling: there is no floor shape to aim
+        // at.
+        if (
+            !activePathfindingFeatures().collisionShapeWaypoints()
+                || node.getTerrainType() == TerrainType.WATER
+                || node.getTerrainType() == TerrainType.SURFACE
+        ) {
             return center;
         }
 
@@ -339,6 +345,8 @@ final class PathNavigationWaypointFollower {
             case WATER -> activeFeatures.waterPathfinding() && activeFeatures.waterAnyAngleSmoothing()
                 ? PathfindingFeature.WATER_ANY_ANGLE_SMOOTHING
                 : null;
+            // Nov 9 - a climb is never straight-lined: cutting the corner of a wall or ceiling route leaves the face.
+            case SURFACE -> null;
         };
     }
 
@@ -457,6 +465,7 @@ final class PathNavigationWaypointFollower {
         return switch (from.getTerrainType()) {
             case GROUND -> isSmoothableGroundNodeRange(fromIndex, toIndex);
             case WATER -> isSmoothableWaterNodeRange(fromIndex, toIndex);
+            case SURFACE -> false;
         };
     }
 
@@ -594,6 +603,9 @@ final class PathNavigationWaypointFollower {
         if (
             previousNode.hasDropEntryWaypoint() || currentNode.hasDropEntryWaypoint()
                 || previousNode.isLeap() || currentNode.isLeap()
+                // Nov 9 - a climb's waypoints are holds on a wall: each one is reached, never passed by a plane test.
+                || previousNode.isSurface() || currentNode.isSurface()
+                || previousNode.isMantle() || currentNode.isMantle()
         ) {
             return false;
         }
@@ -779,6 +791,9 @@ final class PathNavigationWaypointFollower {
         if (
             currentNode.hasDropEntryWaypoint() || nextNode.hasDropEntryWaypoint()
                 || currentNode.isLeap() || nextNode.isLeap()
+                // Nov 9 - never skip a hold on a wall or a mantle: the body has to be where the route says it is.
+                || currentNode.isSurface() || nextNode.isSurface()
+                || currentNode.isMantle() || nextNode.isMantle()
         ) {
             return false;
         }

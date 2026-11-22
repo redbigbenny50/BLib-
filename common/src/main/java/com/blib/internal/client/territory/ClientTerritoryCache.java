@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.blib.api.common.territory.v1.BLibClaimVisibility;
 import com.blib.internal.client.territory.compat.XaeroWorldMapCompat;
 import com.blib.mod.common.network.packet.S2CChunkClaimsSyncPayload;
 
@@ -108,17 +109,41 @@ public class ClientTerritoryCache {
         XaeroWorldMapCompat.invalidateAll();
     }
 
+    /**
+     * The factions whose claims SHOW here - Nov 9: filtered through {@link BLibClaimVisibility}, so a hidden faction's
+     * claims drop out of the map colour, the claimed test, the contest blink and the region hash all at once.
+     */
     public List<ResourceLocation> getFactionIds(ResourceLocation dimension, ChunkPos pos) {
-        return chunksForDimension(dimension).getOrDefault(pos, List.of());
+        return visible(chunksForDimension(dimension).getOrDefault(pos, List.of()));
     }
 
     public boolean isClaimed(ResourceLocation dimension, ChunkPos pos) {
-        return chunksForDimension(dimension).containsKey(pos);
+        return !getFactionIds(dimension, pos).isEmpty();
     }
 
     public boolean isContested(ResourceLocation dimension, ChunkPos pos) {
-        var factions = chunksForDimension(dimension).get(pos);
-        return factions != null && factions.size() > 1;
+        return getFactionIds(dimension, pos).size() > 1;
+    }
+
+    private static List<ResourceLocation> visible(List<ResourceLocation> factionIds) {
+        if (factionIds.isEmpty()) {
+            return factionIds;
+        }
+
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        List<ResourceLocation> shown = null;
+
+        for (var i = 0; i < factionIds.size(); i++) {
+            if (!BLibClaimVisibility.isVisible(level, factionIds.get(i))) {
+                if (shown == null) {
+                    shown = new java.util.ArrayList<>(factionIds.subList(0, i));
+                }
+            } else if (shown != null) {
+                shown.add(factionIds.get(i));
+            }
+        }
+
+        return shown == null ? factionIds : shown;
     }
 
     public String getPlayerOwnerName(ResourceLocation dimension, ChunkPos pos) {
@@ -128,7 +153,7 @@ public class ClientTerritoryCache {
     public boolean hasContestedClaims() {
         for (var chunks : factionsByDimension.values()) {
             for (var factionIds : chunks.values()) {
-                if (factionIds.size() > 1) {
+                if (factionIds.size() > 1 && visible(factionIds).size() > 1) {
                     return true;
                 }
             }

@@ -42,6 +42,26 @@ public final class BLibClaimHud {
 
     public static void tick() {
         refreshContestedBlink();
+        refreshClaimVisibility();
+    }
+
+    /** Nov 9 - the difficulty the overlay was last drawn for. Claim visibility rules commonly turn on it. */
+    private static net.minecraft.world.Difficulty lastDifficulty;
+
+    /**
+     * Redraws the map when claim visibility may have changed: the world's difficulty changed (avp_alien hides hive
+     * claims on peaceful), or a rule asked through
+     * {@link com.blib.api.common.territory.v1.BLibClaimVisibility#invalidate()}.
+     */
+    private static void refreshClaimVisibility() {
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        var difficulty = level == null ? null : level.getDifficulty();
+        var changed = difficulty != lastDifficulty;
+        lastDifficulty = difficulty;
+
+        if ((com.blib.api.common.territory.v1.BLibClaimVisibility.consumeInvalidation() || changed) && XaeroWorldMapCompat.isLoaded()) {
+            XaeroWorldMapCompat.invalidateAll();
+        }
     }
 
     private static void refreshContestedBlink() {

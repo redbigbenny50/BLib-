@@ -1,7 +1,7 @@
 {
 	"schemaVersion": 1,
 	"id": "blib",
-	"version": "${version}",
+	"version": "${version_fabric}",
 	"name": "${mod_name}",
 	"description": "${description}",
 	"accessWidener": "blib.accesswidener",
