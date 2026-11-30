@@ -1,16 +1,16 @@
 package com.blib.mod.common.settings;
 
+import java.util.List;
+
 import com.blib.api.common.settings.v1.BLibSettings;
 import com.blib.api.common.settings.v1.GameRuleSettings;
 import com.blib.api.common.settings.v1.SettingsModule;
 import com.blib.api.common.settings.v1.SettingsSection;
 import com.blib.mod.common.registry.init.BLibGameRules;
 
-import java.util.List;
-
 /**
- * Nov 30 - BLib's own page on the settings screen ({@code /avp blib settings}): its game rules in three sections.
- * Its MY SETTINGS page (the player's blood settings) is added from client start-up, see BLibClientSettings.
+ * Nov 30 - BLib's own page on the settings screen ({@code /avp blib settings}): its game rules in three sections. Its
+ * MY SETTINGS page (the player's blood settings) is added from client start-up, see BLibClientSettings.
  */
 public final class BLibSettingsModule {
 

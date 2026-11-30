@@ -1,6 +1,5 @@
 package com.blib.api.common.settings.v1;
 
-import com.blib.mod.BLib;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -14,12 +13,14 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import com.blib.mod.BLib;
+
 /**
  * Nov 30 - settings that live in a mod's own JSON config file.
  * <p>
- * A change is written straight into the file, then the mod's own loader runs again ({@code reload}), so the file
- * stays the one place the value is kept and the mod reads it exactly as it always has. Nothing else in the file is
- * touched: comments, other blocks and their order stay as they are.
+ * A change is written straight into the file, then the mod's own loader runs again ({@code reload}), so the file stays
+ * the one place the value is kept and the mod reads it exactly as it always has. Nothing else in the file is touched:
+ * comments, other blocks and their order stay as they are.
  * </p>
  * <p>
  * A path is dot separated, and a part may end in {@code [n]} for an entry of an array:
@@ -89,7 +90,9 @@ public final class JsonFileSettings {
             name,
             server -> {
                 var element = read(jsonPath);
-                return element != null && element.isJsonObject() ? numbersOnly(element.getAsJsonObject()).toString() : toJson(defaults.get());
+                return element != null && element.isJsonObject()
+                    ? numbersOnly(element.getAsJsonObject()).toString()
+                    : toJson(defaults.get());
             },
             (server, value) -> {
                 JsonObject parsed;
@@ -131,8 +134,8 @@ public final class JsonFileSettings {
 
     /**
      * Nov 30 - [stated] "load the current players config files for avp if they exist so it can set any custom values
-     * the player changed then overwrite the file with all the new options. This way the player doesnt have to
-     * manually delete the old config."
+     * the player changed then overwrite the file with all the new options. This way the player doesnt have to manually
+     * delete the old config."
      * <p>
      * Adds every key of {@code defaults} that the file is missing, at any depth, and writes the file back only if
      * something was added. A value already in the file is never changed. {@code lists} names blocks the player owns
@@ -154,7 +157,11 @@ public final class JsonFileSettings {
                 return false;
             }
 
-            Files.writeString(file, new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root), StandardCharsets.UTF_8);
+            Files.writeString(
+                file,
+                new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root),
+                StandardCharsets.UTF_8
+            );
             BLib.LOGGER.info("[BLib] Added the new options to {} - every value already set was kept", file.getFileName());
             return true;
         } catch (Exception exception) {
@@ -189,7 +196,9 @@ public final class JsonFileSettings {
             var stamp = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : -1L;
 
             if (cached == null || stamp != cachedStamp) {
-                cached = stamp < 0 ? new JsonObject() : JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+                cached = stamp < 0
+                    ? new JsonObject()
+                    : JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
                 cachedStamp = stamp;
             }
         } catch (Exception exception) {
@@ -237,7 +246,9 @@ public final class JsonFileSettings {
         JsonObject root;
 
         try {
-            root = Files.exists(file) ? JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject() : new JsonObject();
+            root = Files.exists(file)
+                ? JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject()
+                : new JsonObject();
         } catch (Exception exception) {
             throw new IllegalArgumentException("The config file could not be read, so nothing was changed.");
         }
@@ -310,7 +321,11 @@ public final class JsonFileSettings {
 
         try {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root), StandardCharsets.UTF_8);
+            Files.writeString(
+                file,
+                new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root),
+                StandardCharsets.UTF_8
+            );
         } catch (Exception exception) {
             throw new IllegalArgumentException("The config file could not be written.");
         }

@@ -18,6 +18,8 @@ import java.util.List;
 
 import com.blib.api.client.animation.v1.animator.AzAnimator;
 import com.blib.api.client.model.v1.AzBone;
+import com.blib.api.client.model.v1.AzSkinBinding;
+import com.blib.api.client.model.v1.AzSkinning;
 import com.blib.api.client.render.v1.dismemberment.DismembermentBoneVisibilityFilter;
 import com.blib.api.client.render.v1.item.pipeline.AzItemRendererPipelineContext;
 import com.blib.internal.client.model.GeoCube;
@@ -25,12 +27,8 @@ import com.blib.internal.client.model.GeoMesh;
 import com.blib.internal.client.model.GeoQuad;
 import com.blib.internal.client.model.GeoSkinnedMesh;
 import com.blib.internal.client.model.GeoVertex;
-import com.blib.internal.client.render.util.RenderUtil;
-import com.blib.api.client.model.v1.AzBone;
-import com.blib.api.client.model.v1.AzSkinBinding;
-import com.blib.api.client.model.v1.AzSkinning;
 import com.blib.internal.client.model.MeshPolygons;
-import com.blib.api.client.render.v1.item.pipeline.AzItemRendererPipelineContext;
+import com.blib.internal.client.render.util.RenderUtil;
 
 /**
  * AzModelRenderer provides a generic and extensible base class for rendering models by processing hierarchical bone
@@ -747,7 +745,8 @@ public class AzModelRenderer<K, T> {
         // refresh below treated the overlay as always open and, when the entity half had closed, put a fresh PAIR in
         // that half - an overlay inside an overlay, deeper with every refresh. Once the crumbling buffer was closed the
         // stale overlay was written to anyway: "Not building!" (a player's crash breaking a yautja spawner with silk
-        // touch, Nov 30). Now any pair holding an overlay is fetched fresh from the current source, and an overlay whose
+        // touch, Nov 30). Now any pair holding an overlay is fetched fresh from the current source, and an overlay
+        // whose
         // buffer is closed is dropped: the mob loses its cracks for that moment instead of crashing the game.
         if (containsDecal(buffer) && needsBufferRefresh(buffer)) {
             var fresh = bufferSource.getBuffer(renderType);

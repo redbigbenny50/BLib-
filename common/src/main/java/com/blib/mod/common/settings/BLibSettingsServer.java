@@ -1,9 +1,5 @@
 package com.blib.mod.common.settings;
 
-import com.blib.api.common.settings.v1.BLibSettings;
-import com.blib.mod.BLib;
-import com.blib.mod.common.network.packet.C2SSettingsPayload;
-import com.blib.mod.common.network.packet.S2CSettingsPayload;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -12,6 +8,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
 import java.util.ArrayList;
+
+import com.blib.api.common.settings.v1.BLibSettings;
+import com.blib.mod.BLib;
+import com.blib.mod.common.network.packet.C2SSettingsPayload;
+import com.blib.mod.common.network.packet.S2CSettingsPayload;
 
 /**
  * Nov 30 - the server side of the settings screen: {@code /avp <module> settings}, sending values, taking changes.
@@ -24,8 +25,8 @@ public final class BLibSettingsServer {
     private BLibSettingsServer() {}
 
     /**
-     * {@code /avp alien settings} and the rest. Anyone may open it: [stated] non-ops see every setting but can't
-     * change them, which is checked when a change arrives, not here.
+     * {@code /avp alien settings} and the rest. Anyone may open it: [stated] non-ops see every setting but can't change
+     * them, which is checked when a change arrives, not here.
      */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         var root = Commands.literal("avp");
@@ -70,7 +71,10 @@ public final class BLibSettingsServer {
         }
 
         BLib.MOD.networking()
-            .sendToClient(player, new S2CSettingsPayload(module, open, BLibSettings.canEdit(player), keys, values, pendingKeys, pendingValues, message));
+            .sendToClient(
+                player,
+                new S2CSettingsPayload(module, open, BLibSettings.canEdit(player), keys, values, pendingKeys, pendingValues, message)
+            );
     }
 
     public static void handle(C2SSettingsPayload payload, Player player) {

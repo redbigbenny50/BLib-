@@ -1,7 +1,5 @@
 package com.blib.api.common.settings.v1;
 
-import com.blib.api.BLibAPI;
-import com.blib.mod.BLib;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -28,6 +26,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
+import com.blib.api.BLibAPI;
+import com.blib.mod.BLib;
+
 /**
  * Nov 30 - MOB STATS: health, damage, armor, toughness and speed for each of a module's mobs, set on the settings
  * screen.
@@ -38,11 +39,11 @@ import java.util.function.Supplier;
  * the mobs themselves.
  * </p>
  * <p>
- * The change is an attribute MODIFIER, never the base value, so nothing a mod does with base values is touched and
- * the default (no modifier) is always exactly the mod's own number. A stat whose own value is above 0 is scaled
- * (40 health set to 60 is +50% of base); a stat that starts at 0 (armor on a facehugger) has the difference added.
- * Changes reach mobs already in the world at once, and mobs loaded later as they load. Current health keeps its share
- * of the maximum, so a half-health mob stays at half.
+ * The change is an attribute MODIFIER, never the base value, so nothing a mod does with base values is touched and the
+ * default (no modifier) is always exactly the mod's own number. A stat whose own value is above 0 is scaled (40 health
+ * set to 60 is +50% of base); a stat that starts at 0 (armor on a facehugger) has the difference added. Changes reach
+ * mobs already in the world at once, and mobs loaded later as they load. Current health keeps its share of the maximum,
+ * so a half-health mob stays at half.
  * </p>
  */
 public final class MobStats {
@@ -51,24 +52,75 @@ public final class MobStats {
     public static final ResourceLocation MODIFIER = ResourceLocation.fromNamespaceAndPath("blib", "settings_mob_stat");
 
     /** One mob on the MOB STATS page. {@code types} is read when first needed, after every mod has registered. */
-    public record Group(String key, String name, Supplier<List<EntityType<?>>> types) {}
+    public record Group(
+        String key,
+        String name,
+        Supplier<List<EntityType<?>>> types
+    ) {}
 
-    public record Stat(String id, String name, Holder<Attribute> attribute, double step, double min, double max, String text) {}
+    public record Stat(
+        String id,
+        String name,
+        Holder<Attribute> attribute,
+        double step,
+        double min,
+        double max,
+        String text
+    ) {}
 
     public static final List<Stat> STATS = List.of(
-        new Stat("health", "Health", Attributes.MAX_HEALTH, 1.0, 1.0, 10000.0,
-            "How much damage it takes to kill. A player has 20 (10 hearts)."),
-        new Stat("damage", "Damage", Attributes.ATTACK_DAMAGE, 0.5, 0.0, 1000.0,
-            "Damage from its normal melee hit, before armor. Special attacks that set their own damage are not changed."),
-        new Stat("armor", "Armor", Attributes.ARMOR, 1.0, 0.0, 30.0,
-            "Armor points. Minecraft caps armor at 30. A full diamond suit is 20."),
-        new Stat("toughness", "Toughness", Attributes.ARMOR_TOUGHNESS, 1.0, 0.0, 20.0,
-            "How well its armor holds up against big hits. Minecraft caps toughness at 20. Diamond armor gives 8."),
-        new Stat("speed", "Speed", Attributes.MOVEMENT_SPEED, 0.01, 0.01, 2.0,
-            "Walking speed. A player walks at 0.1; most mobs are between 0.2 and 0.35.")
+        new Stat(
+            "health",
+            "Health",
+            Attributes.MAX_HEALTH,
+            1.0,
+            1.0,
+            10000.0,
+            "How much damage it takes to kill. A player has 20 (10 hearts)."
+        ),
+        new Stat(
+            "damage",
+            "Damage",
+            Attributes.ATTACK_DAMAGE,
+            0.5,
+            0.0,
+            1000.0,
+            "Damage from its normal melee hit, before armor. Special attacks that set their own damage are not changed."
+        ),
+        new Stat(
+            "armor",
+            "Armor",
+            Attributes.ARMOR,
+            1.0,
+            0.0,
+            30.0,
+            "Armor points. Minecraft caps armor at 30. A full diamond suit is 20."
+        ),
+        new Stat(
+            "toughness",
+            "Toughness",
+            Attributes.ARMOR_TOUGHNESS,
+            1.0,
+            0.0,
+            20.0,
+            "How well its armor holds up against big hits. Minecraft caps toughness at 20. Diamond armor gives 8."
+        ),
+        new Stat(
+            "speed",
+            "Speed",
+            Attributes.MOVEMENT_SPEED,
+            0.01,
+            0.01,
+            2.0,
+            "Walking speed. A player walks at 0.1; most mobs are between 0.2 and 0.35."
+        )
     );
 
-    private record Module(String id, Path file, Supplier<List<Group>> source) {}
+    private record Module(
+        String id,
+        Path file,
+        Supplier<List<Group>> source
+    ) {}
 
     private static final Map<String, Module> MODULES = new ConcurrentHashMap<>();
 
@@ -80,7 +132,9 @@ public final class MobStats {
     /** Entity type to its module and group, rebuilt when a module's groups are first read. */
     private static volatile Map<EntityType<?>, String[]> index;
 
-    /** Goes up on every change, so a mod with its own stat bonuses (avp_alien's strains) knows to work them out again. */
+    /**
+     * Goes up on every change, so a mod with its own stat bonuses (avp_alien's strains) knows to work them out again.
+     */
     private static volatile int generation;
 
     private MobStats() {}
@@ -201,7 +255,12 @@ public final class MobStats {
                         try {
                             stats.put(stat.getKey(), stat.getValue().getAsDouble());
                         } catch (RuntimeException ignored) {
-                            BLib.LOGGER.warn("[BLib] {}: {}.{} is not a number; skipped", module.file().getFileName(), entry.getKey(), stat.getKey());
+                            BLib.LOGGER.warn(
+                                "[BLib] {}: {}.{} is not a number; skipped",
+                                module.file().getFileName(),
+                                entry.getKey(),
+                                stat.getKey()
+                            );
                         }
                     }
 
@@ -221,7 +280,14 @@ public final class MobStats {
         return value == null ? defaultValue : value;
     }
 
-    private static synchronized void set(@Nullable MinecraftServer server, String moduleId, String group, String stat, double value, double defaultValue) {
+    private static synchronized void set(
+        @Nullable MinecraftServer server,
+        String moduleId,
+        String group,
+        String stat,
+        double value,
+        double defaultValue
+    ) {
         var all = overrides(moduleId);
         var stats = all.computeIfAbsent(group, g -> new LinkedHashMap<>());
 
@@ -253,7 +319,8 @@ public final class MobStats {
         var json = new JsonObject();
         json.addProperty(
             "_comment",
-            "Mob stats set on the settings screen (/avp " + moduleId + " settings). Only values that differ from the mod's own are here; delete a line to go back to the default."
+            "Mob stats set on the settings screen (/avp " + moduleId
+                + " settings). Only values that differ from the mod's own are here; delete a line to go back to the default."
         );
 
         for (var entry : overrides(moduleId).entrySet()) {
@@ -264,7 +331,11 @@ public final class MobStats {
 
         try {
             Files.createDirectories(module.file().getParent());
-            Files.writeString(module.file(), new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(json), StandardCharsets.UTF_8);
+            Files.writeString(
+                module.file(),
+                new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(json),
+                StandardCharsets.UTF_8
+            );
         } catch (Exception exception) {
             throw new IllegalArgumentException("The mob stats file could not be written.");
         }
@@ -348,7 +419,9 @@ public final class MobStats {
                 ? new AttributeModifier(MODIFIER, wanted / base - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE)
                 : new AttributeModifier(MODIFIER, wanted - base, AttributeModifier.Operation.ADD_VALUE);
 
-            if (existing != null && existing.operation() == modifier.operation() && Math.abs(existing.amount() - modifier.amount()) < 1.0E-9) {
+            if (
+                existing != null && existing.operation() == modifier.operation() && Math.abs(existing.amount() - modifier.amount()) < 1.0E-9
+            ) {
                 continue;
             }
 

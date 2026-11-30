@@ -168,6 +168,9 @@ public class BLib {
         // mob as it joins a world.
         com.blib.mod.common.settings.BLibSettingsModule.register();
         BLib.MOD.events().onEntityLoad().register(com.blib.api.common.settings.v1.MobStats::onEntityLoad);
+        // Nov 30 - the one screen listener the pause-menu buttons (AVP Settings, Factions) run through, registered here
+        // inside BLib's initialisation window; client code adds its hooks to ScreenInitHooks later. No-op on a server.
+        BLib.MOD.events().postScreenInit().register(com.blib.api.client.event.v1.ScreenInitHooks::fire);
         BLib.MOD.events().onChunkUnload().register(BLibDataStoreManager.INSTANCE::onChunkUnload);
         BLib.MOD.events().onServerSave().register(BLibTerritoryManager.INSTANCE::flushPendingClaimStoreSaves);
         BLib.MOD.events().onServerSave().register(BLibDataStoreManager.INSTANCE::saveGlobalData);

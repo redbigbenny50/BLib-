@@ -2,8 +2,8 @@ package com.blib.api.client.faction_hub.v1;
 
 /**
  * Nov 29 - the four module buttons. [stated] "All 4 module buttons always show; selecting a module that is not
- * installed says to install that module to unlock it." So BLib knows all four - their order, colours and banner -
- * and a module only has to fill its page in.
+ * installed says to install that module to unlock it." So BLib knows all four - their order, colours and banner - and a
+ * module only has to fill its page in.
  */
 public enum FactionHubSlot {
 

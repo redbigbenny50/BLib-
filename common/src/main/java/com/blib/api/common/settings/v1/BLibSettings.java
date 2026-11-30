@@ -1,7 +1,5 @@
 package com.blib.api.common.settings.v1;
 
-import com.blib.api.BLibAPI;
-import com.blib.mod.BLib;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -20,12 +18,15 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
+import com.blib.api.BLibAPI;
+import com.blib.mod.BLib;
+
 /**
  * Nov 30 - the settings screen's registry and its server side.
  * <p>
  * [stated] "make our own gui screen to view the config options and gamerules ... The command to bring up this gui is
- * /avp modulename settings". [stated] "One shared screen": every module registers its sections here and BLib draws
- * one screen for all of them. [stated] who may change them: "Ops and single players" - see {@link #canEdit}.
+ * /avp modulename settings". [stated] "One shared screen": every module registers its sections here and BLib draws one
+ * screen for all of them. [stated] who may change them: "Ops and single players" - see {@link #canEdit}.
  * </p>
  * <p>
  * A setting key is {@code module:SECTION/setting}, with {@code /child} added for a row on a sub-page.
@@ -60,8 +61,8 @@ public final class BLibSettings {
     }
 
     /**
-     * A module's MY SETTINGS sections. Called from client start-up only, so nothing a dedicated server loads ever
-     * names a client class.
+     * A module's MY SETTINGS sections. Called from client start-up only, so nothing a dedicated server loads ever names
+     * a client class.
      */
     public static void registerClient(String moduleId, Supplier<List<SettingsSection>> sections) {
         CLIENT_SECTIONS.put(moduleId, sections);
@@ -160,8 +161,8 @@ public final class BLibSettings {
     // ------------------------------------------------------------------------------------------------ server
 
     /**
-     * [stated] "Ops and single players which I think count as ops". A singleplayer world's owner only counts as an
-     * op with cheats on, so the owner is let in by name: they may always change their own world.
+     * [stated] "Ops and single players which I think count as ops". A singleplayer world's owner only counts as an op
+     * with cheats on, so the owner is let in by name: they may always change their own world.
      */
     public static boolean canEdit(ServerPlayer player) {
         return player.hasPermissions(2) || player.server.isSingleplayerOwner(player.getGameProfile());
@@ -328,7 +329,11 @@ public final class BLibSettings {
 
         try {
             Files.createDirectories(path.getParent());
-            Files.writeString(path, new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(json), StandardCharsets.UTF_8);
+            Files.writeString(
+                path,
+                new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(json),
+                StandardCharsets.UTF_8
+            );
         } catch (Exception exception) {
             BLib.LOGGER.warn("[BLib] Settings: could not write {}: {}", PENDING_FILE, exception.toString());
         }

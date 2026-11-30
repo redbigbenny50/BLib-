@@ -24,7 +24,11 @@ public final class PauseMenuButtons {
                 continue;
             }
 
-            if (widget.getMessage().getContents() instanceof TranslatableContents translatable && "menu.returnToGame".equals(translatable.getKey())) {
+            if (
+                widget.getMessage().getContents() instanceof TranslatableContents translatable && "menu.returnToGame".equals(
+                    translatable.getKey()
+                )
+            ) {
                 return widget.getY();
             }
 

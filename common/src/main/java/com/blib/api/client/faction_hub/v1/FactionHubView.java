@@ -13,7 +13,10 @@ public sealed interface FactionHubView {
     record Cards() implements FactionHubView {}
 
     /** The work-in-progress box (caution sign, hazard stripes), with the banner. The first line is bright. */
-    record Wip(List<String> lines, @Nullable Panel panel) implements FactionHubView {}
+    record Wip(
+        List<String> lines,
+        @Nullable Panel panel
+    ) implements FactionHubView {}
 
     /** An overview: a rank bar, stats, then a paragraph or a hunt box. */
     record Overview(
@@ -27,7 +30,10 @@ public sealed interface FactionHubView {
         @Nullable Hunt hunt
     ) implements FactionHubView {}
 
-    record Stat(String label, String value) {}
+    record Stat(
+        String label,
+        String value
+    ) {}
 
     /** The clan overview's hunt box, locked layout: what is needed, and a greyed button. */
     /**
@@ -51,15 +57,23 @@ public sealed interface FactionHubView {
         }
     }
 
-    record Need(boolean done, String label, String value) {}
+    record Need(
+        boolean done,
+        String label,
+        String value
+    ) {}
 
     /** A right-hand panel that replaces the selected entry's (a market, special hunts). No buttons when empty. */
-    record Panel(String name, List<FactionHubInfo> info, List<String> buttons) {}
+    record Panel(
+        String name,
+        List<FactionHubInfo> info,
+        List<String> buttons
+    ) {}
 
     /**
-     * A shop page (the mockup's HONOR EXCHANGE): a header with a counter, category tabs, a grid of eight item cards with
-     * a pager, and the right panel for the selected card. The module keeps the shop's state; clicks come back through
-     * {@link ShopHandler}.
+     * A shop page (the mockup's HONOR EXCHANGE): a header with a counter, category tabs, a grid of eight item cards
+     * with a pager, and the right panel for the selected card. The module keeps the shop's state; clicks come back
+     * through {@link ShopHandler}.
      *
      * @param selected the selected card on this page, or -1
      */
@@ -96,8 +110,8 @@ public sealed interface FactionHubView {
         }
 
         /**
-         * {@return x, y, width and height of card {@code i}} - four columns of 49x62 (the mockup), or three wider
-         * 65x70 columns for names too long for the narrow card (they wrap to two lines).
+         * {@return x, y, width and height of card {@code i}} - four columns of 49x62 (the mockup), or three wider 65x70
+         * columns for names too long for the narrow card (they wrap to two lines).
          */
         public int[] card(int i) {
             return columns == 3
@@ -112,7 +126,12 @@ public sealed interface FactionHubView {
     }
 
     /** One card: the item drawn twice size, its short name and its price line; dim when it cannot be bought. */
-    record ShopItem(net.minecraft.world.item.ItemStack icon, String name, String price, boolean dim) {}
+    record ShopItem(
+        net.minecraft.world.item.ItemStack icon,
+        String name,
+        String price,
+        boolean dim
+    ) {}
 
     interface ShopHandler {
 

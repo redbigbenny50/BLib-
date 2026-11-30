@@ -7,7 +7,10 @@ public sealed interface FactionHubInfo {
 
     record Paragraph(String text) implements FactionHubInfo {}
 
-    record Section(String title, List<String> items) implements FactionHubInfo {}
+    record Section(
+        String title,
+        List<String> items
+    ) implements FactionHubInfo {}
 
     static FactionHubInfo text(String text) {
         return new Paragraph(text);

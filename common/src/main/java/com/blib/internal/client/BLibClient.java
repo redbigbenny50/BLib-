@@ -30,7 +30,8 @@ public final class BLibClient {
         // Nov 30 - [stated] "add a avp settings button to the esc menu screen so people with commands off worlds can
         // still easily change the config". Under the Factions button, in a world only (the pause menu, not the
         // title screen). The single-player owner may change settings with cheats off; others see them view only.
-        MOD.common().events().postScreenInit().register(context -> {
+        // ⚠ Through ScreenInitHooks, not the common mod's postScreenInit: by client init that mod's window is closed.
+        com.blib.api.client.event.v1.ScreenInitHooks.add(context -> {
             if (context.screen() instanceof net.minecraft.client.gui.screens.PauseScreen pause && pause.showsPauseMenu()) {
                 context.addWidget(
                     net.minecraft.client.gui.components.Button.builder(

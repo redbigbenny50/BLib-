@@ -1,12 +1,5 @@
 package com.blib.api.client.settings.v1;
 
-import com.blib.api.client.faction_hub.v1.FactionHubPalette;
-import com.blib.api.common.settings.v1.BLibSettings;
-import com.blib.api.common.settings.v1.Setting;
-import com.blib.api.common.settings.v1.SettingsSection;
-import com.blib.mod.BLib;
-import com.blib.mod.common.network.packet.C2SSettingsPayload;
-import com.blib.mod.common.network.packet.S2CSettingsPayload;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.client.Minecraft;
@@ -25,26 +18,33 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import com.blib.api.client.faction_hub.v1.FactionHubPalette;
+import com.blib.api.common.settings.v1.BLibSettings;
+import com.blib.api.common.settings.v1.Setting;
+import com.blib.api.common.settings.v1.SettingsSection;
+import com.blib.mod.BLib;
+import com.blib.mod.common.network.packet.C2SSettingsPayload;
+import com.blib.mod.common.network.packet.S2CSettingsPayload;
+
 /**
  * Nov 30 - the settings screen: {@code /avp <module> settings}, and each module's Config button in the mod list.
  * <p>
  * Built to the approved mockup (gen_settings.py, Nov 30) at its exact positions, in the faction hub's layout with
  * [stated] "all pages the same color and style" (the grey-white). 480x240 units, one unit to one GUI pixel; only a
- * window too small for it shrinks the whole page evenly. All text is the vanilla font at its normal size and is
- * never wider than its frame: long names were reworded where the setting is defined, and the few names made at run
- * time (list entries, search results) are shortened with ".." as a last resort.
+ * window too small for it shrinks the whole page evenly. All text is the vanilla font at its normal size and is never
+ * wider than its frame: long names were reworded where the setting is defined, and the few names made at run time (list
+ * entries, search results) are shortened with ".." as a last resort.
  * </p>
  * <p>
  * Added on his Nov 30 asks after the mockup: a third tab, SEARCH ([stated] "add search as a 3rd button"); the right
- * panel scrolls with the mouse wheel ([stated] "make sure the right description menu also can scroll"); and a red
- * RESET ALL TO DEFAULT under the section list ([stated] "in red under the different categories have a reset all to
- * default"), which asks for a second click before it does anything. To make room for it, the MODULES label and
- * buttons sit 14 units lower than in the mockup.
+ * panel scrolls with the mouse wheel ([stated] "make sure the right description menu also can scroll"); and a red RESET
+ * ALL TO DEFAULT under the section list ([stated] "in red under the different categories have a reset all to default"),
+ * which asks for a second click before it does anything. To make room for it, the MODULES label and buttons sit 14
+ * units lower than in the mockup.
  * </p>
  * <p>
- * SERVER rows show the server's values (sent by BLibSettingsServer); MY SETTINGS rows are the player's own files,
- * read and written right here. Opened from the main menu there is no server, so SERVER rows show their text but no
- * values.
+ * SERVER rows show the server's values (sent by BLibSettingsServer); MY SETTINGS rows are the player's own files, read
+ * and written right here. Opened from the main menu there is no server, so SERVER rows show their text but no values.
  * </p>
  */
 public class SettingsScreen extends Screen {
@@ -164,7 +164,9 @@ public class SettingsScreen extends Screen {
     public SettingsScreen(String moduleId, @Nullable Screen parent) {
         super(Component.literal("Settings"));
         this.parent = parent;
-        this.moduleId = BLibSettings.module(moduleId) != null || BLibSettings.modules().isEmpty() ? moduleId : BLibSettings.modules().get(0).id();
+        this.moduleId = BLibSettings.module(moduleId) != null || BLibSettings.modules().isEmpty()
+            ? moduleId
+            : BLibSettings.modules().get(0).id();
         lastModule = this.moduleId;
         readClientValues();
     }
@@ -445,7 +447,17 @@ public class SettingsScreen extends Screen {
         } else if (page != null) {
             if (page.setting().kind() == Setting.Kind.GROUP) {
                 for (var child : page.setting().children()) {
-                    list.add(new Row(BLibSettings.childKey(page.key(), child), child, page.client(), child.name(), null, null, page.sectionLabel()));
+                    list.add(
+                        new Row(
+                            BLibSettings.childKey(page.key(), child),
+                            child,
+                            page.client(),
+                            child.name(),
+                            null,
+                            null,
+                            page.sectionLabel()
+                        )
+                    );
                 }
             } else {
                 for (var id : mapOf(page.key(), page.client()).keySet()) {
@@ -492,7 +504,15 @@ public class SettingsScreen extends Screen {
                             var name = setting.name() + " " + child.name();
                             match(
                                 words,
-                                new Row(BLibSettings.childKey(key, child), child, client == 1, name, null, where + " / " + setting.name().toUpperCase(Locale.ROOT), s.label()),
+                                new Row(
+                                    BLibSettings.childKey(key, child),
+                                    child,
+                                    client == 1,
+                                    name,
+                                    null,
+                                    where + " / " + setting.name().toUpperCase(Locale.ROOT),
+                                    s.label()
+                                ),
                                 child,
                                 byName,
                                 byText
@@ -611,8 +631,24 @@ public class SettingsScreen extends Screen {
     /** The mockup's restart mark: a small open circle, 7x7. */
     private void restartIcon(int x, int y, int color) {
         int[][] points = {
-            { 2, 0 }, { 3, 0 }, { 4, 0 }, { 5, 1 }, { 6, 2 }, { 6, 3 }, { 6, 4 }, { 5, 5 }, { 4, 6 }, { 3, 6 }, { 2, 6 }, { 1, 5 },
-            { 0, 4 }, { 0, 3 }, { 0, 1 }, { 1, 1 }, { 1, 2 }, { 0, 2 }
+            { 2, 0 },
+            { 3, 0 },
+            { 4, 0 },
+            { 5, 1 },
+            { 6, 2 },
+            { 6, 3 },
+            { 6, 4 },
+            { 5, 5 },
+            { 4, 6 },
+            { 3, 6 },
+            { 2, 6 },
+            { 1, 5 },
+            { 0, 4 },
+            { 0, 3 },
+            { 0, 1 },
+            { 1, 1 },
+            { 1, 2 },
+            { 0, 2 }
         };
 
         for (var point : points) {
@@ -832,7 +868,9 @@ public class SettingsScreen extends Screen {
         } else if (page != null) {
             var where = page.sectionLabel() == null ? "" : page.sectionLabel() + " / ";
             var name = page.setting().title();
-            count = rows.size() + (page.setting().kind() == Setting.Kind.MAP ? (rows.size() == 1 ? " ENTRY" : " ENTRIES") : (rows.size() == 1 ? " SETTING" : " SETTINGS"));
+            count = rows.size() + (page.setting().kind() == Setting.Kind.MAP
+                ? (rows.size() == 1 ? " ENTRY" : " ENTRIES")
+                : (rows.size() == 1 ? " SETTING" : " SETTINGS"));
             title = tw(where + name) + tw(count) + 20 <= 194 ? where + name : fit(name, 194 - tw(count) - 20);
         } else {
             count = rows.size() + (rows.size() == 1 ? " SETTING" : " SETTINGS");
@@ -880,7 +918,8 @@ public class SettingsScreen extends Screen {
         var x1 = 329;
         var cy = y + 1;
         int x0;
-        var typingHere = row.key().equals(typingKey) && row.entry() == null || (typingKey != null && row.entry() != null && typingKey.equals(row.key() + "#" + row.entry()));
+        var typingHere = row.key().equals(typingKey) && row.entry() == null || (typingKey != null && row.entry() != null && typingKey
+            .equals(row.key() + "#" + row.entry()));
 
         if (setting.kind() == Setting.Kind.GROUP || (setting.kind() == Setting.Kind.MAP && row.entry() == null)) {
             var n = setting.kind() == Setting.Kind.GROUP ? setting.children().size() : mapOf(row.key(), row.client()).size();
@@ -967,7 +1006,13 @@ public class SettingsScreen extends Screen {
 
     // ------------------------------------------------------------------------------------------------ the panel
 
-    private record Line(String text, int color, int indent, boolean rule, boolean bullet) {}
+    private record Line(
+        String text,
+        int color,
+        int indent,
+        boolean rule,
+        boolean bullet
+    ) {}
 
     private List<String> panelButtons(@Nullable Row row) {
         if (row == null || !editable(row)) {
@@ -988,7 +1033,9 @@ public class SettingsScreen extends Screen {
 
     private void drawPanel() {
         var row = rows.isEmpty() ? null : rows.get(selected);
-        var name = row == null ? (tab == 2 ? "SEARCH" : "SETTINGS") : (row.entry() != null ? entryName(row.entry()).toUpperCase(Locale.ROOT) : row.setting().title());
+        var name = row == null
+            ? (tab == 2 ? "SEARCH" : "SETTINGS")
+            : (row.entry() != null ? entryName(row.entry()).toUpperCase(Locale.ROOT) : row.setting().title());
 
         // A heading too long for one line takes two, in a taller box; it is never shrunk or cut.
         var heading = wrap(name, RX1 - RX0 - 17);
@@ -1057,7 +1104,9 @@ public class SettingsScreen extends Screen {
         var width = RX1 - RX0 - 2;
 
         if (row == null) {
-            var note = tab == 2 ? "Type a word to find every setting that has it, in every module." : "Pick a setting to read what it does.";
+            var note = tab == 2
+                ? "Type a word to find every setting that has it, in every module."
+                : "Pick a setting to read what it does.";
 
             for (var l : wrap(note, width)) {
                 out.add(new Line(l, P.hi(), 0, false, false));
@@ -1105,7 +1154,10 @@ public class SettingsScreen extends Screen {
                 defaults.add(display(setting, setting.defaultValue()));
             }
 
-            if ((setting.kind() == Setting.Kind.INT || setting.kind() == Setting.Kind.DECIMAL) && setting.min() > -1.0E300 && setting.max() < 1.0E300) {
+            if (
+                (setting.kind() == Setting.Kind.INT || setting.kind() == Setting.Kind.DECIMAL) && setting.min() > -1.0E300 && setting
+                    .max() < 1.0E300
+            ) {
                 defaults.add("Range " + Setting.formatDecimal(setting.min()) + " to " + Setting.formatDecimal(setting.max()));
             }
 
@@ -1531,7 +1583,10 @@ public class SettingsScreen extends Screen {
             if (rowKey.equals(key)) {
                 try {
                     var number = Setting.parseNumber(typing);
-                    change(row, row.setting().kind() == Setting.Kind.DECIMAL ? Setting.formatDecimal(number) : Long.toString(Math.round(number)));
+                    change(
+                        row,
+                        row.setting().kind() == Setting.Kind.DECIMAL ? Setting.formatDecimal(number) : Long.toString(Math.round(number))
+                    );
                 } catch (IllegalArgumentException exception) {
                     say("'" + typing + "' is not a number.");
                 }
@@ -1638,7 +1693,11 @@ public class SettingsScreen extends Screen {
         if (typingKey != null) {
             var isNew = typingKey.equals("#new");
 
-            if (isNew ? (codePoint >= 32 && codePoint != 127 && typing.length() < 120) : ("0123456789.-".indexOf(codePoint) >= 0 && typing.length() < 12)) {
+            if (
+                isNew
+                    ? (codePoint >= 32 && codePoint != 127 && typing.length() < 120)
+                    : ("0123456789.-".indexOf(codePoint) >= 0 && typing.length() < 12)
+            ) {
                 typing += codePoint;
             }
 

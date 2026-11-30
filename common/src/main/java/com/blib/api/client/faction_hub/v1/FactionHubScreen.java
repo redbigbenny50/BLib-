@@ -22,10 +22,10 @@ import java.util.Map;
 /**
  * Nov 29 - the faction hub screen, built to the approved mockup (gen.py, Nov 28) at its exact positions.
  * <p>
- * [stated] built GUIs "look as close to the example as possible if not exactly": the page is the mockup's 480x240
- * hub units, every box, line and string at the mockup's coordinates, in the vanilla font at its normal size. The
- * page is drawn one hub unit to one GUI pixel; only a window too small to hold 480x240 shrinks the whole page evenly.
- * [stated] "Text should never be larger than its frames": every string here was fitted in the mockup.
+ * [stated] built GUIs "look as close to the example as possible if not exactly": the page is the mockup's 480x240 hub
+ * units, every box, line and string at the mockup's coordinates, in the vanilla font at its normal size. The page is
+ * drawn one hub unit to one GUI pixel; only a window too small to hold 480x240 shrinks the whole page evenly. [stated]
+ * "Text should never be larger than its frames": every string here was fitted in the mockup.
  * </p>
  * <p>
  * Rectangle and line coordinates are inclusive, as in the mockup (PIL), so a box from 4 to 24 covers 21 pixels.
@@ -396,7 +396,10 @@ public class FactionHubScreen extends Screen {
             }
         }
 
-        var location = ResourceLocation.fromNamespaceAndPath("blib", "dynamic/faction_hub_" + slot.name().toLowerCase(java.util.Locale.ROOT));
+        var location = ResourceLocation.fromNamespaceAndPath(
+            "blib",
+            "dynamic/faction_hub_" + slot.name().toLowerCase(java.util.Locale.ROOT)
+        );
         Minecraft.getInstance().getTextureManager().register(location, new DynamicTexture(image));
         return location;
     }
@@ -429,7 +432,11 @@ public class FactionHubScreen extends Screen {
 
         if (selected) {
             g.box(x + 2, y + 2, x + CARD_W - 2, y + CARD_H - 2, p.mid(), null);
-            int[][] corners = { { x - 3, y - 3, 1, 1 }, { x + CARD_W + 3, y - 3, -1, 1 }, { x - 3, y + CARD_H + 3, 1, -1 }, { x + CARD_W + 3, y + CARD_H + 3, -1, -1 } };
+            int[][] corners = {
+                { x - 3, y - 3, 1, 1 },
+                { x + CARD_W + 3, y - 3, -1, 1 },
+                { x - 3, y + CARD_H + 3, 1, -1 },
+                { x + CARD_W + 3, y + CARD_H + 3, -1, -1 } };
 
             for (var c : corners) {
                 var cx = c[0];
@@ -901,8 +908,8 @@ public class FactionHubScreen extends Screen {
     // ------------------------------------------------------------------------------------------------ painter
 
     /**
-     * The mockup's drawing primitives, in hub units with inclusive coordinates. Public so a module's emblem can use
-     * the same pen.
+     * The mockup's drawing primitives, in hub units with inclusive coordinates. Public so a module's emblem can use the
+     * same pen.
      */
     public final class Painter {
 

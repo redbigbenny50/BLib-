@@ -10,9 +10,9 @@ import java.util.function.Supplier;
  * entity types, which only exist once every mod has registered them.
  * </p>
  *
- * @param id the word in {@code /avp <id> settings}
- * @param label the module button text, in capitals
- * @param order where the button sits, lowest first
+ * @param id     the word in {@code /avp <id> settings}
+ * @param label  the module button text, in capitals
+ * @param order  where the button sits, lowest first
  * @param server world and server settings: the SERVER tab
  * @param client this player's own settings: the MY SETTINGS tab
  */

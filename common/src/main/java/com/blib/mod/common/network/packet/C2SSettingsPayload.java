@@ -1,6 +1,5 @@
 package com.blib.mod.common.network.packet;
 
-import com.blib.mod.BLib;
 import com.just.codec.stream.RecordStreamCodec;
 import com.just.codec.stream.StreamCodec;
 import com.just.codec.stream.impl.StreamCodecs;
@@ -8,11 +7,16 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
+import com.blib.mod.BLib;
+
 /**
  * Nov 30 - client to server: change one server setting ({@code key} not empty), or ask for the values again (empty
  * {@code key}: the screen was opened from the mod list while in a world).
  */
-public record C2SSettingsPayload(String key, String value) implements CustomPacketPayload {
+public record C2SSettingsPayload(
+    String key,
+    String value
+) implements CustomPacketPayload {
 
     public static final ResourceLocation PAYLOAD_ID = BLib.MOD.resources().createLocation("settings_change");
 

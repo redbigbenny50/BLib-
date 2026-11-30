@@ -2,7 +2,6 @@ package com.blib.api.client.model.v1;
 
 import org.joml.Matrix4f;
 
-
 /**
  * Bone transform math for mesh skinning, kept in step with {@code RenderUtil.prepMatrixForBone}.
  */

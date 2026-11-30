@@ -14,14 +14,14 @@ import java.util.function.Supplier;
  * Nov 30 - one row on the settings screen ({@code /avp <module> settings}).
  * <p>
  * [stated] "the ability to get a long description of what the option does and what to expect as well as activating
- * gamerules or config settings while the game is running and any options that need a restart to allow the change
- * then apply it at restart."
+ * gamerules or config settings while the game is running and any options that need a restart to allow the change then
+ * apply it at restart."
  * </p>
  * <p>
  * Every value travels as text: {@code true}/{@code false} for a switch, a number for a number, and a JSON object
  * ({@code {"id": 5}}) for a list. The getter and setter take the server for server settings and {@code null} for a
- * player's own (MY SETTINGS) ones. A setter throws {@link IllegalArgumentException} for a value it will not take;
- * the message is shown to the player.
+ * player's own (MY SETTINGS) ones. A setter throws {@link IllegalArgumentException} for a value it will not take; the
+ * message is shown to the player.
  * </p>
  */
 public final class Setting {

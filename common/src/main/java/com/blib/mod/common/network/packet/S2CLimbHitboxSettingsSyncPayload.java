@@ -75,7 +75,9 @@ public record S2CLimbHitboxSettingsSyncPayload(List<Entry> entries) implements C
             try {
                 LimbHitboxSettings.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(entry.json()))
                     .result()
-                    .ifPresent(settings -> files.computeIfAbsent(entry.model(), ignored -> new LinkedHashMap<>()).put(entry.limb(), settings));
+                    .ifPresent(
+                        settings -> files.computeIfAbsent(entry.model(), ignored -> new LinkedHashMap<>()).put(entry.limb(), settings)
+                    );
             } catch (RuntimeException ignored) {
                 // a limb that does not read keeps the mod's own numbers
             }

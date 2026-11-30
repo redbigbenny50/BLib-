@@ -1,6 +1,5 @@
 package com.blib.mod.common.network.packet;
 
-import com.blib.mod.BLib;
 import com.just.codec.stream.RecordStreamCodec;
 import com.just.codec.stream.StreamCodec;
 import com.just.codec.stream.impl.StreamCodecs;
@@ -9,6 +8,8 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
+
+import com.blib.mod.BLib;
 
 /**
  * Nov 30 - server to client: every server setting's value for the settings screen, and the changes waiting for a

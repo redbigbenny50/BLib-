@@ -1,7 +1,5 @@
 package com.blib.api.client.faction_hub.v1;
 
-import com.blib.api.client.input.v1.model.KeyInteractType;
-import com.blib.api.client.mod.v1.BLibClientMod;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -11,6 +9,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumMap;
 import java.util.Map;
+
+import com.blib.api.client.input.v1.model.KeyInteractType;
+import com.blib.api.client.mod.v1.BLibClientMod;
 
 /**
  * Nov 29 - the faction hub: the one-stop screen for every module's factions, clans and cults.
@@ -54,7 +55,8 @@ public final class FactionHub {
                     }
                 }
             );
-        clientMod.common().events().postScreenInit().register(context -> {
+        // ⚠ Through ScreenInitHooks: a module registers its page from CLIENT init, after the common window is closed.
+        com.blib.api.client.event.v1.ScreenInitHooks.add(context -> {
             if (context.screen() instanceof PauseScreen pause && pause.showsPauseMenu()) {
                 context.addWidget(
                     // Nov 30 - lined up with Back to Game, clear of corner overlays (see PauseMenuButtons).

@@ -1,6 +1,5 @@
 package com.blib.mod.client.blood;
 
-import com.blib.mod.BLib;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
@@ -12,6 +11,8 @@ import net.minecraft.util.Mth;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+
+import com.blib.mod.BLib;
 
 /**
  * Nov 26 - each player's own advanced-blood settings, in {@code config/blib-blood.json}. The server's
@@ -73,8 +74,8 @@ public final class BloodConfig {
     public static float volume = 1.0F;
 
     /**
-     * With Cruor installed too, leave the blood from hits to it so a hit doesn't bleed twice. Pools other mods place
-     * on purpose (avp_alien's acid) still show.
+     * With Cruor installed too, leave the blood from hits to it so a hit doesn't bleed twice. Pools other mods place on
+     * purpose (avp_alien's acid) still show.
      */
     public static boolean deferToCruor = true;
 
