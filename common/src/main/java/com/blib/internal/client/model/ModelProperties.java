@@ -25,8 +25,20 @@ public record ModelProperties(
     double textureWidth,
     @Nullable Double visibleBoundsHeight,
     double[] visibleBoundsOffset,
-    @Nullable Double visibleBoundsWidth
+    @Nullable Double visibleBoundsWidth,
+    @Nullable Boolean clipUvs
 ) {
+
+    /** AzureLib 3.2.10: the model description flag the AzureLib Blockbench plugin writes. */
+    public static final String CLIP_UVS_KEY = "azurelib:clip_uvs";
+
+    /** The same flag under BLib's own name; either one turns clipping on. */
+    public static final String BLIB_CLIP_UVS_KEY = "blib:clip_uvs";
+
+    /** True when faces that run off the texture are to be trimmed to it (off unless the model asks). */
+    public boolean shouldClipUvs() {
+        return clipUvs == Boolean.TRUE;
+    }
 
     public static JsonDeserializer<ModelProperties> deserializer() throws JsonParseException {
         return (json, type, context) -> {
@@ -50,6 +62,11 @@ public record ModelProperties(
                 GsonHelper.getAsJsonArray(obj, "visible_bounds_offset", null)
             );
             Double visibleBoundsWidth = JsonUtil.getOptionalDouble(obj, "visible_bounds_width");
+            Boolean clipUvs = JsonUtil.getOptionalBoolean(obj, CLIP_UVS_KEY);
+
+            if (clipUvs == null) {
+                clipUvs = JsonUtil.getOptionalBoolean(obj, BLIB_CLIP_UVS_KEY);
+            }
 
             return new ModelProperties(
                 animationArmsDown,
@@ -68,7 +85,8 @@ public record ModelProperties(
                 textureWidth,
                 visibleBoundsHeight,
                 visibleBoundsOffset,
-                visibleBoundsWidth
+                visibleBoundsWidth,
+                clipUvs
             );
         };
     }

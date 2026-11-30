@@ -14,6 +14,9 @@
 	"icon": "${icon}",
 	"environment": "*",
 	"entrypoints": {
+		"modmenu": [
+			"com.blib.fabric.internal.client.BLibModMenu"
+		],
 		"main": [
 			"com.blib.fabric.internal.BLibFabric"
 		],

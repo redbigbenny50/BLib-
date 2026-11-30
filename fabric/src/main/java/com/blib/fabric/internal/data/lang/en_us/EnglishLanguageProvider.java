@@ -8,6 +8,7 @@ import org.jetbrains.annotations.ApiStatus;
 import java.util.concurrent.CompletableFuture;
 
 import com.blib.fabric.internal.data.lang.en_us.provider.EnUsBlockTagProvider;
+import com.blib.fabric.internal.data.lang.en_us.provider.EnUsBloodProvider;
 import com.blib.fabric.internal.data.lang.en_us.provider.EnUsEntityTypeTagProvider;
 import com.blib.fabric.internal.data.lang.en_us.provider.EnUsItemTagProvider;
 import com.blib.fabric.internal.data.lang.en_us.provider.EnUsKeybindingProvider;
@@ -32,5 +33,8 @@ public final class EnglishLanguageProvider extends FabricLanguageProvider {
 
         // Keybindings
         EnUsKeybindingProvider.CONSUMER.accept(builder);
+
+        // Advanced blood
+        EnUsBloodProvider.CONSUMER.accept(builder);
     }
 }

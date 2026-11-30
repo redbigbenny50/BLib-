@@ -16,6 +16,7 @@ import java.util.WeakHashMap;
 
 import com.blib.api.client.animation.v1.animator.AzEntityAnimator;
 import com.blib.api.client.model.v1.AzBakedModel;
+import com.blib.api.client.render.v1.AzRenderContext;
 import com.blib.api.client.render.v1.entity.pipeline.AzEntityRendererPipeline;
 import com.blib.api.client.render.v1.lod.AzLodConfig;
 import com.blib.api.client.render.v1.lod.AzLodManager;
@@ -92,7 +93,9 @@ public abstract class AzEntityRenderer<T extends Entity> extends EntityRenderer<
         // Point the renderer's current animator reference to the cached entity animator before rendering.
         reusedAzEntityAnimator = cachedEntityAnimator;
 
-        animateThisFrame = updateLod(entity, cachedEntityAnimator, azBakedModel);
+        boolean guiRender = AzRenderContext.isGuiRender();
+
+        animateThisFrame = !guiRender && updateLod(entity, cachedEntityAnimator, azBakedModel);
 
         // Execute the render pipeline.
         rendererPipeline.render(

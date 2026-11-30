@@ -26,5 +26,7 @@ public class BLibCommands {
 
         REGISTRY.register(root);
         REGISTRY.register(BLibPlayerClaimCommands.build());
+        // Nov 30 - /avp <module> settings, open to everyone (non-ops can look, not change).
+        REGISTRY.register(com.blib.mod.common.settings.BLibSettingsServer.command());
     }
 }

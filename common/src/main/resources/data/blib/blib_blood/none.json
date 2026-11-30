@@ -1,0 +1,23 @@
+{
+  "bleeds": false,
+  "priority": -5,
+  "entities": [
+    "#minecraft:skeletons",
+    "minecraft:skeleton",
+    "minecraft:stray",
+    "minecraft:wither_skeleton",
+    "minecraft:skeleton_horse",
+    "minecraft:wither",
+    "minecraft:blaze",
+    "minecraft:vex",
+    "minecraft:allay",
+    "minecraft:shulker",
+    "minecraft:armor_stand",
+    "minecraft:armor_stand",
+    "minecraft:blaze",
+    "minecraft:breeze",
+    "minecraft:vex",
+    "minecraft:allay",
+    "minecraft:shulker"
+  ]
+}

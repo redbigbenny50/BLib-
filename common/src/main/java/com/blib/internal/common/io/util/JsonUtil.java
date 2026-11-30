@@ -25,6 +25,7 @@ import com.blib.internal.client.model.Model;
 import com.blib.internal.client.model.ModelProperties;
 import com.blib.internal.client.model.PolyMesh;
 import com.blib.internal.client.model.PolysUnion;
+import com.blib.internal.client.model.SkinnedMesh;
 import com.blib.internal.client.model.TextureMesh;
 import com.blib.internal.client.model.UVFaces;
 import com.blib.internal.client.model.UVUnion;
@@ -71,6 +72,10 @@ public record JsonUtil() {
         .registerTypeAdapter(
             PolysUnion.class,
             PolysUnion.deserializer()
+        )
+        .registerTypeAdapter(
+            SkinnedMesh.class,
+            SkinnedMesh.deserializer()
         )
         .registerTypeAdapter(
             TextureMesh.class,

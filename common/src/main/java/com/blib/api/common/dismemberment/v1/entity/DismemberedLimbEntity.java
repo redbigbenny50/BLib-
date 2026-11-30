@@ -226,6 +226,51 @@ public class DismemberedLimbEntity extends Entity {
         );
     }
 
+    /**
+     * Nov 26 - the limb's own name, e.g. "Severed Drone Left Arm". It had none, so anything that shows an entity's name
+     * (Jade and the like) printed the raw key entity.blib.dismembered_limb. Built from the mob it came off and the part
+     * read from the limb id; a part this cannot read is just "Limb".
+     */
+    @Override
+    protected @NotNull net.minecraft.network.chat.Component getTypeName() {
+        var sourceType = getSourceEntityType();
+        var limbId = getLimbId();
+
+        if (sourceType == null || limbId == null) {
+            return net.minecraft.network.chat.Component.translatable("entity.blib.dismembered_limb");
+        }
+
+        return net.minecraft.network.chat.Component.translatable(
+            "entity.blib.dismembered_limb.of",
+            sourceType.getDescription(),
+            net.minecraft.network.chat.Component.translatable(limbPartKey(limbId.getPath()))
+        );
+    }
+
+    /** The lang key for the body part a limb id names: side (if any) plus head, tail, arm or leg. */
+    public static String limbPartKey(String limbPath) {
+        var padded = "_" + limbPath + "_";
+        var side = padded.contains("_left_") ? "left_" : padded.contains("_right_") ? "right_" : "";
+
+        if (padded.contains("_arm_")) {
+            return "limb.blib." + side + "arm";
+        }
+
+        if (padded.contains("_leg_")) {
+            return "limb.blib." + side + "leg";
+        }
+
+        if (padded.contains("_head_")) {
+            return "limb.blib.head";
+        }
+
+        if (padded.contains("_tail_")) {
+            return "limb.blib.tail";
+        }
+
+        return "limb.blib.limb";
+    }
+
     public @Nullable EntityType<?> getSourceEntityType() {
         var raw = entityData.get(SOURCE_ENTITY_TYPE);
         if (raw.isEmpty()) {

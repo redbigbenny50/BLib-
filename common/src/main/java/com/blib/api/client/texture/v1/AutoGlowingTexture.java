@@ -67,7 +67,7 @@ public class AutoGlowingTexture extends AzAbstractTexture {
             throw new IOException("Failed to load original texture: " + this.textureBase, e);
         }
 
-        Resource textureBaseResource = resourceManager.getResource(this.textureBase).get();
+        Resource textureBaseResource = resourceManager.getResourceOrThrow(this.textureBase);
         NativeImage baseImage = originalTexture instanceof DynamicTexture dynamicTexture
             ? dynamicTexture.getPixels()
             : NativeImage.read(textureBaseResource.open());
@@ -93,6 +93,13 @@ public class AutoGlowingTexture extends AzAbstractTexture {
                         glowImage.getHeight(),
                         this.glowLayer
                     );
+                    // AzureLib 3.2.10: these two images were leaked here.
+                    glowImage.close();
+
+                    if (!(originalTexture instanceof DynamicTexture)) {
+                        baseImage.close();
+                    }
+
                     AzGlowCoverage.unregister(this.glowLayer);
                     return null;
                 }
@@ -134,16 +141,25 @@ public class AutoGlowingTexture extends AzAbstractTexture {
             AzGlowCoverage.register(this.glowLayer, mask);
         }
 
-        if (animated)
-            ((AnimatableTexture) originalTexture).animationContents.animatedTexture.setGlowMaskTexture(
-                this,
-                baseImage,
-                mask
-            );
-
         return () -> {
-            if (!animated)
-                uploadSimple(getId(), mask, blur, clamp);
+            // AzureLib 3.2.10: an animated base takes its glowmask on the render thread and uploads the current frame
+            // of both itself. Before, the whole strip of frames was then also uploaded into the base texture below,
+            // which showed every frame squashed together until the animation next changed frame.
+            if (animated) {
+                var contents = ((AnimatableTexture) originalTexture).animationContents;
+
+                // BLib: the base may have been reloaded as a plain texture since; it re-makes this glowmask itself.
+                if (contents != null && contents.animatedTexture != null) {
+                    contents.animatedTexture.setGlowMaskTexture(this, baseImage, mask);
+                } else {
+                    mask.close();
+                }
+
+                baseImage.close();
+                return;
+            }
+
+            uploadSimple(getId(), mask, blur, clamp);
 
             if (originalTexture instanceof DynamicTexture dynamicTexture) {
                 dynamicTexture.upload();

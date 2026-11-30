@@ -15,6 +15,8 @@ import java.util.Objects;
 import com.blib.internal.client.model.AzBoneMetadata;
 import com.blib.internal.client.model.AzBoneSnapshot;
 import com.blib.internal.client.model.GeoCube;
+import com.blib.internal.client.model.GeoMesh;
+import com.blib.internal.client.model.GeoSkinnedMesh;
 
 public class AzBone {
 
@@ -23,6 +25,12 @@ public class AzBone {
     private final List<AzBone> children = new ObjectArrayList<>();
 
     private final List<GeoCube> cubes = new ObjectArrayList<>();
+
+    private final List<GeoMesh> meshes = new ObjectArrayList<>();
+
+    private final List<GeoSkinnedMesh> skinnedMeshes = new ObjectArrayList<>();
+
+    private AzSkinBinding[] skinBindings = new AzSkinBinding[0];
 
     private final Matrix4f modelSpaceMatrix = new Matrix4f();
 
@@ -317,6 +325,26 @@ public class AzBone {
         this.locators = locators == null ? Map.of() : Map.copyOf(locators);
     }
 
+    public List<GeoMesh> getMeshes() {
+        return meshes;
+    }
+
+    public List<GeoSkinnedMesh> getSkinnedMeshes() {
+        return skinnedMeshes;
+    }
+
+    public AzSkinBinding[] getSkinBindings() {
+        return skinBindings;
+    }
+
+    public void setSkinBindings(AzSkinBinding[] skinBindings) {
+        this.skinBindings = skinBindings != null ? skinBindings : new AzSkinBinding[0];
+    }
+
+    public boolean hasGeometry() {
+        return !cubes.isEmpty() || !meshes.isEmpty() || !skinnedMeshes.isEmpty();
+    }
+
     public boolean isTrackingMatrices() {
         return trackingMatrices;
     }
@@ -480,6 +508,8 @@ public class AzBone {
 
         // Copy cubes (geometry)
         copy.cubes.addAll(this.cubes); // shallow copy OK if cubes are immutable
+        copy.meshes.addAll(this.meshes);
+        copy.skinnedMeshes.addAll(this.skinnedMeshes); // bindings are rebuilt by the copied AzBakedModel
 
         // Copy children recursively
         for (AzBone child : this.children) {
@@ -507,6 +537,7 @@ public class AzBone {
         var result = 31 + Objects.hashCode(getName());
         result = 31 * result + (getParent() != null ? Objects.hashCode(getParent().getName()) : 0);
         result = 31 * result + getCubes().size();
+        result = 31 * result + getMeshes().size() + getSkinnedMeshes().size();
         result = 31 * result + getChildBones().size();
         return result;
     }

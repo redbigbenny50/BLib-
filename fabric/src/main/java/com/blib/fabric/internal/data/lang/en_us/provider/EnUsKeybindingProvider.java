@@ -15,6 +15,13 @@ public final class EnUsKeybindingProvider {
     public static final Consumer<FabricLanguageProvider.TranslationBuilder> CONSUMER = builder -> {
         builder.add("key.categories.blib", "BLib");
         builder.add("key.blib.toggle_engine", "Toggle BLib Engine");
+        // Nov 29 - the faction hub: its key, its key category, its pause-menu button and its screen title.
+        builder.add("key.blib.open_faction_hub", "Open Faction Hub");
+        builder.add("keybind.category.blib.factions", "Factions");
+        builder.add("menu.blib.factions", "Factions");
+        // Nov 30 - the pause menu's button for the settings screen.
+        builder.add("menu.blib.settings", "AVP Settings");
+        builder.add("screen.blib.faction_hub", "Faction Hub");
     };
 
     private EnUsKeybindingProvider() {}

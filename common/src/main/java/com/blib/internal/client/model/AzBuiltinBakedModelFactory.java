@@ -9,6 +9,7 @@ import java.util.Map;
 import com.blib.api.client.model.v1.AzBakedModel;
 import com.blib.api.client.model.v1.AzBone;
 import com.blib.api.client.model.v1.AzBoneLocator;
+import com.blib.api.client.model.v1.AzRestPose;
 import com.blib.internal.client.render.util.RenderUtil;
 
 public final class AzBuiltinBakedModelFactory extends AzBakedModelFactory {
@@ -20,6 +21,8 @@ public final class AzBuiltinBakedModelFactory extends AzBakedModelFactory {
         for (var boneStructure : geometryTree.topLevelBones().values()) {
             bones.add(constructBone(boneStructure, geometryTree.properties(), null));
         }
+
+        bindSkinnedMeshes(bones, AzRestPose.of(geometryTree));
 
         return new AzBakedModel(bones);
     }
@@ -42,6 +45,22 @@ public final class AzBuiltinBakedModelFactory extends AzBakedModelFactory {
 
         for (var cube : bone.cubes()) {
             newBone.getCubes().add(constructCube(cube, properties, newBone));
+        }
+
+        if (bone.polyMesh() != null) {
+            GeoMesh mesh = constructMesh(bone.polyMesh(), properties, newBone);
+
+            if (mesh != null) {
+                newBone.getMeshes().add(mesh);
+            }
+        }
+
+        for (SkinnedMesh skinnedMesh : bone.skinnedMeshes()) {
+            GeoSkinnedMesh mesh = constructSkinnedMesh(skinnedMesh, properties, newBone);
+
+            if (mesh != null) {
+                newBone.getSkinnedMeshes().add(mesh);
+            }
         }
 
         // TODO: Avoid recursive calls here.
@@ -120,7 +139,8 @@ public final class AzBuiltinBakedModelFactory extends AzBakedModelFactory {
             cube,
             (float) properties.textureWidth(),
             (float) properties.textureHeight(),
-            mirror
+            mirror,
+            properties.shouldClipUvs()
         );
 
         return new GeoCube(quads, pivot, rotation, size, inflate, mirror);

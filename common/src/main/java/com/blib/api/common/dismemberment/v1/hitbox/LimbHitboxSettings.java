@@ -17,7 +17,9 @@ import java.util.Optional;
  * <li>{@code limb_damage_multiplier} - how much of the hit counts towards severing the limb.</li>
  * <li>{@code sever_damage} - damage the limb absorbs before it comes off. 0 means it can never be shot off.</li>
  * <li>{@code padding} - extra size added around every box of the limb, in blocks.</li>
- * <li>{@code tags} - free labels such as {@code weak_point}; shown in F3+B and readable by gameplay code.</li>
+ * <li>{@code tags} - free labels such as {@code weak_point}; shown in F3+B and readable by gameplay code. Two have a
+ * meaning to BLib itself: {@code solid} and {@code platform} make the limb something you walk into or stand on, for a
+ * mob in the {@code blib:hitbox_colliders} entity tag (see {@link LimbHitboxColliders}).</li>
  * </ul>
  */
 public record LimbHitboxSettings(

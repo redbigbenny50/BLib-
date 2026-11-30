@@ -8,9 +8,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 
 import com.blib.api.common.block.v1.BlockBreakProgressManager;
 import com.blib.api.common.pathfinding.v1.debug.PathDebugBlockPos;
@@ -23,7 +21,12 @@ import com.blib.api.common.pathfinding.v1.node.PathBlockBreakPlan;
  */
 public final class PathBlockBreakExecutor {
 
-    private static final Map<UUID, DebugState> DEBUG_STATES = new HashMap<>();
+    /**
+     * Nov 26 - what each digging mob is doing, for the path debug view. Was keyed by UUID and never emptied, so every
+     * mob that ever dug stayed listed for the life of the server. Now keyed weakly by the mob itself (gone when the mob
+     * is) and an idle mob has no entry at all (IDLE is the default anyway). Server thread only.
+     */
+    private static final Map<Entity, DebugState> DEBUG_STATES = new java.util.WeakHashMap<>();
 
     private @Nullable BlockPos activeBlockPos;
 
@@ -167,11 +170,16 @@ public final class PathBlockBreakExecutor {
     }
 
     public static DebugState debugStateFor(Entity entity) {
-        return DEBUG_STATES.getOrDefault(entity.getUUID(), DebugState.IDLE);
+        return DEBUG_STATES.getOrDefault(entity, DebugState.IDLE);
     }
 
     private static void publishDebugState(PathfinderMob actor, Result result) {
-        DEBUG_STATES.put(actor.getUUID(), new DebugState(result, PathDebugBlockPos.NONE, 0.0f, false));
+        if (result == Result.IDLE) {
+            DEBUG_STATES.remove(actor);
+            return;
+        }
+
+        DEBUG_STATES.put(actor, new DebugState(result, PathDebugBlockPos.NONE, 0.0f, false));
     }
 
     private static void publishDebugState(
@@ -181,7 +189,7 @@ public final class PathBlockBreakExecutor {
         PathBlockBreakPlan plan
     ) {
         DEBUG_STATES.put(
-            actor.getUUID(),
+            actor,
             new DebugState(
                 result,
                 PathDebugBlockPos.of(activeBlock),

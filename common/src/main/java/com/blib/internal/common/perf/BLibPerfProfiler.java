@@ -306,6 +306,7 @@ public final class BLibPerfProfiler {
         BLOCK_ENTITY_POSITIONS.clear();
         ticksSampled = 0;
         serverTickNanosTotal = 0;
+        serverTickStartNanos = 0L;
         clearFrames();
     }
 
@@ -454,7 +455,16 @@ public final class BLibPerfProfiler {
             return;
         }
 
+        // 🚨 Nov 23 BUG FIX - a report read "Server tick (MSPT) 32682178.10 ms". The session is started by a command,
+        // which runs INSIDE a server tick: that tick's start was never recorded (the session was not active yet), so
+        // its end subtracted a start time of zero and added the machine's whole uptime to the total. A tick whose
+        // start was not seen is not measured and not counted.
+        if (serverTickStartNanos == 0L) {
+            return;
+        }
+
         serverTickNanosTotal += System.nanoTime() - serverTickStartNanos;
+        serverTickStartNanos = 0L;
         ticksSampled++;
 
         if (ticksSampled >= durationTicks) {

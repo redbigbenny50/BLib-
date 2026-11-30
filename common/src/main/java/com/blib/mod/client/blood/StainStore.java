@@ -1,0 +1,538 @@
+package com.blib.mod.client.blood;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Matrix4f;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.blib.internal.client.shader.BLibShaders;
+
+/**
+ * Nov 26 - every stain in the player's world, kept per 16x16x16 section. Each section's stains are meshed into one GPU
+ * buffer, rebuilt only when a stain is added or removed and then every two seconds (blood darkens as it dries, and the
+ * light on it changes), so a still scene costs one draw per section and no CPU work. Spreading (pools, runs) is
+ * animated in the shader from the time since the build, so it needs no rebuilds either.
+ * <p>
+ * Nothing is saved: stains are gone when the player leaves the world.
+ */
+final class StainStore {
+
+    private static final int REBUILD_TICKS = 40;
+
+    /** Sections rebuilt in one frame at most, so a big fight never stalls a frame. */
+    private static final int REBUILDS_PER_FRAME = 6;
+
+    /**
+     * Stains one section holds at most; the oldest there go first. Keeps a mob farm's kill floor, where blood lands
+     * every tick, from growing one section into thousands of stains that each rebuild and each landing would walk.
+     */
+    private static final int MAX_PER_SECTION = 256;
+
+    /**
+     * A section changed by a landing is rebuilt at most this often, so a constant stream of blood is not a rebuild
+     * every frame.
+     */
+    private static final int MIN_REBUILD_GAP = 2;
+
+    /** How long a stain takes to fade out when its time is up or its surface goes. */
+    private static final int FADE_TICKS = 60;
+
+    private static final class Section {
+
+        final List<Stain> stains = new ArrayList<>();
+
+        @Nullable
+        VertexBuffer buffer;
+
+        boolean dirty = true;
+
+        long builtTick;
+
+        long nextRebuild;
+
+        final int originX;
+
+        final int originY;
+
+        final int originZ;
+
+        Section(long key) {
+            this.originX = SectionPos.sectionToBlockCoord(SectionPos.x(key));
+            this.originY = SectionPos.sectionToBlockCoord(SectionPos.y(key));
+            this.originZ = SectionPos.sectionToBlockCoord(SectionPos.z(key));
+        }
+
+        void close() {
+            if (buffer != null) {
+                buffer.close();
+                buffer = null;
+            }
+        }
+    }
+
+    private final Long2ObjectOpenHashMap<Section> sections = new Long2ObjectOpenHashMap<>();
+
+    /** Every stain, oldest first, for the cap. */
+    private final ArrayDeque<Stain> order = new ArrayDeque<>();
+
+    /** Ceiling stains that may still drip, and fresh stains that give off a particle. */
+    private final List<Stain> active = new ArrayList<>();
+
+    private @Nullable ByteBufferBuilder bytes;
+
+    private final RandomSource random = RandomSource.create();
+
+    int size() {
+        return order.size();
+    }
+
+    void add(Stain stain) {
+        var section = sections.computeIfAbsent(stain.section, Section::new);
+        section.stains.add(stain);
+        section.dirty = true;
+        order.addLast(stain);
+
+        while (section.stains.size() > MAX_PER_SECTION) {
+            remove(section.stains.get(0));
+        }
+
+        if ((stain.face == Direction.DOWN && stain.type.flows()) || stain.type.particle() != null || stain.type.acid()) {
+            active.add(stain);
+        }
+
+        while (order.size() > BloodConfig.maxStains) {
+            remove(order.peekFirst());
+        }
+    }
+
+    void remove(@Nullable Stain stain) {
+        if (stain == null) {
+            return;
+        }
+
+        order.remove(stain);
+        detach(stain);
+    }
+
+    /** Takes a stain out of its section; the caller sees to the age order. */
+    private void detach(Stain stain) {
+        if (stain.dead) {
+            return;
+        }
+
+        stain.dead = true;
+        var section = sections.get(stain.section);
+
+        if (section != null) {
+            section.stains.remove(stain);
+            section.dirty = true;
+        }
+    }
+
+    void markDirty(Stain stain) {
+        var section = sections.get(stain.section);
+
+        if (section != null) {
+            section.dirty = true;
+        }
+    }
+
+    void clear() {
+        for (var section : sections.values()) {
+            section.close();
+        }
+
+        sections.clear();
+        order.clear();
+        active.clear();
+
+        if (bytes != null) {
+            bytes.close();
+            bytes = null;
+        }
+    }
+
+    /**
+     * The stain lying on this face plane nearest to (x, y, z) within reach, of the given kinds, or null. Pools take in
+     * the drops that land on them; footprints find the blood a foot stepped in.
+     */
+    @Nullable
+    Stain near(Direction face, double x, double y, double z, double reach, boolean poolsOnly, long now) {
+        var key = SectionPos.asLong(
+            SectionPos.blockToSectionCoord(x),
+            SectionPos.blockToSectionCoord(y),
+            SectionPos.blockToSectionCoord(z)
+        );
+        var section = sections.get(key);
+
+        if (section == null) {
+            return null;
+        }
+
+        Stain best = null;
+        var bestDistance = Double.MAX_VALUE;
+
+        for (var stain : section.stains) {
+            if (stain.face != face || stain.dead || (poolsOnly && stain.kind != Stain.POOL)) {
+                continue;
+            }
+
+            var dn = switch (face.getAxis()) {
+                case X -> stain.x - x;
+                case Y -> stain.y - y;
+                case Z -> stain.z - z;
+            };
+
+            if (Math.abs(dn) > 0.05) {
+                continue;
+            }
+
+            var dx = stain.x - x;
+            var dy = stain.y - y;
+            var dz = stain.z - z;
+            var distance = dx * dx + dy * dy + dz * dz;
+            var r = reach + stain.extent() * (stain.kind == Stain.POOL ? stain.level(now) * 0.8 : 0.5);
+
+            if (distance < r * r && distance < bestDistance) {
+                best = stain;
+                bestDistance = distance;
+            }
+        }
+
+        return best;
+    }
+
+    void tick(ClientLevel level) {
+        var now = level.getGameTime();
+        var lifeTicks = BloodConfig.stainSeconds * 20L;
+        var raining = level.isRaining();
+
+        // Ageing: a stain past its time starts fading, and once faded it goes. Checked a slice at a time.
+        var checks = Math.min(order.size(), 64);
+
+        for (var i = 0; i < checks; i++) {
+            // Taken off the front and put back on the end only if it stays, so a stain that goes costs nothing to
+            // drop from the order (removing it from the middle would walk the whole queue).
+            var stain = order.pollFirst();
+
+            if (stain == null || stain.dead) {
+                continue;
+            }
+
+            if (stain.fadeTicks > 0 && now - stain.fadeStart >= stain.fadeTicks) {
+                detach(stain);
+                continue;
+            }
+
+            order.addLast(stain);
+
+            var age = now - stain.born;
+
+            if (age > lifeTicks) {
+                stain.fade(now, FADE_TICKS * 4);
+            } else if (raining && stain.face == Direction.UP && age > 200) {
+                var above = BlockPos.containing(stain.x, stain.y + 0.1, stain.z);
+
+                if (level.isRainingAt(above)) {
+                    // Rain washes open floors in about a minute.
+                    stain.fade(now, 1200);
+                }
+            }
+
+            if (stain.owner >= 0) {
+                var owner = level.getEntity(stain.owner);
+
+                if (owner == null || !owner.isAlive()) {
+                    stain.fade(now, FADE_TICKS);
+                }
+            }
+        }
+
+        tickActive(level, now);
+    }
+
+    private void tickActive(ClientLevel level, long now) {
+        if (active.isEmpty()) {
+            return;
+        }
+
+        // Dripping and fizzing: a slice each tick.
+        var count = Math.min(active.size(), 24);
+
+        for (var i = 0; i < count; i++) {
+            var index = random.nextInt(active.size());
+            var stain = active.get(index);
+            var dryTicks = BloodClient.dryTicks(stain.type);
+
+            if (stain.dead || now - stain.born > dryTicks) {
+                active.set(index, active.get(active.size() - 1));
+                active.remove(active.size() - 1);
+                continue;
+            }
+
+            var wet = 1.0F - stain.dryness(now, dryTicks);
+
+            if (stain.face == Direction.DOWN && stain.type.flows() && BloodConfig.drips && wet > 0.35F) {
+                if (stain.nextDrip == 0) {
+                    stain.nextDrip = now + 10 + random.nextInt(30);
+                } else if (now >= stain.nextDrip) {
+                    stain.nextDrip = now + (long) (20 + random.nextInt(60) / wet);
+                    var dx = (random.nextFloat() - 0.5F) * stain.halfU;
+                    var dz = (random.nextFloat() - 0.5F) * stain.halfV;
+                    BloodClient.drip(level, stain.x + dx, stain.y - 0.03, stain.z + dz, stain.type);
+                }
+            }
+
+            if (wet > 0.5F && random.nextInt(8) == 0) {
+                emitFizz(level, stain);
+            }
+        }
+    }
+
+    /** Acid hisses where it lies, and a type with its own particle gives it off while fresh. */
+    private void emitFizz(ClientLevel level, Stain stain) {
+        var normal = stain.face.getNormal();
+        var px = stain.x + normal.getX() * 0.05 + (random.nextFloat() - 0.5F) * stain.halfU;
+        var py = stain.y + normal.getY() * 0.05;
+        var pz = stain.z + normal.getZ() * 0.05 + (random.nextFloat() - 0.5F) * stain.halfV;
+
+        if (stain.type.particle() != null) {
+            var type = BuiltInRegistries.PARTICLE_TYPE.get(stain.type.particle());
+
+            if (type instanceof ParticleOptions options) {
+                level.addParticle(options, px, py, pz, 0.0, 0.01, 0.0);
+            }
+        }
+
+        if (stain.type.acid()) {
+            level.addParticle(ParticleTypes.SMOKE, px, py, pz, 0.0, 0.02, 0.0);
+        }
+    }
+
+    void render(ClientLevel level, Matrix4f view, Matrix4f projection, float partialTick) {
+        if (sections.isEmpty()) {
+            return;
+        }
+
+        var shader = BLibShaders.BLOOD_STAIN.instance();
+
+        if (shader == null) {
+            return;
+        }
+
+        var minecraft = Minecraft.getInstance();
+        var camera = minecraft.gameRenderer.getMainCamera().getPosition();
+        var now = level.getGameTime();
+        var maxDistance = BloodConfig.renderDistance + 16.0;
+        var maxDistanceSq = maxDistance * maxDistance;
+        var rebuilds = 0;
+
+        // Rebuild what is due, nearest first would cost a sort; due order is fine at this rate.
+        var iterator = sections.long2ObjectEntrySet().fastIterator();
+
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            var section = entry.getValue();
+
+            if (section.stains.isEmpty()) {
+                section.close();
+                iterator.remove();
+                continue;
+            }
+
+            if (
+                rebuilds < REBUILDS_PER_FRAME && (section.dirty && now - section.builtTick >= MIN_REBUILD_GAP || now >= section.nextRebuild)
+            ) {
+                var dx = section.originX + 8 - camera.x;
+                var dy = section.originY + 8 - camera.y;
+                var dz = section.originZ + 8 - camera.z;
+
+                if (dx * dx + dy * dy + dz * dz <= maxDistanceSq) {
+                    rebuild(level, section, now);
+                    rebuilds++;
+                }
+            }
+        }
+
+        var lightTexture = minecraft.gameRenderer.lightTexture();
+        lightTexture.turnOnLightLayer();
+        RenderSystem.setShader(BLibShaders.BLOOD_STAIN::instance);
+        RenderSystem.setShaderTexture(0, BloodSprites.TEXTURE);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.enableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        RenderSystem.enablePolygonOffset();
+        RenderSystem.polygonOffset(-1.0F, -10.0F);
+        shader.safeGetUniform("Spread").set(BloodSprites.spread());
+
+        try {
+            for (var section : sections.values()) {
+                if (section.buffer == null) {
+                    continue;
+                }
+
+                var dx = section.originX + 8 - camera.x;
+                var dy = section.originY + 8 - camera.y;
+                var dz = section.originZ + 8 - camera.z;
+
+                if (dx * dx + dy * dy + dz * dz > maxDistanceSq) {
+                    continue;
+                }
+
+                var modelView = new Matrix4f(view).translate(
+                    (float) (section.originX - camera.x),
+                    (float) (section.originY - camera.y),
+                    (float) (section.originZ - camera.z)
+                );
+                shader.safeGetUniform("BuiltAgo").set((float) (now - section.builtTick) + partialTick);
+                section.buffer.bind();
+                section.buffer.drawWithShader(modelView, projection, shader);
+            }
+        } finally {
+            VertexBuffer.unbind();
+            RenderSystem.polygonOffset(0.0F, 0.0F);
+            RenderSystem.disablePolygonOffset();
+            RenderSystem.enableCull();
+            RenderSystem.depthMask(true);
+            RenderSystem.disableBlend();
+            lightTexture.turnOffLightLayer();
+        }
+    }
+
+    private void rebuild(ClientLevel level, Section section, long now) {
+        section.dirty = false;
+        section.nextRebuild = now + REBUILD_TICKS + random.nextInt(10);
+        section.builtTick = now;
+
+        if (bytes == null) {
+            bytes = new ByteBufferBuilder(1 << 16);
+        }
+
+        var builder = new BufferBuilder(bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
+        var lost = new ArrayList<Stain>();
+
+        for (var stain : section.stains) {
+            if (!emit(level, section, stain, builder, now)) {
+                lost.add(stain);
+            }
+        }
+
+        for (var stain : lost) {
+            remove(stain);
+        }
+
+        var mesh = builder.build();
+
+        if (mesh == null) {
+            section.close();
+            return;
+        }
+
+        if (section.buffer == null) {
+            section.buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+        }
+
+        section.buffer.bind();
+        section.buffer.upload(mesh);
+        VertexBuffer.unbind();
+    }
+
+    /** @return false when the stain has lost its surface or been washed away and should go */
+    private boolean emit(ClientLevel level, Section section, Stain stain, BufferBuilder builder, long now) {
+        var type = stain.type;
+        var front = BlockPos.containing(
+            stain.x + stain.face.getStepX() * 0.01,
+            stain.y + stain.face.getStepY() * 0.01,
+            stain.z + stain.face.getStepZ() * 0.01
+        );
+
+        // Under water the blood has washed off into it.
+        var fluid = level.getFluidState(front);
+
+        if (fluid.is(FluidTags.WATER) || fluid.is(FluidTags.LAVA)) {
+            return false;
+        }
+
+        var dryTicks = BloodClient.dryTicks(type);
+        var dryness = stain.dryness(now, dryTicks);
+        var color = lerpColor(type.color(), type.dried(), dryness);
+        var alpha = stain.opacity;
+
+        if (stain.fadeTicks > 0) {
+            alpha *= 1.0F - Mth.clamp((now - stain.fadeStart) / (float) stain.fadeTicks, 0.0F, 1.0F);
+
+            if (alpha <= 0.01F) {
+                return false;
+            }
+        }
+
+        var r = (color >> 16 & 0xFF) / 255.0F;
+        var g = (color >> 8 & 0xFF) / 255.0F;
+        var b = (color & 0xFF) / 255.0F;
+        var wet = type.acid() ? 0.0F : 1.0F - dryness;
+        var rampStart = 0;
+        var rampTicks = 0;
+        var levelFrom = -1.0F;
+        var levelTo = -1.0F;
+
+        if (stain.spreads()) {
+            var ramping = stain.rampTicks != 0 && now - stain.rampStart < Math.abs(stain.rampTicks);
+
+            if (ramping) {
+                rampStart = (int) Mth.clamp(stain.rampStart - now, -32000, 0);
+                rampTicks = stain.rampTicks;
+                levelFrom = stain.levelFrom;
+                levelTo = stain.levelTo;
+            } else {
+                levelFrom = levelTo = stain.levelTo;
+            }
+        }
+
+        return StainMesher.emit(
+            stain,
+            builder,
+            level,
+            section.originX,
+            section.originY,
+            section.originZ,
+            r,
+            g,
+            b,
+            alpha,
+            rampStart,
+            rampTicks,
+            levelFrom,
+            levelTo,
+            wet
+        );
+    }
+
+    static int lerpColor(int a, int b, float t) {
+        var r = (int) ((a >> 16 & 0xFF) * (1.0F - t) + (b >> 16 & 0xFF) * t);
+        var g = (int) ((a >> 8 & 0xFF) * (1.0F - t) + (b >> 8 & 0xFF) * t);
+        var bl = (int) ((a & 0xFF) * (1.0F - t) + (b & 0xFF) * t);
+        return r << 16 | g << 8 | bl;
+    }
+}

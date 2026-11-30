@@ -108,6 +108,7 @@ public class BLib {
         BLibPacketDirections.initialize();
         BLibPropertyContainerTypes.initialize();
         BLibReloadListeners.initialize();
+        com.blib.mod.common.registry.init.BLibSoundEvents.initialize();
         BLibServerPacketHandlers.initialize();
 
         // Depends on entity types being registered. Built-in limb definitions are now data-driven (see
@@ -128,6 +129,27 @@ public class BLib {
         // TODO: There's a small bug here. This runs for both client and server levels!
         BLib.MOD.events().postLevelTick().register(BlockBreakProgressManager::tick);
 
+        // Nov 26 - advanced blood. The server half is one rule/data check a second; the client half runs the drawing.
+        // The client class is only touched inside the client branch, so a dedicated server never loads it.
+        BLib.MOD.events().postLevelTick().register(level -> {
+            if (level.isClientSide) {
+                com.blib.mod.client.blood.BloodClient.tick(level);
+            } else if (level.dimension() == Level.OVERWORLD && level.getServer() != null) {
+                com.blib.mod.common.blood.BloodServer.tick(level.getServer());
+                // Nov 28 - limb hitbox data files follow a data-pack reload out to the players.
+                com.blib.mod.common.network.LimbHitboxSettingsSync.tick(level.getServer());
+            }
+        });
+        BLib.MOD.events().onServerStopped().register(server -> com.blib.mod.common.blood.BloodServer.onServerStopped());
+        BLib.MOD.events().onServerStopped().register(server -> com.blib.mod.common.network.LimbHitboxSettingsSync.onServerStopped());
+        BLib.MOD.events().onTagsUpdated().register((registryAccess, fromClientPacket) -> {
+            if (fromClientPacket) {
+                com.blib.api.common.blood.v1.BloodTypeRegistry.CLIENT.clearCache();
+            } else {
+                com.blib.api.common.blood.v1.BloodTypeRegistry.SERVER.clearCache();
+            }
+        });
+
         BLib.MOD.events().postLevelTick().register(level -> {
             if (!level.isClientSide && level.dimension() == Level.OVERWORLD) {
                 GOAPDebugTracker.INSTANCE.tick(level.getServer());
@@ -142,6 +164,10 @@ public class BLib {
         });
 
         BLib.MOD.events().onChunkSave().register(BLibDataStoreManager.INSTANCE::saveChunkData);
+        // Nov 30 - the settings screen (/avp <module> settings): BLib's own page, and mob stats set there reach every
+        // mob as it joins a world.
+        com.blib.mod.common.settings.BLibSettingsModule.register();
+        BLib.MOD.events().onEntityLoad().register(com.blib.api.common.settings.v1.MobStats::onEntityLoad);
         BLib.MOD.events().onChunkUnload().register(BLibDataStoreManager.INSTANCE::onChunkUnload);
         BLib.MOD.events().onServerSave().register(BLibTerritoryManager.INSTANCE::flushPendingClaimStoreSaves);
         BLib.MOD.events().onServerSave().register(BLibDataStoreManager.INSTANCE::saveGlobalData);
@@ -153,8 +179,20 @@ public class BLib {
         BLib.MOD.events().onServerStopped().register(GOAPDebugTracker.INSTANCE::clear);
         // Sep 28 - release every world's terrain caches; see TerrainCacheRegistry.clear() for why this is safe.
         BLib.MOD.events().onServerStopped().register(server -> TerrainCacheRegistry.clear());
-        BLib.MOD.events().onServerStopped().register(server -> ClientTerritoryCache.INSTANCE.clear());
-        BLib.MOD.events().onServerStopped().register(server -> ClientFactionCache.INSTANCE.clear());
+        // Nov 22 - these two caches are CLIENT classes: they only hold what a player's own game was sent. On a
+        // dedicated server, touching them loads client-only game classes, which the loader refuses. That threw out of
+        // the server-stopped event, the rest of shutdown never ran (RCON was left listening) and the server hung on
+        // every stop. They are cleared only where a client exists: a singleplayer or LAN world's own server.
+        BLib.MOD.events().onServerStopped().register(server -> {
+            if (!server.isDedicatedServer()) {
+                ClientTerritoryCache.INSTANCE.clear();
+            }
+        });
+        BLib.MOD.events().onServerStopped().register(server -> {
+            if (!server.isDedicatedServer()) {
+                ClientFactionCache.INSTANCE.clear();
+            }
+        });
 
         BLib.MOD.events()
             .onServerStarted()
@@ -293,6 +331,8 @@ public class BLib {
                                             S2CLimbDefinitionsSyncPayload
                                                 .snapshotFromRegistry()
                                         );
+                                    com.blib.mod.common.blood.BloodServer.onJoin(player);
+                                    com.blib.mod.common.network.LimbHitboxSettingsSync.onJoin(player);
                                 }
                             }
                         )

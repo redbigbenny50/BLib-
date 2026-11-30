@@ -19,6 +19,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -190,6 +192,7 @@ class BLibChunkDataStoreManager {
 
         saveGroupedRegions(level, byNamespaceAndRegion);
         flushDirtyRegions(level, regionKeys(byNamespaceAndRegion));
+        releaseUnloadedChunks(level, positions);
     }
 
     void saveAllForLevel(ServerLevel level) {
@@ -213,6 +216,80 @@ class BLibChunkDataStoreManager {
 
         saveGroupedRegions(level, byNamespaceAndRegion);
         flushDirtyRegionsForLevel(level);
+        releaseUnloadedChunks(level, List.copyOf(levelChunkStores.keySet()));
+    }
+
+    /**
+     * Nov 26 - lets go of the data of chunks that are not loaded, once it is on disk. Claims are added, removed and
+     * transferred on chunks nobody is standing in (a hive claiming or giving up land, a transfer, a decay), and that
+     * created an entry here - plus a cached copy of its whole region file - that no chunk-unload event would ever
+     * remove, because the chunk was never loaded. On a long-running server those piled up for good, and every autosave
+     * wrote all of them out again. Dropping them is safe: the next read loads them back from disk.
+     * <p>
+     * Only called right after the chunks were saved and their regions written. A region cache is kept while a loaded
+     * chunk still counts on it or while it holds changes not yet on disk.
+     */
+    private void releaseUnloadedChunks(ServerLevel level, Iterable<ChunkPos> positions) {
+        var levelKey = level.dimension();
+        var levelChunkStores = stores.get(levelKey);
+
+        if (levelChunkStores == null) {
+            return;
+        }
+
+        var regions = new HashSet<Long>();
+
+        for (var pos : positions) {
+            if (level.hasChunk(pos.x, pos.z)) {
+                continue;
+            }
+
+            var chunkStores = levelChunkStores.get(pos);
+
+            // remove(key, value): a chunk-load thread that has just put a fresh entry here keeps it.
+            if (chunkStores != null && levelChunkStores.remove(pos, chunkStores)) {
+                regions.add(getRegionKey(pos));
+            }
+        }
+
+        if (regions.isEmpty()) {
+            return;
+        }
+
+        var refCounts = regionRefCounts.get(levelKey);
+        var levelRegions = loadedRegions.get(levelKey);
+
+        if (levelRegions == null) {
+            return;
+        }
+
+        for (var regionKey : regions) {
+            if (refCounts != null && refCounts.getOrDefault(regionKey, 0) > 0) {
+                continue;
+            }
+
+            for (var namespace : Set.copyOf(levelRegions.keySet())) {
+                var namespaceRegions = levelRegions.get(namespace);
+
+                if (
+                    namespaceRegions == null
+                        || !namespaceRegions.containsKey(regionKey)
+                        || isRegionDirty(levelKey, namespace, regionKey)
+                ) {
+                    continue;
+                }
+
+                namespaceRegions.remove(regionKey);
+
+                if (namespaceRegions.isEmpty()) {
+                    levelRegions.remove(namespace, namespaceRegions);
+                }
+            }
+        }
+
+        if (levelRegions.isEmpty()) {
+            loadedRegions.remove(levelKey, levelRegions);
+        }
     }
 
     private static void addChunkStoresByNamespaceAndRegion(

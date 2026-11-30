@@ -10,21 +10,27 @@ import net.minecraft.client.renderer.OutlineBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix3f;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
-import org.joml.Vector4f;
+import org.joml.*;
+import org.joml.Math;
 
 import java.util.Arrays;
+import java.util.List;
 
 import com.blib.api.client.animation.v1.animator.AzAnimator;
 import com.blib.api.client.model.v1.AzBone;
 import com.blib.api.client.render.v1.dismemberment.DismembermentBoneVisibilityFilter;
 import com.blib.api.client.render.v1.item.pipeline.AzItemRendererPipelineContext;
 import com.blib.internal.client.model.GeoCube;
+import com.blib.internal.client.model.GeoMesh;
 import com.blib.internal.client.model.GeoQuad;
+import com.blib.internal.client.model.GeoSkinnedMesh;
 import com.blib.internal.client.model.GeoVertex;
 import com.blib.internal.client.render.util.RenderUtil;
+import com.blib.api.client.model.v1.AzBone;
+import com.blib.api.client.model.v1.AzSkinBinding;
+import com.blib.api.client.model.v1.AzSkinning;
+import com.blib.internal.client.model.MeshPolygons;
+import com.blib.api.client.render.v1.item.pipeline.AzItemRendererPipelineContext;
 
 /**
  * AzModelRenderer provides a generic and extensible base class for rendering models by processing hierarchical bone
@@ -50,6 +56,28 @@ public class AzModelRenderer<K, T> {
     private Matrix3f[] savedBoneNormals = new Matrix3f[0];
 
     private int boneDepth;
+
+    private final Matrix4f skinOwnerInverse = new Matrix4f();
+
+    private final Matrix4f skinJoint = new Matrix4f();
+
+    private float[] skinJointMatrices = new float[0];
+
+    private float[] skinnedPositions = new float[0];
+
+    private float[] skinnedNormalMatrices = new float[0];
+
+    private int meshColor;
+
+    private int meshOverlay;
+
+    private int meshLight;
+
+    private float meshUScale = 1f;
+
+    private float meshVScale = 1f;
+
+    private boolean meshUseOverride;
 
     private final AzRendererPipeline<K, T> rendererPipeline;
 
@@ -239,6 +267,228 @@ public class AzModelRenderer<K, T> {
 
             renderCube(context, cube);
         }
+
+        List<GeoMesh> meshes = bone.getMeshes();
+
+        for (int i = 0, size = meshes.size(); i < size; i++) {
+            renderMesh(context, meshes.get(i));
+        }
+
+        for (AzSkinBinding binding : bone.getSkinBindings()) {
+            renderSkinnedMesh(context, binding);
+        }
+    }
+
+    protected void renderMesh(AzRendererPipelineContext<K, T> context, GeoMesh mesh) {
+        PoseStack.Pose last = context.poseStack().last();
+        Matrix4f pose = last.pose();
+        Matrix3f normalMatrix = last.normal();
+        VertexConsumer buffer = context.vertexConsumer();
+        AzQuadFilter quadFilter = context.getTextureOverride() == null ? context.quadFilter() : null;
+
+        beginMeshVertices(context);
+
+        for (int quad = 0, count = mesh.quadCount(); quad < count; quad++) {
+            int b = quad * 4;
+
+            if (
+                quadFilter != null
+                    && !quadFilter.test(mesh.uvBound(b), mesh.uvBound(b + 1), mesh.uvBound(b + 2), mesh.uvBound(b + 3))
+            ) {
+                continue;
+            }
+
+            for (int corner = quad * 4, end = corner + 4; corner < end; corner++) {
+                int p = corner * 3;
+                int t = corner * 2;
+                Vector4f position = pose.transform(
+                    quadPosition.set(mesh.position(p), mesh.position(p + 1), mesh.position(p + 2), 1f)
+                );
+                Vector3f normal = normalMatrix.transform(
+                    normalScratch.set(mesh.normal(p), mesh.normal(p + 1), mesh.normal(p + 2))
+                );
+
+                emitMeshVertex(buffer, position, mesh.uv(t), mesh.uv(t + 1), normal);
+            }
+        }
+    }
+
+    protected void renderSkinnedMesh(AzRendererPipelineContext<K, T> context, AzSkinBinding binding) {
+        GeoSkinnedMesh mesh = binding.mesh();
+        if (!mesh.isBound() || mesh.isEmpty()) {
+            return;
+        }
+
+        AzBone[][] jointChains = binding.jointChains();
+        int jointCount = jointChains.length;
+        int positionCount = mesh.positionCount();
+
+        if (skinJointMatrices.length < jointCount * 12) {
+            skinJointMatrices = new float[jointCount * 12];
+        }
+
+        if (skinnedPositions.length < positionCount * 3) {
+            skinnedPositions = new float[positionCount * 3];
+            skinnedNormalMatrices = new float[positionCount * 9];
+        }
+
+        AzSkinning.chainMatrix(binding.ownerChain(), skinOwnerInverse).invert();
+
+        float[] k = skinJointMatrices;
+
+        for (int j = 0; j < jointCount; j++) {
+            AzSkinning.chainMatrix(jointChains[j], skinJoint);
+            skinJoint.mulLocal(skinOwnerInverse).mul(mesh.inverseBindMatrix(j));
+
+            int o = j * 12;
+            k[o] = skinJoint.m00();
+            k[o + 1] = skinJoint.m01();
+            k[o + 2] = skinJoint.m02();
+            k[o + 3] = skinJoint.m10();
+            k[o + 4] = skinJoint.m11();
+            k[o + 5] = skinJoint.m12();
+            k[o + 6] = skinJoint.m20();
+            k[o + 7] = skinJoint.m21();
+            k[o + 8] = skinJoint.m22();
+            k[o + 9] = skinJoint.m30();
+            k[o + 10] = skinJoint.m31();
+            k[o + 11] = skinJoint.m32();
+        }
+
+        MeshPolygons polygons = mesh.polygons();
+        float[] outPositions = skinnedPositions;
+        float[] outNormals = skinnedNormalMatrices;
+        int max = GeoSkinnedMesh.MAX_INFLUENCES;
+
+        for (int p = 0; p < positionCount; p++) {
+            float a0 = 0, a1 = 0, a2 = 0, a3 = 0, a4 = 0, a5 = 0, a6 = 0, a7 = 0, a8 = 0, a9 = 0, a10 = 0, a11 = 0;
+
+            for (int i = p * max, end = i + max; i < end; i++) {
+                float w = mesh.influenceWeight(i);
+
+                if (w == 0f) {
+                    continue;
+                }
+
+                int o = mesh.influenceJoint(i) * 12;
+                a0 += w * k[o];
+                a1 += w * k[o + 1];
+                a2 += w * k[o + 2];
+                a3 += w * k[o + 3];
+                a4 += w * k[o + 4];
+                a5 += w * k[o + 5];
+                a6 += w * k[o + 6];
+                a7 += w * k[o + 7];
+                a8 += w * k[o + 8];
+                a9 += w * k[o + 9];
+                a10 += w * k[o + 10];
+                a11 += w * k[o + 11];
+            }
+
+            int r = p * 3;
+            float x = polygons.position(r);
+            float y = polygons.position(r + 1);
+            float z = polygons.position(r + 2);
+            outPositions[r] = a0 * x + a3 * y + a6 * z + a9;
+            outPositions[r + 1] = a1 * x + a4 * y + a7 * z + a10;
+            outPositions[r + 2] = a2 * x + a5 * y + a8 * z + a11;
+
+            float n0 = a4 * a8 - a5 * a7, n1 = a5 * a6 - a3 * a8, n2 = a3 * a7 - a4 * a6;
+            float n3 = a7 * a2 - a8 * a1, n4 = a8 * a0 - a6 * a2, n5 = a6 * a1 - a7 * a0;
+            float n6 = a1 * a5 - a2 * a4, n7 = a2 * a3 - a0 * a5, n8 = a0 * a4 - a1 * a3;
+            float sign = (a0 * n0 + a1 * n1 + a2 * n2) < 0f ? -1f : 1f;
+
+            int n = p * 9;
+            outNormals[n] = n0 * sign;
+            outNormals[n + 1] = n1 * sign;
+            outNormals[n + 2] = n2 * sign;
+            outNormals[n + 3] = n3 * sign;
+            outNormals[n + 4] = n4 * sign;
+            outNormals[n + 5] = n5 * sign;
+            outNormals[n + 6] = n6 * sign;
+            outNormals[n + 7] = n7 * sign;
+            outNormals[n + 8] = n8 * sign;
+        }
+
+        PoseStack.Pose last = context.poseStack().last();
+        Matrix4f pose = last.pose();
+        Matrix3f normalMatrix = last.normal();
+        VertexConsumer buffer = context.vertexConsumer();
+        AzQuadFilter quadFilter = context.getTextureOverride() == null ? context.quadFilter() : null;
+
+        beginMeshVertices(context);
+
+        for (int quad = 0, count = polygons.quadCount(); quad < count; quad++) {
+            int b = quad * 4;
+
+            if (
+                quadFilter != null
+                    && !quadFilter.test(
+                        polygons.uvBound(b),
+                        polygons.uvBound(b + 1),
+                        polygons.uvBound(b + 2),
+                        polygons.uvBound(b + 3)
+                    )
+            ) {
+                continue;
+            }
+
+            for (int corner = quad * 4, end = corner + 4; corner < end; corner++) {
+                int positionIndex = polygons.cornerPosition(corner);
+                int r = positionIndex * 3;
+                int n = positionIndex * 9;
+                int c = corner * 3;
+                int t = corner * 2;
+                float nx = polygons.cornerNormal(c);
+                float ny = polygons.cornerNormal(c + 1);
+                float nz = polygons.cornerNormal(c + 2);
+
+                normalScratch.set(
+                    outNormals[n] * nx + outNormals[n + 3] * ny + outNormals[n + 6] * nz,
+                    outNormals[n + 1] * nx + outNormals[n + 4] * ny + outNormals[n + 7] * nz,
+                    outNormals[n + 2] * nx + outNormals[n + 5] * ny + outNormals[n + 8] * nz
+                );
+                normalMatrix.transform(normalScratch);
+
+                if (normalScratch.lengthSquared() > 1.0e-12f) {
+                    normalScratch.normalize();
+                }
+
+                Vector4f position = pose.transform(
+                    quadPosition.set(outPositions[r], outPositions[r + 1], outPositions[r + 2], 1f)
+                );
+
+                emitMeshVertex(buffer, position, polygons.cornerUv(t), polygons.cornerUv(t + 1), normalScratch);
+            }
+        }
+    }
+
+    private void beginMeshVertices(AzRendererPipelineContext<K, T> context) {
+        ResourceLocation textureOverride = context.getTextureOverride();
+        IntIntPair boneTextureSize = textureOverride != null ? context.computeTextureSize(textureOverride) : null;
+
+        meshUseOverride = textureOverride != null && boneTextureSize != null && entityTextureSize != null;
+        meshUScale = meshUseOverride ? (float) entityTextureSize.firstInt() / boneTextureSize.firstInt() : 1f;
+        meshVScale = meshUseOverride ? (float) entityTextureSize.secondInt() / boneTextureSize.secondInt() : 1f;
+        meshColor = meshUseOverride ? -1 : context.renderColor();
+        meshOverlay = context.packedOverlay();
+        meshLight = context.packedLight();
+    }
+
+    private void emitMeshVertex(VertexConsumer buffer, Vector4f position, float u, float v, Vector3f normal) {
+        buffer.addVertex(
+            position.x(),
+            position.y(),
+            position.z(),
+            meshColor,
+            u * meshUScale,
+            v * meshVScale,
+            meshOverlay,
+            meshLight,
+            normal.x(),
+            normal.y(),
+            normal.z()
+        );
     }
 
     /** A cube with a zero-length side is a single quad - the same test {@code RenderUtil.fixInvertedFlatCube} uses. */
@@ -492,6 +742,19 @@ public class AzModelRenderer<K, T> {
         MultiBufferSource bufferSource,
         RenderType renderType
     ) {
+        // Nov 30 - ⚠⚠ THE BLOCK-BREAKING CRACKS. A mob drawn in a spawner that is being broken writes through a pair:
+        // the crack overlay (a SheetedDecalTextureGenerator over the crumbling buffer) and the entity buffer. The old
+        // refresh below treated the overlay as always open and, when the entity half had closed, put a fresh PAIR in
+        // that half - an overlay inside an overlay, deeper with every refresh. Once the crumbling buffer was closed the
+        // stale overlay was written to anyway: "Not building!" (a player's crash breaking a yautja spawner with silk
+        // touch, Nov 30). Now any pair holding an overlay is fetched fresh from the current source, and an overlay whose
+        // buffer is closed is dropped: the mob loses its cracks for that moment instead of crashing the game.
+        if (containsDecal(buffer) && needsBufferRefresh(buffer)) {
+            var fresh = bufferSource.getBuffer(renderType);
+            var clean = withoutClosed(fresh);
+            return clean != null ? clean : fresh;
+        }
+
         return switch (buffer) {
             case BufferBuilder builder when isBufferInactive(builder) -> bufferSource.getBuffer(renderType);
             case OutlineBufferSource.EntityOutlineGenerator outline when needsBufferRefresh(outline.delegate()) ->
@@ -560,6 +823,9 @@ public class AzModelRenderer<K, T> {
     protected boolean needsBufferRefresh(VertexConsumer buffer) {
         return switch (buffer) {
             case BufferBuilder builder -> isBufferInactive(builder);
+            // Nov 30 - the crack overlay is only as open as the buffer under it.
+            case com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator decal ->
+                needsBufferRefresh(((com.blib.internal.mixin.SheetedDecalTextureGeneratorAccessor) decal).blib$delegate());
             case OutlineBufferSource.EntityOutlineGenerator outline -> needsBufferRefresh(outline.delegate());
             case VertexMultiConsumer.Double pair ->
                 needsBufferRefresh(pair.first) || needsBufferRefresh(pair.second);
@@ -570,6 +836,42 @@ public class AzModelRenderer<K, T> {
     /**
      * Determines if the given {@link BufferBuilder} is inactive (not currently building).
      */
+    /** {@return whether {@code buffer} has a block-breaking crack overlay anywhere in it} */
+    protected boolean containsDecal(VertexConsumer buffer) {
+        return switch (buffer) {
+            case com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator decal -> true;
+            case VertexMultiConsumer.Double pair -> containsDecal(pair.first) || containsDecal(pair.second);
+            default -> false;
+        };
+    }
+
+    /**
+     * {@return {@code buffer} with every closed part taken out, or null if nothing open is left} A pair keeps whichever
+     * half is still open.
+     */
+    protected @Nullable VertexConsumer withoutClosed(VertexConsumer buffer) {
+        return switch (buffer) {
+            case BufferBuilder builder -> isBufferInactive(builder) ? null : builder;
+            case com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator decal -> needsBufferRefresh(decal) ? null : decal;
+            case OutlineBufferSource.EntityOutlineGenerator outline -> needsBufferRefresh(outline.delegate()) ? null : outline;
+            case VertexMultiConsumer.Double pair -> {
+                var first = withoutClosed(pair.first);
+                var second = withoutClosed(pair.second);
+
+                if (first == null) {
+                    yield second;
+                }
+
+                if (second == null) {
+                    yield first;
+                }
+
+                yield first == pair.first && second == pair.second ? pair : new VertexMultiConsumer.Double(first, second);
+            }
+            default -> buffer;
+        };
+    }
+
     protected boolean isBufferInactive(BufferBuilder builder) {
         return !builder.building;
     }

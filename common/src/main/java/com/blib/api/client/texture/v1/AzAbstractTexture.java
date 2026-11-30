@@ -183,6 +183,11 @@ public abstract class AzAbstractTexture extends SimpleTexture {
         return path;
     }
 
+    /** AzureLib 3.2.10: the glow render type for {@code texture} exactly as given - no {@code _glowmask} lookup. */
+    public static RenderType getRenderTypeForTexture(ResourceLocation texture, boolean outline) {
+        return GLOWING_RENDER_TYPE.apply(texture, outline);
+    }
+
     public static RenderType getRenderType(ResourceLocation texture) {
         return GLOWING_RENDER_TYPE.apply(getEmissiveResource(texture), false);
     }

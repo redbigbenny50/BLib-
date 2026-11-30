@@ -19,6 +19,30 @@ public final class LimbHitboxSettingsRegistry {
     /** Called by the data loader; replaces every file at once. */
     public static void replaceAll(Map<ResourceLocation, Map<String, LimbHitboxSettings>> loaded) {
         files = Map.copyOf(loaded);
+        version++;
+    }
+
+    private static volatile int version;
+
+    /** Goes up each time the server (re)loads the files; the sync to players watches it. */
+    public static int version() {
+        return version;
+    }
+
+    /** Every file, as loaded. Read-only. */
+    public static Map<ResourceLocation, Map<String, LimbHitboxSettings>> all() {
+        return files;
+    }
+
+    /**
+     * Nov 28 - a player's game takes the server's files (see S2CLimbHitboxSettingsSyncPayload). The version is left
+     * alone on purpose: in singleplayer the server shares this class, and counting this as a reload would make it send
+     * the files again, for ever.
+     */
+    public static void replaceFromServer(Map<ResourceLocation, Map<String, LimbHitboxSettings>> received) {
+        var copy = new java.util.LinkedHashMap<ResourceLocation, Map<String, LimbHitboxSettings>>();
+        received.forEach((model, limbs) -> copy.put(model, Map.copyOf(limbs)));
+        files = Map.copyOf(copy);
     }
 
     /**

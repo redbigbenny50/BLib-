@@ -25,6 +25,21 @@ public final class BLibClient {
         BuiltInModelPartResolvers.register();
         // AzureLib 3.2.3 (ported Oct 31) - bone sockets follow the rendered bones on the client.
         com.blib.api.client.socket.v1.AzBoneSocketsClient.install();
+        // Nov 30 - the player's own blood settings on the settings screen (MY SETTINGS).
+        com.blib.api.common.settings.v1.BLibSettings.registerClient("blib", com.blib.mod.client.blood.BloodSettings::sections);
+        // Nov 30 - [stated] "add a avp settings button to the esc menu screen so people with commands off worlds can
+        // still easily change the config". Under the Factions button, in a world only (the pause menu, not the
+        // title screen). The single-player owner may change settings with cheats off; others see them view only.
+        MOD.common().events().postScreenInit().register(context -> {
+            if (context.screen() instanceof net.minecraft.client.gui.screens.PauseScreen pause && pause.showsPauseMenu()) {
+                context.addWidget(
+                    net.minecraft.client.gui.components.Button.builder(
+                        net.minecraft.network.chat.Component.translatable("menu.blib.settings"),
+                        button -> com.blib.api.client.settings.v1.SettingsScreen.openFromPauseMenu(pause)
+                    ).bounds(4, com.blib.api.client.settings.v1.PauseMenuButtons.settingsY(pause), 70, 20).build()
+                );
+            }
+        });
     }
 
     @ApiStatus.Internal

@@ -3,14 +3,17 @@ package com.blib.api.client.render.v1.layer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.Function;
 import java.util.function.ToIntFunction;
 
 import com.blib.api.client.model.v1.AzBone;
 import com.blib.api.client.render.v1.AzQuadFilter;
 import com.blib.api.client.render.v1.AzRendererPipelineContext;
+import com.blib.api.client.texture.v1.AnimatableTexture;
 import com.blib.api.client.texture.v1.AzAbstractTexture;
 import com.blib.api.client.texture.v1.AzGlowCoverage;
 import com.blib.api.common.color.v1.Color;
@@ -56,6 +59,15 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
     @Nullable
     private final ToIntFunction<AzRendererPipelineContext<K, T>> glowColor;
 
+    /** AzureLib 3.2.10: a glow texture of the caller's choosing (see {@link #withTexture}); null for the glowmask. */
+    private Function<AzRendererPipelineContext<K, T>, ResourceLocation> textureProvider;
+
+    /** The texture this render's glow is drawn with; set by {@link #determineRenderType}, read by the quad filter. */
+    private ResourceLocation activeGlowTexture;
+
+    /** True while this render's glow texture is the renderer texture's own automatic glowmask. */
+    private boolean activeAutoGlowmask;
+
     /**
      * Creates a glow layer that renders the glow texture with the renderer's normal color.
      */
@@ -84,44 +96,57 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
     @Override
     public void render(AzRendererPipelineContext<K, T> context) {
         var renderPipeline = context.rendererPipeline();
-        var renderType = determineRenderType(context);
+        var previousGlowTexture = this.activeGlowTexture;
+        var previousAutoGlowmask = this.activeAutoGlowmask;
+        this.activeGlowTexture = null;
+        this.activeAutoGlowmask = false;
 
-        var prevRenderType = context.renderType();
-        var prevVertexConsumer = context.vertexConsumer();
-        var prevRenderColor = context.renderColor();
-        var prevPackedLight = context.packedLight();
+        try {
+            var renderType = determineRenderType(context);
 
-        if (renderType != null) {
-            var tint = getGlowColor(context);
+            var prevRenderType = context.renderType();
+            var prevVertexConsumer = context.vertexConsumer();
+            var prevRenderColor = context.renderColor();
+            var prevPackedLight = context.packedLight();
 
-            if (tint != NO_TINT) {
-                context.setRenderColor(multiplyColors(prevRenderColor, tint));
-            }
+            // AzureLib 3.2.10: the context is put back even if the re-render throws.
+            try {
+                if (renderType != null) {
+                    var tint = getGlowColor(context);
 
-            var filter = glowFilter(context);
+                    if (tint != NO_TINT) {
+                        context.setRenderColor(multiplyColors(prevRenderColor, tint));
+                    }
 
-            // A glowmask with no visible pixels draws nothing; skip the whole re-render.
-            if (!(filter instanceof AzGlowCoverage coverage && coverage.isNothing())) {
-                context.setRenderType(renderType);
-                context.setPackedLight(getPackedLight(context));
-                context.setVertexConsumer(context.multiBufferSource().getBuffer(renderType));
+                    var filter = glowFilter(context);
 
-                var prevFilter = context.quadFilter();
-                context.setQuadFilter(filter);
+                    // A glowmask with no visible pixels draws nothing; skip the whole re-render.
+                    if (!(filter instanceof AzGlowCoverage coverage && coverage.isNothing())) {
+                        context.setRenderType(renderType);
+                        context.setPackedLight(getPackedLight(context));
+                        context.setVertexConsumer(context.multiBufferSource().getBuffer(renderType));
 
-                try {
-                    renderPipeline.reRender(context);
-                } finally {
-                    context.setQuadFilter(prevFilter);
+                        var prevFilter = context.quadFilter();
+                        context.setQuadFilter(filter);
+
+                        try {
+                            renderPipeline.reRender(context);
+                        } finally {
+                            context.setQuadFilter(prevFilter);
+                        }
+                    }
                 }
+            } finally {
+                // Leave the context as later layers expect to find it.
+                context.setRenderType(prevRenderType);
+                context.setVertexConsumer(prevVertexConsumer);
+                context.setRenderColor(prevRenderColor);
+                context.setPackedLight(prevPackedLight);
             }
+        } finally {
+            this.activeGlowTexture = previousGlowTexture;
+            this.activeAutoGlowmask = previousAutoGlowmask;
         }
-
-        // Leave the context as later layers expect to find it.
-        context.setRenderType(prevRenderType);
-        context.setVertexConsumer(prevVertexConsumer);
-        context.setRenderColor(prevRenderColor);
-        context.setPackedLight(prevPackedLight);
     }
 
     @Override
@@ -131,14 +156,62 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
      * The quad filter for the glow pass: the glowmask's coverage, or {@code null} to draw every quad.
      */
     protected @Nullable AzQuadFilter glowFilter(AzRendererPipelineContext<K, T> context) {
-        if (customRenderType) {
+        if (customRenderType || !usesGeneratedGlowTexture()) {
             return null;
+        }
+
+        return this.activeGlowTexture == null ? null : AzGlowCoverage.get(this.activeGlowTexture);
+    }
+
+    /**
+     * AzureLib 3.2.10: draws the glow with {@code texture} instead of the renderer texture's own {@code _glowmask}. The
+     * texture is used as it is (its own colours and transparency), every quad is drawn, and it may be animated.
+     */
+    public AzAutoGlowingLayer<K, T> withTexture(ResourceLocation texture) {
+        return withTexture(context -> texture);
+    }
+
+    /** As {@link #withTexture(ResourceLocation)}, chosen per render - return {@code null} to draw no glow. */
+    public AzAutoGlowingLayer<K, T> withTexture(Function<AzRendererPipelineContext<K, T>, ResourceLocation> provider) {
+        this.textureProvider = provider;
+        return this;
+    }
+
+    /** Whether the glow texture is one BLib generated, so its recorded coverage can be used to skip empty quads. */
+    protected boolean usesGeneratedGlowTexture() {
+        return !hasTextureProvider();
+    }
+
+    protected boolean hasTextureProvider() {
+        return this.textureProvider != null;
+    }
+
+    protected @Nullable ResourceLocation getProvidedTexture(AzRendererPipelineContext<K, T> context) {
+        return this.textureProvider == null ? null : this.textureProvider.apply(context);
+    }
+
+    /** The texture the glow is drawn with this render, or {@code null} for none. */
+    protected @Nullable ResourceLocation getGlowTexture(AzRendererPipelineContext<K, T> context) {
+        if (hasTextureProvider()) {
+            var texture = getProvidedTexture(context);
+
+            if (texture != null) {
+                AnimatableTexture.setAndUpdate(texture);
+            }
+
+            return texture;
         }
 
         var texture = context.rendererPipeline()
             .config()
             .textureLocation(context.currentEntity(), context.animatable());
-        return texture == null ? null : AzGlowCoverage.get(AzAbstractTexture.getEmissiveResource(texture));
+
+        if (texture == null) {
+            return null;
+        }
+
+        this.activeAutoGlowmask = true;
+        return AzAbstractTexture.getEmissiveResource(texture);
     }
 
     private static boolean overridesDetermineRenderType(Class<?> type) {
@@ -178,17 +251,25 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
 
     protected RenderType determineRenderType(AzRendererPipelineContext<K, T> context) {
         var animatable = context.animatable();
-        var config = context.rendererPipeline().config();
-        var textureLocation = config.textureLocation(context.currentEntity(), animatable);
+        var textureLocation = getGlowTexture(context);
+        this.activeGlowTexture = textureLocation;
+
+        if (textureLocation == null) {
+            return null;
+        }
 
         if (!(animatable instanceof Entity entity)) {
             // ⚠⚠ EMISSIVE, NOT THE BASE TEXTURE. This branch handles BLOCK ENTITIES, and it used to return
-            // getRenderType(textureLocation) - the plain texture - while every entity branch below correctly uses
-            // getEmissiveResource. The layer therefore redrew the WHOLE model with its base texture at FULL_SKY
+            // getRenderType(<base texture>) - the plain texture - while every entity branch below correctly uses the
+            // glow texture. The layer therefore redrew the WHOLE model with its base texture at FULL_SKY
             // light, straight over the properly lit model. FULL_SKY carries no BLOCK light, so at night, indoors or
             // in shade that overdraw is DARKER than the real lighting: every glowing block entity visibly dimmed the
             // moment its glowmask existed, which for mode-switched textures meant "it goes dark when it turns on".
-            return AzAbstractTexture.getRenderType(AzAbstractTexture.getEmissiveResource(textureLocation));
+            // Nov 28: for the automatic glowmask this is the very same call as before the 3.2.10 port
+            // (textureLocation is getEmissiveResource(<base texture>)), so block entities draw exactly as they did.
+            return this.activeAutoGlowmask
+                ? AzAbstractTexture.getRenderType(textureLocation)
+                : AzAbstractTexture.getRenderTypeForTexture(textureLocation, false);
         }
 
         var isInvisible = entity.isInvisible();
@@ -198,18 +279,14 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
 
         if (isInvisible) {
             if (!isPlayerInvisible) {
-                return RenderType.itemEntityTranslucentCull(AzAbstractTexture.getEmissiveResource(textureLocation));
+                return RenderType.itemEntityTranslucentCull(textureLocation);
             }
             if (appearsGlowing) {
-                return RenderType.outline(AzAbstractTexture.getEmissiveResource(textureLocation));
+                return RenderType.outline(textureLocation);
             }
             return null;
         }
 
-        if (appearsGlowing) {
-            return AzAbstractTexture.getOutlineRenderType(textureLocation);
-        }
-
-        return AzAbstractTexture.getRenderType(textureLocation);
+        return AzAbstractTexture.getRenderTypeForTexture(textureLocation, appearsGlowing);
     }
 }

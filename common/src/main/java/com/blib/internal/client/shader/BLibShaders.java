@@ -17,6 +17,14 @@ public final class BLibShaders {
 
     public static final List<BLibShader> ALL = Collections.unmodifiableList(MUTABLE);
 
+    /** Nov 26 - advanced blood: stains lying on blocks (spread, drying and outline worked out per texel). */
+    public static final BLibShader BLOOD_STAIN = register(
+        new BLibShader(
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("blib", "blood_stain"),
+            com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY
+        )
+    );
+
     private static BLibShader register(BLibShader shader) {
         MUTABLE.add(shader);
         return shader;

@@ -271,7 +271,10 @@ public class AzBakedAnimationsJsonDeserializer implements JsonDeserializer<AzBak
         // Playback defaults authored in the file (loop / repeat_times / freeze_at); commands can still override them.
         var defaults = AzAnimationDefaults.fromJson(animationObj);
 
-        return new AzBakedAnimation(name, length, boneAnimations, keyframes, defaults);
+        // AzureLib 3.2.7 (ported Nov 26) - animation-authored pose modifier weights.
+        var poseWeights = com.blib.internal.client.animation.primitive.AzPoseWeights.fromJson(animationObj);
+
+        return new AzBakedAnimation(name, length, boneAnimations, keyframes, defaults, poseWeights);
     }
 
     private AzBoneAnimation[] bakeBoneAnimations(JsonObject bonesObj) throws MolangException {

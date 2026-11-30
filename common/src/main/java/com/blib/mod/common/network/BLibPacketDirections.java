@@ -19,6 +19,19 @@ public class BLibPacketDirections {
     private static final BLibNetworkRegistry REGISTRY = BLib.MOD.registries().createNetworkRegistry();
 
     public static void initialize() {
+        // Nov 30 - the settings screen.
+        REGISTRY.registerPacketDirection(
+            new PacketDirection.S2C<>(
+                com.blib.mod.common.network.packet.S2CSettingsPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CSettingsPayload.CODEC
+            )
+        );
+        REGISTRY.registerPacketDirection(
+            new PacketDirection.C2S<>(
+                com.blib.mod.common.network.packet.C2SSettingsPayload.TYPE,
+                com.blib.mod.common.network.packet.C2SSettingsPayload.CODEC
+            )
+        );
         // ⚠ ADDED: networked item animation. The whole feature lives in com.blib.mod.common.animation_sync;
         // this line and the client handler registration are the only edits outside that package.
         REGISTRY.registerPacketDirection(
@@ -44,5 +57,25 @@ public class BLibPacketDirections {
             new PacketDirection.S2C<>(S2CPathfindingNavDebugPayload.TYPE, S2CPathfindingNavDebugPayload.CODEC)
         );
         REGISTRY.registerPacketDirection(new PacketDirection.C2S<>(C2SGOAPTrackPayload.TYPE, C2SGOAPTrackPayload.CODEC));
+        // Nov 28 - limb hitbox data files.
+        REGISTRY.registerPacketDirection(
+            new PacketDirection.S2C<>(
+                com.blib.mod.common.network.packet.S2CLimbHitboxSettingsSyncPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CLimbHitboxSettingsSyncPayload.CODEC
+            )
+        );
+        // Nov 26 - advanced blood.
+        REGISTRY.registerPacketDirection(
+            new PacketDirection.S2C<>(
+                com.blib.mod.common.network.packet.S2CBloodTypesSyncPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CBloodTypesSyncPayload.CODEC
+            )
+        );
+        REGISTRY.registerPacketDirection(
+            new PacketDirection.S2C<>(
+                com.blib.mod.common.network.packet.S2CBloodHitPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CBloodHitPayload.CODEC
+            )
+        );
     }
 }

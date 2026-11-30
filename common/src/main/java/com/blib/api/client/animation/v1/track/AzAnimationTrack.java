@@ -84,6 +84,9 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
 
     private final AzWeightFade weightFade = new AzWeightFade();
 
+    /** AzureLib 3.2.7 (ported Nov 26) - animation-authored pose modifier weights. */
+    private final AzPoseWeightDriver poseWeightDriver;
+
     AzAnimationTrack(
         String name,
         AzAnimator<?, T> animator,
@@ -115,6 +118,7 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
         );
 
         this.stateMachine = new AzAnimationTrackStateMachine<>(stateHolder, this, animator.context());
+        this.poseWeightDriver = new AzPoseWeightDriver(this, animator);
     }
 
     @Override
@@ -159,6 +163,8 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
         boneAnimationQueueCache.prepareFrame();
         // Run state machine updates.
         stateMachine.update();
+        // AzureLib 3.2.7 - apply the pose modifier weights authored into the animation this track now plays.
+        poseWeightDriver.update();
         // Advance any weight fade before applying this frame's values (BLib 3.1.13 layering).
         if (weightFade.isActive()) {
             weight = weightFade.update(animator.context().timer().getAnimTime());

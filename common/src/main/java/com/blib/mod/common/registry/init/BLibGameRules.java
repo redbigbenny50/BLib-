@@ -162,6 +162,18 @@ public final class BLibGameRules {
             MixinGameRulesBooleanValueAccessor.blib$create(true)
         );
 
+    /**
+     * Nov 26 - advanced blood: hits spray blood that lands and stains the world, runs, drips, pools, dries and washes
+     * away; wounded mobs leave trails, weapons and footprints get bloody. Each mod's blood types (yautja glowing green,
+     * xenomorph acid by strain) come from data packs - see BloodType. [stated] off by default: an admin turns it on.
+     */
+    public static final GameRules.Key<GameRules.BooleanValue> ADVANCED_BLOOD = MixinGameRulesAccessor
+        .blib$register(
+            "advancedBlood",
+            GameRules.Category.MISC,
+            MixinGameRulesBooleanValueAccessor.blib$create(false)
+        );
+
     private BLibGameRules() {}
 
     public static void initialize() {

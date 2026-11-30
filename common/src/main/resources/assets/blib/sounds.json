@@ -1,0 +1,77 @@
+{
+  "blood.splat": {
+    "subtitle": "subtitles.blib.blood.splat",
+    "sounds": [
+      {
+        "name": "blib:blood/splat_1",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "blib:blood/splat_2",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "blib:blood/splat_3",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "blib:blood/splat_4",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "blib:blood/splat_5",
+        "attenuation_distance": 12
+      },
+      {
+        "name": "blib:blood/splat_6",
+        "attenuation_distance": 12
+      }
+    ]
+  },
+  "blood.drip": {
+    "subtitle": "subtitles.blib.blood.drip",
+    "sounds": [
+      {
+        "name": "blib:blood/drip_1",
+        "attenuation_distance": 10
+      },
+      {
+        "name": "blib:blood/drip_2",
+        "attenuation_distance": 10
+      },
+      {
+        "name": "blib:blood/drip_3",
+        "attenuation_distance": 10
+      },
+      {
+        "name": "blib:blood/drip_4",
+        "attenuation_distance": 10
+      }
+    ]
+  },
+  "blood.step": {
+    "subtitle": "subtitles.blib.blood.step",
+    "sounds": [
+      {
+        "name": "blib:blood/squelch_1",
+        "attenuation_distance": 10
+      },
+      {
+        "name": "blib:blood/squelch_2",
+        "attenuation_distance": 10
+      },
+      {
+        "name": "blib:blood/squelch_3",
+        "attenuation_distance": 10
+      },
+      {
+        "name": "blib:blood/squelch_4",
+        "attenuation_distance": 10
+      },
+      {
+        "name": "blib:blood/squelch_5",
+        "attenuation_distance": 10
+      }
+    ]
+  }
+}

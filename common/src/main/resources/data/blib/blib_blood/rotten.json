@@ -1,0 +1,17 @@
+{
+  "color": "#64201A",
+  "dried": "#3D1710",
+  "amount": 0.7,
+  "priority": -10,
+  "entities": [
+    "minecraft:zombie",
+    "minecraft:husk",
+    "minecraft:drowned",
+    "minecraft:zombie_villager",
+    "minecraft:zombified_piglin",
+    "minecraft:zoglin",
+    "minecraft:zombie_horse",
+    "minecraft:giant",
+    "#minecraft:undead"
+  ]
+}

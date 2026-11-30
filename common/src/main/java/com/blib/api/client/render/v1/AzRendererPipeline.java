@@ -99,6 +99,12 @@ public abstract class AzRendererPipeline<K, T> implements AzPhasedRenderer<K, T>
             AzProfiler.begin(AzProfileStage.RENDER_LAYERS, animatable);
             layerRenderer.applyRenderLayers(context);
             AzProfiler.end(AzProfileStage.RENDER_LAYERS);
+
+            // Nov 26 - advanced blood on a held weapon drawn with a BLib model (vanilla-model items get theirs from
+            // MixinItemRenderer_WeaponBlood). Only items; nothing happens unless the weapon is bloody.
+            if (animatable instanceof net.minecraft.world.item.ItemStack) {
+                com.blib.mod.client.blood.WeaponBlood.renderAz(context);
+            }
             postRender(context, false);
             completed = true;
         } finally {

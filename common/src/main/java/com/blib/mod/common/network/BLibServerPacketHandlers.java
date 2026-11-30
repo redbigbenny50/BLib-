@@ -20,6 +20,21 @@ public class BLibServerPacketHandlers {
     private static final BLibNetworkRegistry REGISTRY = BLib.MOD.registries().createNetworkRegistry();
 
     public static void initialize() {
+        // Nov 30 - the settings screen (/avp <module> settings).
+        REGISTRY.registerPacketHandler(
+            new NetworkHandler.FromClient<>(
+                com.blib.mod.common.network.packet.C2SSettingsPayload.TYPE,
+                com.blib.mod.common.network.packet.C2SSettingsPayload.CODEC,
+                com.blib.mod.common.settings.BLibSettingsServer::handle
+            )
+        );
+        REGISTRY.registerPacketHandler(
+            new NetworkHandler.FromServer<>(
+                com.blib.mod.common.network.packet.S2CSettingsPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CSettingsPayload.CODEC,
+                (payload, player) -> com.blib.api.client.settings.v1.SettingsScreen.onPayload(payload)
+            )
+        );
         REGISTRY.registerPacketHandler(
             new NetworkHandler.FromClient<>(
                 C2SGOAPTrackPayload.TYPE,
@@ -91,6 +106,33 @@ public class BLibServerPacketHandlers {
                 S2CPathfindingNavDebugPayload.TYPE,
                 S2CPathfindingNavDebugPayload.CODEC,
                 BLibClientListener::handlePathfindingNavDebug
+            )
+        );
+
+        // Nov 28 - the server's limb hitbox data files (solid / platform limbs, and the real tags in F3+B).
+        REGISTRY.registerPacketHandler(
+            new NetworkHandler.FromServer<>(
+                com.blib.mod.common.network.packet.S2CLimbHitboxSettingsSyncPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CLimbHitboxSettingsSyncPayload.CODEC,
+                (payload, player) -> com.blib.api.common.dismemberment.v1.hitbox.LimbHitboxSettingsRegistry.replaceFromServer(
+                    payload.toFiles()
+                )
+            )
+        );
+
+        // Nov 26 - advanced blood. The handlers only touch client classes when they run, which is only on a client.
+        REGISTRY.registerPacketHandler(
+            new NetworkHandler.FromServer<>(
+                com.blib.mod.common.network.packet.S2CBloodTypesSyncPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CBloodTypesSyncPayload.CODEC,
+                (payload, player) -> com.blib.mod.client.blood.BloodClient.onTypes(payload)
+            )
+        );
+        REGISTRY.registerPacketHandler(
+            new NetworkHandler.FromServer<>(
+                com.blib.mod.common.network.packet.S2CBloodHitPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CBloodHitPayload.CODEC,
+                (payload, player) -> com.blib.mod.client.blood.BloodClient.onHit(payload)
             )
         );
     }
