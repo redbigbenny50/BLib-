@@ -79,6 +79,9 @@ public final class BloodConfig {
      */
     public static boolean deferToCruor = true;
 
+    /** Nov 30 - hurt mobs show blood splatter or cracks to match their health. */
+    public static boolean damageLook = true;
+
     private static boolean loaded;
 
     private BloodConfig() {}
@@ -136,6 +139,7 @@ public final class BloodConfig {
         sounds = GsonHelper.getAsBoolean(json, "sounds", sounds);
         volume = Mth.clamp(GsonHelper.getAsFloat(json, "volume", volume), 0.0F, 2.0F);
         deferToCruor = GsonHelper.getAsBoolean(json, "defer_to_cruor", deferToCruor);
+        damageLook = GsonHelper.getAsBoolean(json, "damage_look", damageLook);
     }
 
     private static JsonObject write() {
@@ -161,6 +165,7 @@ public final class BloodConfig {
         json.addProperty("sounds", sounds);
         json.addProperty("volume", volume);
         json.addProperty("defer_to_cruor", deferToCruor);
+        json.addProperty("damage_look", damageLook);
         return json;
     }
 }

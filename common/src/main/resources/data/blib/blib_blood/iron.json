@@ -2,6 +2,7 @@
   "color": "#4E4B47",
   "dried": "#6A6560",
   "flows": false,
+  "damage_look": "none",
   "entities": [
     "minecraft:iron_golem"
   ]

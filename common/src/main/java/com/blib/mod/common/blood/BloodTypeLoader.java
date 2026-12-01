@@ -91,7 +91,8 @@ public final class BloodTypeLoader extends SimplePreparableReloadListener<Map<Re
             particle,
             Math.max(0, GsonHelper.getAsInt(json, "dry_seconds", 0)),
             GsonHelper.getAsInt(json, "priority", 0),
-            List.copyOf(entities)
+            List.copyOf(entities),
+            bleeds ? BloodType.DamageLook.parse(GsonHelper.getAsString(json, "damage_look", "blood")) : BloodType.DamageLook.NONE
         );
     }
 

@@ -17,7 +17,8 @@ import com.blib.mod.BLib;
  * @param offsetX  where the hit landed, relative to the mob's position
  * @param dirX     which way the blow travelled (normalised)
  * @param category {@link com.blib.mod.common.blood.DamageCategory} ordinal
- * @param attacker the entity id of whoever struck in melee, or -1 (for weapon blood)
+ * @param attacker the entity id of whoever struck within 8 blocks (by hand, held weapon or shot), or -1 (for weapon
+ *                 blood)
  */
 public record S2CBloodHitPayload(
     int victim,

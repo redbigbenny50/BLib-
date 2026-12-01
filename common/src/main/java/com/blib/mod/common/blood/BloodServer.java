@@ -47,7 +47,7 @@ public final class BloodServer {
 
         var hit = HitResolver.resolve(victim, source);
         var offset = hit.impact().subtract(victim.position());
-        var attacker = HitResolver.melee(source);
+        var attacker = HitResolver.melee(source, victim);
         var payload = new S2CBloodHitPayload(
             victim.getId(),
             attacker == null ? -1 : attacker.getId(),

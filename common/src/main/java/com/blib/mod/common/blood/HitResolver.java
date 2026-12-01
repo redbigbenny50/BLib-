@@ -69,13 +69,30 @@ public final class HitResolver {
         return new Hit(entry(box, aim.subtract(direction.scale(4.0)), direction, aim), direction, 0);
     }
 
-    /** The melee attacker, if this was a blow struck by hand or held weapon. */
-    public static @Nullable LivingEntity melee(DamageSource source) {
-        if (source.getEntity() instanceof LivingEntity attacker && source.getDirectEntity() == attacker) {
-            return attacker;
+    /**
+     * Nov 30 - weapon blood only reaches a weapon used CLOSE. [stated] "from any distance it gets covered even going
+     * completely red. It makes sense for melee weapons but things like bows and guns should only be close like within 8
+     * blocks otherwise distance weapons shouldn't get splattered." Hitscan guns strike as their shooter (no
+     * projectile), so they used to count as melee at any range.
+     */
+    public static final double WEAPON_BLOOD_RANGE = 8.0;
+
+    /**
+     * {@return whoever struck, if their held weapon should get blood on it} A blow by hand or held weapon, or a shot (a
+     * hitscan gun or an arrow), from within {@link #WEAPON_BLOOD_RANGE} blocks of the victim; null otherwise.
+     */
+    public static @Nullable LivingEntity melee(DamageSource source, LivingEntity victim) {
+        if (!(source.getEntity() instanceof LivingEntity attacker)) {
+            return null;
         }
 
-        return null;
+        var direct = source.getDirectEntity();
+
+        if (direct != attacker && !(direct instanceof Projectile)) {
+            return null;
+        }
+
+        return attacker.distanceToSqr(victim) <= WEAPON_BLOOD_RANGE * WEAPON_BLOOD_RANGE ? attacker : null;
     }
 
     private static Vec3 entry(AABB box, Vec3 origin, Vec3 direction, Vec3 fallback) {

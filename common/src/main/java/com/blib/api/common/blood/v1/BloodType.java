@@ -21,6 +21,7 @@ import java.util.List;
  *   "particle": "avp_alien:acid",  a particle fresh stains give off now and then (optional)
  *   "dry_seconds": 0,            0 = the player's own setting
  *   "priority": 0,               when two types claim the same mob through tags, the higher one wins
+ *   "damage_look": "blood",      how a hurt mob looks: "blood" (splatter), "cracks" (shell splits) or "none"
  *   "entities": ["avp_alien:drone", "#avp_alien:normal_aliens"]
  * }
  * </pre>
@@ -39,8 +40,31 @@ public record BloodType(
     @Nullable ResourceLocation particle,
     int drySeconds,
     int priority,
-    List<String> entities
+    List<String> entities,
+    DamageLook damageLook
 ) {
+
+    /**
+     * Nov 30 - how a hurt mob of this blood type looks. The more health it has lost, the more of it is covered, in four
+     * steps; it clears again as it heals.
+     */
+    public enum DamageLook {
+
+        /** Blood splatter over the body: for flesh. */
+        BLOOD,
+        /** Cracks in the shell with the blood showing through: for xenomorphs, insects, spiders, crabs. */
+        CRACKS,
+        /** Nothing on the body: for golems, slimes and the like. */
+        NONE;
+
+        public static DamageLook parse(String text) {
+            return switch (text.trim().toLowerCase(java.util.Locale.ROOT)) {
+                case "cracks", "crack", "shell" -> CRACKS;
+                case "none", "off" -> NONE;
+                default -> BLOOD;
+            };
+        }
+    }
 
     public static final ResourceLocation RED_ID = ResourceLocation.fromNamespaceAndPath("blib", "red");
 
@@ -57,11 +81,12 @@ public record BloodType(
         null,
         0,
         Integer.MIN_VALUE,
-        List.of()
+        List.of(),
+        DamageLook.BLOOD
     );
 
     public int flags() {
-        return (bleeds ? 1 : 0) | (flows ? 2 : 0) | (glow ? 4 : 0) | (acid ? 8 : 0);
+        return (bleeds ? 1 : 0) | (flows ? 2 : 0) | (glow ? 4 : 0) | (acid ? 8 : 0) | damageLook.ordinal() << 4;
     }
 
     public static BloodType fromFlags(
@@ -87,7 +112,8 @@ public record BloodType(
             particle,
             drySeconds,
             priority,
-            entities
+            entities,
+            DamageLook.values()[Math.min((flags >> 4) & 3, DamageLook.values().length - 1)]
         );
     }
 }

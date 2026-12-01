@@ -76,7 +76,24 @@ public final class WeaponBlood {
 
     private WeaponBlood() {}
 
-    static void onHit(LivingEntity attacker, BloodType type, float damage) {
+    /**
+     * Nov 30 - full blood within this many blocks (melee, a shot point blank); past it, less with distance, down to a
+     * quarter at {@code HitResolver.WEAPON_BLOOD_RANGE} (8). Beyond that the server sends no attacker at all.
+     */
+    private static final double FULL_BLOOD_RANGE = 4.0;
+
+    static void onHit(LivingEntity attacker, LivingEntity victim, BloodType type, float damage) {
+        var distance = Math.sqrt(attacker.distanceToSqr(victim));
+        var range = com.blib.mod.common.blood.HitResolver.WEAPON_BLOOD_RANGE;
+
+        if (distance > range) {
+            return;
+        }
+
+        var share = distance <= FULL_BLOOD_RANGE
+            ? 1.0F
+            : (float) (1.0 - 0.75 * (distance - FULL_BLOOD_RANGE) / (range - FULL_BLOOD_RANGE));
+
         var stack = attacker.getMainHandItem();
 
         if (stack.isEmpty()) {
@@ -92,7 +109,7 @@ public final class WeaponBlood {
             perItem.put(stack.getItem(), bloody);
         }
 
-        bloody.coverage = Math.min(1.0F, bloody.coverage + 0.2F + damage * 0.03F);
+        bloody.coverage = Math.min(1.0F, bloody.coverage + (0.2F + damage * 0.03F) * share);
         bloody.born = now;
         bloody.until = now + BloodConfig.weaponSeconds * 20L;
     }

@@ -57,6 +57,7 @@
     "azurelib.ItemEntityMixin_AzItemIdentityStrip"
   ],
   "client": [
+    "MixinLivingEntityRenderer_DamageLook",
     "SheetedDecalTextureGeneratorAccessor",
     "posteffect.MixinProgram_EntityShaderPatch",
     "azurelib.BlockEntityMixin_AzBlockEntityAnimatorCache",

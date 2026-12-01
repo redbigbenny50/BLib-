@@ -386,6 +386,14 @@ final class StainStore {
         RenderSystem.enablePolygonOffset();
         RenderSystem.polygonOffset(-1.0F, -10.0F);
         shader.safeGetUniform("Spread").set(BloodSprites.spread());
+        // Nov 30 - under a shader pack the frame is drawn into the pack's own framebuffer, with several colour targets
+        // (normals, material and so on). The stain shader only writes the first, so for its draws the others are
+        // switched off and then put back exactly as the pack had them - otherwise they'd take whatever the GPU left
+        // there and the pack would light those pixels wrongly. Nothing is kept between frames, so switching a pack on
+        // or off mid-game needs nothing reset.
+        var savedDrawBuffers = com.blib.internal.client.posteffect.BLibIrisCompat.isShaderPackActive()
+            ? onlyFirstDrawBuffer()
+            : null;
 
         try {
             for (var section : sections.values()) {
@@ -411,6 +419,10 @@ final class StainStore {
                 section.buffer.drawWithShader(modelView, projection, shader);
             }
         } finally {
+            if (savedDrawBuffers != null) {
+                org.lwjgl.opengl.GL30.glDrawBuffers(savedDrawBuffers);
+            }
+
             VertexBuffer.unbind();
             RenderSystem.polygonOffset(0.0F, 0.0F);
             RenderSystem.disablePolygonOffset();
@@ -419,6 +431,34 @@ final class StainStore {
             RenderSystem.disableBlend();
             lightTexture.turnOffLightLayer();
         }
+    }
+
+    /**
+     * Nov 30 - limits drawing to the bound framebuffer's first colour target and returns what was set before, or null
+     * when the framebuffer only had one (nothing to change, nothing to put back).
+     */
+    private static int @Nullable [] onlyFirstDrawBuffer() {
+        var max = Math.min(8, org.lwjgl.opengl.GL30.glGetInteger(org.lwjgl.opengl.GL30.GL_MAX_DRAW_BUFFERS));
+        var count = 0;
+        var saved = new int[max];
+
+        for (int i = 0; i < max; i++) {
+            saved[i] = org.lwjgl.opengl.GL30.glGetInteger(org.lwjgl.opengl.GL30.GL_DRAW_BUFFER0 + i);
+
+            if (saved[i] != org.lwjgl.opengl.GL30.GL_NONE) {
+                count = i + 1;
+            }
+        }
+
+        if (count <= 1) {
+            return null;
+        }
+
+        var only = new int[count];
+        java.util.Arrays.fill(only, org.lwjgl.opengl.GL30.GL_NONE);
+        only[0] = saved[0];
+        org.lwjgl.opengl.GL30.glDrawBuffers(only);
+        return java.util.Arrays.copyOf(saved, count);
     }
 
     private void rebuild(ClientLevel level, Section section, long now) {

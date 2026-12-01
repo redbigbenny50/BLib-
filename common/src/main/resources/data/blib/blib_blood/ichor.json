@@ -2,6 +2,7 @@
   "color": "#7A8A1E",
   "dried": "#3A3F12",
   "priority": -10,
+  "damage_look": "cracks",
   "entities": [
     "minecraft:spider",
     "minecraft:cave_spider",

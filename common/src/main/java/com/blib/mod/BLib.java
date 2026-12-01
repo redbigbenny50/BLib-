@@ -169,8 +169,12 @@ public class BLib {
         com.blib.mod.common.settings.BLibSettingsModule.register();
         BLib.MOD.events().onEntityLoad().register(com.blib.api.common.settings.v1.MobStats::onEntityLoad);
         // Nov 30 - the one screen listener the pause-menu buttons (AVP Settings, Factions) run through, registered here
-        // inside BLib's initialisation window; client code adds its hooks to ScreenInitHooks later. No-op on a server.
-        BLib.MOD.events().postScreenInit().register(com.blib.api.client.event.v1.ScreenInitHooks::fire);
+        // inside BLib's initialisation window; client code adds its hooks to ScreenInitHooks later.
+        // ⚠ Nov 30 - ONLY ON A CLIENT. The method reference is linked when this line runs, which loads the screen-hook
+        // classes; on a dedicated server those name client-only screen types, so the line is skipped there entirely.
+        if (com.blib.api.BLibAPI.getDistributionType() == com.blib.api.common.mod.v1.model.DistributionEnvironmentType.CLIENT) {
+            BLib.MOD.events().postScreenInit().register(com.blib.api.client.event.v1.ScreenInitHooks::fire);
+        }
         BLib.MOD.events().onChunkUnload().register(BLibDataStoreManager.INSTANCE::onChunkUnload);
         BLib.MOD.events().onServerSave().register(BLibTerritoryManager.INSTANCE::flushPendingClaimStoreSaves);
         BLib.MOD.events().onServerSave().register(BLibDataStoreManager.INSTANCE::saveGlobalData);

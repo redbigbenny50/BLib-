@@ -144,7 +144,7 @@ public final class BloodClient {
         }
 
         if (hit.attacker() >= 0 && BloodConfig.weaponBlood && level.getEntity(hit.attacker()) instanceof LivingEntity attacker) {
-            WeaponBlood.onHit(attacker, type, hit.damage());
+            WeaponBlood.onHit(attacker, victim, type, hit.damage());
         }
 
         if (victim == Minecraft.getInstance().player) {
@@ -629,5 +629,6 @@ public final class BloodClient {
         WeaponBlood.clear();
         BloodVignette.clear();
         POOLED_OWNERS.clear();
+        DamageLookTextures.clear();
     }
 }

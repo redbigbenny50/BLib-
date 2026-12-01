@@ -80,6 +80,14 @@ public final class AzGlowCoverage implements AzQuadFilter {
         BY_TEXTURE.remove(glowTexture);
     }
 
+    /**
+     * Nov 30 - coverage of any image's non-transparent pixels, for overlays made in code (the advanced blood damage
+     * look) that want the same quad skipping as a glowmask.
+     */
+    public static AzGlowCoverage forMask(NativeImage mask) {
+        return fromMask(mask, mask.getWidth(), mask.getHeight());
+    }
+
     static AzGlowCoverage fromMask(NativeImage mask) {
         return fromMask(mask, mask.getWidth(), mask.getHeight());
     }

@@ -66,6 +66,8 @@ public final class BloodSettings {
                         .range(1, 40)
                         .step(1)
                         .describe("How many bloody steps walking through a pool leaves."),
+                    FILE.bool("damage_look", "Hurt Look", "damage_look", true)
+                        .describe("Hurt mobs show blood, or cracks in their shell, to match how hurt they are. It clears as they heal."),
                     FILE.bool("weapon_blood", "Bloody Weapons", "weapon_blood", true)
                         .describe("Weapons that hit something get blood on them."),
                     FILE.integer("weapon_seconds", "Weapon Blood Time", "weapon_seconds", 300)
