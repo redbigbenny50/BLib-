@@ -6,7 +6,9 @@
   "mixins": [],
   "client": [
     "ClientHooksMixin",
-    "MixinHumanoidArmorLayer"
+    "MixinHumanoidArmorLayer",
+    "MixinBlockColors_Accessor",
+    "MixinClientHooks_PistonFacadeCover"
   ],
   "server": [],
   "injectors": {

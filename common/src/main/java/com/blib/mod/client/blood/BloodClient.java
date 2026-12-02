@@ -358,9 +358,16 @@ public final class BloodClient {
 
         STAINS.add(stain);
 
-        // A heavy drop on a wall runs down it.
-        if (face.getAxis().isHorizontal() && type.flows() && BloodConfig.runs && texels >= 3.0F && RANDOM.nextFloat() < 0.6F) {
-            run(contact, face, type, now);
+        // Wet blood on a wall runs down it. Dec 1 - [tester] blood was not "running down the sides of a block": only a
+        // heavy drop (3+ texels, 60% of those) ever ran, so most wall blood just sat there. Now a mid-sized drop runs
+        // often and a heavy one nearly always - but not on top of a run already there, so a burst on one spot does
+        // not stack a dozen of them.
+        if (face.getAxis().isHorizontal() && type.flows() && BloodConfig.runs && texels >= 2.0F) {
+            var chance = texels >= 3.0F ? 0.85F : 0.4F;
+
+            if (RANDOM.nextFloat() < chance && !hasRunAt(face, contact, now)) {
+                run(contact, face, type, now);
+            }
         }
     }
 
@@ -393,6 +400,11 @@ public final class BloodClient {
             now,
             0.95F
         );
+    }
+
+    /** {@return whether a run already hangs from about here} One near look-up in this stain's section. */
+    private static boolean hasRunAt(Direction face, Vec3 contact, long now) {
+        return STAINS.hasRunFrom(face, contact.x, contact.y, contact.z, 0.15);
     }
 
     private static void run(Vec3 contact, Direction face, BloodType type, long now) {

@@ -32,6 +32,9 @@ public final class NeoForgeFacadeCoveredBakedModel extends FacadeCoveredBakedMod
 
     private static final ModelProperty<BlockState> COVER_DISGUISE = new ModelProperty<>();
 
+    /** Dec 1 - another mod's pipe hidden inside its disguised cover is not drawn. */
+    private static final ModelProperty<Boolean> HIDE_PIPE = new ModelProperty<>();
+
     public NeoForgeFacadeCoveredBakedModel(BakedModel base) {
         super(base);
     }
@@ -39,8 +42,14 @@ public final class NeoForgeFacadeCoveredBakedModel extends FacadeCoveredBakedMod
     @Override
     public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData modelData) {
         var data = base.getModelData(level, pos, state, modelData);
-        var cover = FacadeCover.of(level, pos);
+        return withCover(data, FacadeCover.of(level, pos), state, level, pos);
+    }
 
+    /**
+     * Adds a cover's look to model data WITHOUT asking the pipe's own model. Used for a piston-moved pipe in flight,
+     * where the pipe's model would be asked about a spot it is not at (some mods expect their block entity there).
+     */
+    public ModelData withCover(ModelData data, @Nullable FacadeCover cover, BlockState state, BlockAndTintGetter level, BlockPos pos) {
         if (cover == null || cover.getFacade() == null) {
             return data;
         }
@@ -49,6 +58,10 @@ public final class NeoForgeFacadeCoveredBakedModel extends FacadeCoveredBakedMod
 
         if (cover.getDisguise() != null) {
             builder.with(COVER_DISGUISE, cover.getDisguise());
+        }
+
+        if (hidesPipe(cover, state, level, pos)) {
+            builder.with(HIDE_PIPE, Boolean.TRUE);
         }
 
         return builder.build();
@@ -62,8 +75,10 @@ public final class NeoForgeFacadeCoveredBakedModel extends FacadeCoveredBakedMod
         ModelData data,
         @Nullable RenderType renderType
     ) {
-        var pipe = base.getQuads(state, side, random, data, renderType);
         var facade = data.get(COVER_FACADE);
+        var pipe = facade != null && Boolean.TRUE.equals(data.get(HIDE_PIPE))
+            ? List.<BakedQuad>of()
+            : base.getQuads(state, side, random, data, renderType);
 
         if (facade == null) {
             return pipe;
@@ -75,7 +90,7 @@ public final class NeoForgeFacadeCoveredBakedModel extends FacadeCoveredBakedMod
             return pipe;
         }
 
-        var cover = coverQuads(facade, disguise, side, random);
+        var cover = state == null ? coverQuads(facade, disguise, side, random) : coverQuads(state, facade, disguise, side, random);
 
         if (cover.isEmpty()) {
             return pipe;
@@ -94,6 +109,20 @@ public final class NeoForgeFacadeCoveredBakedModel extends FacadeCoveredBakedMod
         var facade = data.get(COVER_FACADE);
 
         return facade == null ? pipe : ChunkRenderTypeSet.union(pipe, ChunkRenderTypeSet.of(coverLayer(data.get(COVER_DISGUISE))));
+    }
+
+    /**
+     * Dec 1 - other mods' pipes often decide their particle texture and shading from their model data (Create, Refined
+     * Storage, AE2), so the wrapper hands those questions straight to the pipe's own model.
+     */
+    @Override
+    public net.minecraft.client.renderer.texture.TextureAtlasSprite getParticleIcon(ModelData data) {
+        return base.getParticleIcon(data);
+    }
+
+    @Override
+    public net.neoforged.neoforge.common.util.TriState useAmbientOcclusion(BlockState state, ModelData data, RenderType renderType) {
+        return base.useAmbientOcclusion(state, data, renderType);
     }
 
     /** The frame draws in cutout; a disguise in its own first layer (once, never duplicated). */

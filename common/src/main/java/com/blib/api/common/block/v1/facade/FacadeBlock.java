@@ -397,6 +397,14 @@ public class FacadeBlock extends Block implements EntityBlock {
     }
 
     /**
+     * Dec 1 - whether this facade can go over OTHER mods' pipes and cables ({@link ExternalFacadeCovers}). [stated]
+     * plastic only: avp_alien's resin facades answer false.
+     */
+    public boolean coversOtherModsPipes() {
+        return true;
+    }
+
+    /**
      * Nov 7 - a pipe or cable COVER takes only fully opaque disguises: its light comes from the pipe block's own state,
      * which cannot tell glass from stone, so a glass cover would block light it should let through.
      */

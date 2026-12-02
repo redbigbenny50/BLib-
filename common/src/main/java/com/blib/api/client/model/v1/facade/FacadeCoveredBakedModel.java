@@ -29,6 +29,13 @@ import com.blib.api.common.block.v1.facade.FacadeCover;
  */
 public class FacadeCoveredBakedModel implements BakedModel {
 
+    /**
+     * Dec 1 - a cover on ANOTHER mod's pipe tints its disguise through tint indices moved up by this much, so they
+     * never collide with the pipe's own tinted faces; BLib's wrapper round the pipe's colour handler answers them
+     * ({@code FacadeModels.wrapExternalColors}).
+     */
+    public static final int EXTERNAL_TINT_OFFSET = 1000;
+
     protected final BakedModel base;
 
     public FacadeCoveredBakedModel(BakedModel base) {
@@ -51,6 +58,69 @@ public class FacadeCoveredBakedModel implements BakedModel {
         }
 
         return disguise == null ? facade.getQuads(facadeState, side, random) : facade.getDisguiseQuads(facadeState, disguise, side);
+    }
+
+    /**
+     * The cover's faces for a pipe: on another mod's pipe (not {@code FacadeCoverable}) the disguise's tinted faces get
+     * {@link #EXTERNAL_TINT_OFFSET} added to their tint index.
+     */
+    public static List<BakedQuad> coverQuads(
+        BlockState pipe,
+        BlockState facadeState,
+        @Nullable BlockState disguise,
+        @Nullable Direction side,
+        RandomSource random
+    ) {
+        var quads = coverQuads(facadeState, disguise, side, random);
+
+        if (disguise == null || pipe.getBlock() instanceof com.blib.api.common.block.v1.facade.FacadeCoverable) {
+            return quads;
+        }
+
+        java.util.ArrayList<BakedQuad> shifted = null;
+
+        for (var i = 0; i < quads.size(); i++) {
+            var quad = quads.get(i);
+
+            if (quad.getTintIndex() < 0) {
+                if (shifted != null) {
+                    shifted.add(quad);
+                }
+
+                continue;
+            }
+
+            if (shifted == null) {
+                shifted = new java.util.ArrayList<>(quads.size());
+                shifted.addAll(quads.subList(0, i));
+            }
+
+            shifted.add(
+                new BakedQuad(
+                    quad.getVertices(),
+                    quad.getTintIndex() + EXTERNAL_TINT_OFFSET,
+                    quad.getDirection(),
+                    quad.getSprite(),
+                    quad.isShade()
+                )
+            );
+        }
+
+        return shifted == null ? quads : shifted;
+    }
+
+    /**
+     * True when the pipe itself should not be drawn: another mod's pipe sitting inside a disguised cover, poking out by
+     * a pixel or less ({@code FacadeCover#hides}). Our own pipes keep their existing drawing.
+     */
+    public static boolean hidesPipe(
+        com.blib.api.common.block.v1.facade.FacadeCover cover,
+        BlockState pipe,
+        net.minecraft.world.level.BlockGetter level,
+        net.minecraft.core.BlockPos pos
+    ) {
+        return !(pipe.getBlock() instanceof com.blib.api.common.block.v1.facade.FacadeCoverable)
+            && com.blib.api.common.block.v1.facade.ExternalFacadeCovers.hidesPipe(cover, pipe, level, pos);
     }
 
     @Override

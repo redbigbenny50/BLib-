@@ -4,9 +4,14 @@
   "package": "com.blib.internal.mixin.compat",
   "refmap": "${mod_id}.refmap.json",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": [
+    "create.MixinContraption_ExternalFacadeCover",
+    "sable.MixinSubLevelAssemblyHelper_ExternalFacadeCover",
+    "sable.MixinSubLevelPlayerChunkSender_ExternalFacadeCover"
+  ],
   "client": [
-    "xaero.MixinWorldMapSession_BLibHighlighter"
+    "xaero.MixinWorldMapSession_BLibHighlighter",
+    "create.MixinClientContraption_ExternalFacadeCover"
   ],
   "server": [],
   "injectors": {

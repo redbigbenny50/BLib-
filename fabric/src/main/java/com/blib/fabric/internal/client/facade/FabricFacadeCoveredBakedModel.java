@@ -53,8 +53,12 @@ public final class FabricFacadeCoveredBakedModel extends FacadeCoveredBakedModel
         Supplier<RandomSource> randomSupplier,
         RenderContext context
     ) {
-        ((FabricBakedModel) base).emitBlockQuads(blockView, state, pos, randomSupplier, context);
         var cover = FacadeCover.of(blockView, pos);
+
+        // Dec 1 - another mod's pipe hidden inside its disguised cover is not drawn.
+        if (cover == null || cover.getFacade() == null || !hidesPipe(cover, state, blockView, pos)) {
+            ((FabricBakedModel) base).emitBlockQuads(blockView, state, pos, randomSupplier, context);
+        }
 
         if (cover == null || cover.getFacade() == null) {
             return;
@@ -66,7 +70,7 @@ public final class FabricFacadeCoveredBakedModel extends FacadeCoveredBakedModel
         var emitter = context.getEmitter();
 
         for (var side : SIDES) {
-            for (var quad : coverQuads(cover.getFacade(), disguise, side, randomSupplier.get())) {
+            for (var quad : coverQuads(state, cover.getFacade(), disguise, side, randomSupplier.get())) {
                 emitter.fromVanilla(quad, material, side);
                 emitter.emit();
             }

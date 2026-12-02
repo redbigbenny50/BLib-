@@ -2,7 +2,6 @@ package com.blib.mod.common.gameplay.block.entity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -42,7 +41,8 @@ public class TickingLightBlockEntity extends BlockEntity {
         var block = level.getBlockState(getBlockPos()).getBlock();
 
         if (block instanceof TickingLightBlock) {
-            level.setBlockAndUpdate(getBlockPos(), Blocks.AIR.defaultBlockState());
+            // Dec 1 - quietly: no neighbour updates for a muzzle flash going out (DynamicBlockLighting).
+            com.blib.api.common.block.v1.DynamicBlockLighting.remove(level, getBlockPos());
         } else {
             setRemoved();
         }

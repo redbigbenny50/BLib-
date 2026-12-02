@@ -38,6 +38,25 @@ public class BLibNeoForgeClient {
         // model reads a facade's disguise through model data; disguised facades take their disguise's tint.
         FacadeModels.setModelFactory(NeoForgeFacadeBakedModel::new);
         FacadeModels.setCoveredModelFactory(com.blib.neoforge.internal.client.facade.NeoForgeFacadeCoveredBakedModel::new);
+        FacadeModels.setColorAccess(new FacadeModels.ColorAccess() {
+
+            private java.util.Map<net.minecraft.world.level.block.Block, net.minecraft.client.color.block.BlockColor> table() {
+                return ((com.blib.neoforge.internal.mixin.MixinBlockColors_Accessor) net.minecraft.client.Minecraft.getInstance()
+                    .getBlockColors())
+                    .blib$getBlockColors();
+            }
+
+            @Override
+            public net.minecraft.client.color.block.BlockColor get(net.minecraft.world.level.block.Block block) {
+                return table().get(block);
+            }
+
+            // Through register, not a direct put: Sodium keeps its own copy of the table, filled only by register.
+            @Override
+            public void put(net.minecraft.world.level.block.Block block, net.minecraft.client.color.block.BlockColor color) {
+                net.minecraft.client.Minecraft.getInstance().getBlockColors().register(color, block);
+            }
+        });
         modEventBus.<ModelEvent.ModifyBakingResult>addListener(event -> {
             FacadeModels.beginBake();
             event.getModels().replaceAll(FacadeModels::wrap);

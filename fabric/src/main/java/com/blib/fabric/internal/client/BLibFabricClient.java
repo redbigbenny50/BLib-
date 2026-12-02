@@ -33,6 +33,18 @@ public class BLibFabricClient implements ClientModInitializer {
         // every mod's blocks exist whatever order the mods initialised in.
         FacadeModels.setModelFactory(FabricFacadeBakedModel::new);
         FacadeModels.setCoveredModelFactory(com.blib.fabric.internal.client.facade.FabricFacadeCoveredBakedModel::new);
+        FacadeModels.setColorAccess(new FacadeModels.ColorAccess() {
+
+            @Override
+            public net.minecraft.client.color.block.BlockColor get(net.minecraft.world.level.block.Block block) {
+                return ColorProviderRegistry.BLOCK.get(block);
+            }
+
+            @Override
+            public void put(net.minecraft.world.level.block.Block block, net.minecraft.client.color.block.BlockColor color) {
+                ColorProviderRegistry.BLOCK.register(color, block);
+            }
+        });
         ModelLoadingPlugin.register(pluginContext -> {
             FacadeModels.beginBake();
 

@@ -5,6 +5,7 @@
   "refmap": "${mod_id}.refmap.json",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "MixinMob_CaptureRulesLead",
     "azurelib.AbstractContainerMenuMixin_AzItemIDFix",
     "azurelib.ItemStackMixin_AzItemStackIdentityRegistry",
     "BlockBehaviourInvoker",
@@ -54,7 +55,14 @@
     "server.MixinServerLevel_PerfEntityTick",
     "server.MixinLevel_PerfBlockEntityTick",
     "azurelib.LivingEntityMixin_AzItemIdentityLifecycle",
-    "azurelib.ItemEntityMixin_AzItemIdentityStrip"
+    "azurelib.ItemEntityMixin_AzItemIdentityStrip",
+    "MixinBlockStateBase_ExternalFacadeCover",
+    "MixinLevel_ExternalFacadeCovers",
+    "MixinPathNavigationRegion_Accessor",
+    "MixinPlayerChunkSender_ExternalFacadeCovers",
+    "MixinWalkNodeEvaluator_ExternalFacadeCover",
+    "MixinPistonBaseBlock_ExternalFacadeCover",
+    "MixinPistonMovingBlockEntity_ExternalFacadeCover"
   ],
   "client": [
     "MixinLivingEntityRenderer_DamageLook",
@@ -96,7 +104,10 @@
     "posteffect.MixinRenderSystem_VeilPrivateShader",
     "MixinModelPart_Accessor",
     "MixinLivingEntity_ForceBlocking",
-    "MixinQuadrupedModel_Accessor"
+    "MixinQuadrupedModel_Accessor",
+    "MixinClientChunkCache_ExternalFacadeCovers",
+    "MixinRenderChunkRegion_Accessor",
+    "MixinPistonHeadRenderer_ExternalFacadeCover"
   ],
   "server": [],
   "injectors": {

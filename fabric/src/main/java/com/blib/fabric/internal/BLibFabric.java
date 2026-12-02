@@ -33,6 +33,16 @@ public class BLibFabric implements ModInitializer {
                 return InteractionResult.FAIL;
             }
 
+            // ⭐ Dec 1 - a plastic facade (or a disguise block) on ANOTHER mod's pipe or cable, before the pipe's own
+            // right-click. Spectators never build.
+            if (!player.isSpectator()) {
+                var cover = com.blib.api.common.block.v1.facade.ExternalFacadeCovers.onUse(player, level, hand, hitResult);
+
+                if (cover != null) {
+                    return cover;
+                }
+            }
+
             return InteractionResult.PASS;
         });
 

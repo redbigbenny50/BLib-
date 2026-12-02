@@ -36,5 +36,28 @@ public class BLibNeoForge {
                 }
             }
         );
+        // ⭐ Dec 1 - right-clicking ANOTHER mod's pipe or cable with a plastic facade puts a cover on it (and a block
+        // disguises it). This runs before the pipe's own right-click, which would otherwise swallow the click. LOWEST,
+        // and only when nothing has cancelled it, so claim and protection mods decide first.
+        NeoForge.EVENT_BUS.addListener(
+            net.neoforged.bus.api.EventPriority.LOWEST,
+            (net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) -> {
+                if (event.isCanceled()) {
+                    return;
+                }
+
+                var result = com.blib.api.common.block.v1.facade.ExternalFacadeCovers.onUse(
+                    event.getEntity(),
+                    event.getLevel(),
+                    event.getHand(),
+                    event.getHitVec()
+                );
+
+                if (result != null) {
+                    event.setCanceled(true);
+                    event.setCancellationResult(result);
+                }
+            }
+        );
     }
 }

@@ -35,6 +35,31 @@ public sealed interface FactionHubView {
         String value
     ) {}
 
+    /**
+     * Dec 1 - a page of text that scrolls a line at a time (the clan history): a title box, then headings, paragraphs
+     * and label/value rows. The mouse wheel over the middle, or the scroll bar's arrows, move it.
+     */
+    record Article(
+        String title,
+        List<ArticleBlock> blocks
+    ) implements FactionHubView {}
+
+    /** One part of an {@link Article}. */
+    sealed interface ArticleBlock permits Heading, Paragraph, Row {}
+
+    /** A dim heading with a rule under it. */
+    record Heading(String text) implements ArticleBlock {}
+
+    /** Bright text, wrapped to the page. */
+    record Paragraph(String text) implements ArticleBlock {}
+
+    /** A bright label on the left and its value on the right; the value is dim when {@code dim}. */
+    record Row(
+        String label,
+        String value,
+        boolean dim
+    ) implements ArticleBlock {}
+
     /** The clan overview's hunt box, locked layout: what is needed, and a greyed button. */
     /**
      * The overview's hunt box. Its buttons stack under the needs; with no handler they are drawn dim and do nothing.

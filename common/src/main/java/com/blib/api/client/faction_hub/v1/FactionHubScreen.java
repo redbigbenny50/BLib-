@@ -76,6 +76,11 @@ public class FactionHubScreen extends Screen {
 
     private int cardFirst;
 
+    /** Dec 1 - the first line of an {@link FactionHubView.Article} in view, and the last value it can take. */
+    private int articleTop;
+
+    private int articleMaxTop;
+
     private float scale = 1.0F;
 
     private float originX;
@@ -93,6 +98,7 @@ public class FactionHubScreen extends Screen {
         this.slot = slot;
         tab = 0;
         button = -1;
+        articleTop = 0;
         listTop = 0;
         cardFirst = 0;
         var module = FactionHub.module(slot);
@@ -208,6 +214,8 @@ public class FactionHubScreen extends Screen {
 
         if (view instanceof FactionHubView.Overview overview) {
             drawOverview(p, overview);
+        } else if (view instanceof FactionHubView.Article article) {
+            drawArticle(p, article);
         } else if (view instanceof FactionHubView.Wip wip) {
             drawWip(p, wip.lines());
             drawBanner(p, module.slot().banner(), module.subtitle(), module.subtitleTexture(), module.counter());
@@ -516,6 +524,142 @@ public class FactionHubScreen extends Screen {
         }
     }
 
+    // Dec 1 - the article page: the overview's frame, a column of text and a scroll bar like the list's.
+    private static final int ARTICLE_X0 = 138;
+
+    private static final int ARTICLE_X1 = 338;
+
+    private static final int ARTICLE_Y0 = 53;
+
+    private static final int ARTICLE_Y1 = H - 7;
+
+    /** The scroll bar's left edge; the text column ends 3 pixels before it. */
+    private static final int ARTICLE_BAR_X0 = ARTICLE_X1 - 6;
+
+    /** One laid-out line: what it is, its text (and value), and its top and height in the whole column. */
+    private record ArticleLine(
+        int kind,
+        String text,
+        String value,
+        boolean dim,
+        int top,
+        int height
+    ) {}
+
+    private static final int LINE_HEADING = 0;
+
+    private static final int LINE_TEXT = 1;
+
+    private static final int LINE_ROW = 2;
+
+    private List<ArticleLine> layoutArticle(FactionHubView.Article article) {
+        var g = painter;
+        var width = ARTICLE_BAR_X0 - 3 - ARTICLE_X0;
+        var lines = new ArrayList<ArticleLine>();
+        var y = 0;
+        FactionHubView.ArticleBlock previous = null;
+
+        for (var block : article.blocks()) {
+            switch (block) {
+                case FactionHubView.Heading heading -> {
+                    // A gap before every heading but the first, as in the mockup.
+                    if (previous != null) {
+                        y += previous instanceof FactionHubView.Paragraph ? 2 : 6;
+                    }
+
+                    lines.add(new ArticleLine(LINE_HEADING, heading.text(), "", false, y, 14));
+                    y += 14;
+                }
+                case FactionHubView.Paragraph paragraph -> {
+                    for (var l : g.wrap(paragraph.text(), width - 6)) {
+                        lines.add(new ArticleLine(LINE_TEXT, l, "", false, y, 9));
+                        y += 9;
+                    }
+
+                    y += 4;
+                }
+                case FactionHubView.Row row -> {
+                    lines.add(new ArticleLine(LINE_ROW, row.label(), row.value(), row.dim(), y, 10));
+                    y += 10;
+                }
+            }
+
+            previous = block;
+        }
+
+        return lines;
+    }
+
+    private void drawArticle(FactionHubPalette p, FactionHubView.Article article) {
+        var g = painter;
+        var x0 = ARTICLE_X0;
+        var x1 = ARTICLE_X1;
+        g.fillRect(x0, 33, x1, H - 6, p.bg());
+        g.box(x0, 33, x1, 49, p.mid(), null);
+        g.text(x0 + 6, 38, article.title(), p.hi(), 1, 0);
+
+        var lines = layoutArticle(article);
+        var view = ARTICLE_Y1 - ARTICLE_Y0 + 1;
+
+        // The furthest it scrolls: the first line from which everything left fits in view.
+        articleMaxTop = 0;
+
+        if (!lines.isEmpty()) {
+            var last = lines.get(lines.size() - 1);
+            var end = last.top() + last.height();
+
+            while (articleMaxTop < lines.size() - 1 && end - lines.get(articleMaxTop).top() > view) {
+                articleMaxTop++;
+            }
+        }
+
+        articleTop = Math.max(0, Math.min(articleTop, articleMaxTop));
+        var right = ARTICLE_BAR_X0 - 3;
+
+        // ⚠ Whole lines only: a line that would cross the bottom edge is not drawn, so no text spills past the frame.
+        if (!lines.isEmpty()) {
+            var base = lines.get(articleTop).top();
+
+            for (var i = articleTop; i < lines.size(); i++) {
+                var line = lines.get(i);
+                var y = ARTICLE_Y0 + line.top() - base;
+
+                if (y + line.height() - 1 > ARTICLE_Y1) {
+                    break;
+                }
+
+                switch (line.kind()) {
+                    case LINE_HEADING -> {
+                        g.text(x0 + 2, y, line.text(), p.mid(), 1, 0);
+                        g.line(x0 + 2, y + 10, right, y + 10, p.d1());
+                    }
+                    case LINE_TEXT -> g.text(x0 + 3, y, line.text(), p.hi(), 1, 0);
+                    default -> {
+                        g.text(x0 + 3, y, line.text(), p.hi(), 1, 0);
+                        g.text(right - g.tw(line.value()), y, line.value(), line.dim() ? p.mid() : p.hi(), 1, 0);
+                    }
+                }
+            }
+        }
+
+        // The scroll bar, drawn like the list's: the thumb shows how far down the page is.
+        var bx = ARTICLE_BAR_X0;
+        var cx = bx + 3;
+        g.box(bx, ARTICLE_Y0, x1, ARTICLE_Y1, p.d1(), null);
+        var trackTop = ARTICLE_Y0 + 9;
+        var track = ARTICLE_Y1 - 9 - trackTop;
+        var total = lines.isEmpty() ? view : lines.get(lines.size() - 1).top() + lines.get(lines.size() - 1).height();
+        var length = articleMaxTop == 0 ? track : Math.max(8, track * view / Math.max(view, total));
+        var thumbTop = articleMaxTop == 0 ? trackTop : trackTop + (track - length) * articleTop / articleMaxTop;
+        g.fillRect(cx - 1, thumbTop, cx + 1, thumbTop + length - 1, p.mid());
+        g.triangleUp(cx, ARTICLE_Y0 + 6, p.hi());
+        g.triangleDown(cx, ARTICLE_Y1 - 6, p.hi());
+    }
+
+    private void scrollArticle(int step) {
+        articleTop = Math.max(0, Math.min(articleTop + step, articleMaxTop));
+    }
+
     private void drawOverview(FactionHubPalette p, FactionHubView.Overview o) {
         var g = painter;
         var x0 = 138;
@@ -749,6 +893,20 @@ public class FactionHubScreen extends Screen {
             }
         }
 
+        if (view instanceof FactionHubView.Article) {
+            if (in(x, y, ARTICLE_BAR_X0, ARTICLE_Y0, ARTICLE_X1, ARTICLE_Y0 + 8)) {
+                click();
+                scrollArticle(-1);
+                return true;
+            }
+
+            if (in(x, y, ARTICLE_BAR_X0, ARTICLE_Y1 - 8, ARTICLE_X1, ARTICLE_Y1)) {
+                click();
+                scrollArticle(1);
+                return true;
+            }
+        }
+
         if (view instanceof FactionHubView.Cards) {
             if (in(x, y, 137, 33, 149, 47) && entry > 0) {
                 click();
@@ -778,6 +936,7 @@ public class FactionHubScreen extends Screen {
             if (in(x, y, RX0 + 3, by + i * 16, RX1 - 3, by + i * 16 + 13)) {
                 click();
                 button = button == i ? -1 : i;
+                articleTop = 0;
                 return true;
             }
         }
@@ -792,6 +951,12 @@ public class FactionHubScreen extends Screen {
 
         if (module != null && x < 132) {
             scrollList(module, scrollY > 0 ? -1 : 1);
+            return true;
+        }
+
+        // Dec 1 - the wheel over the middle scrolls an article three lines at a time.
+        if (module != null && x >= 134 && x <= 342 && module.view(tab, entry, button) instanceof FactionHubView.Article) {
+            scrollArticle(scrollY > 0 ? -3 : 3);
             return true;
         }
 
@@ -866,11 +1031,13 @@ public class FactionHubScreen extends Screen {
     private void setTab(int tab) {
         this.tab = tab;
         button = -1;
+        articleTop = 0;
     }
 
     private void setEntry(FactionHubModule module, int index) {
         entry = index;
         button = -1;
+        articleTop = 0;
         follow(module);
     }
 

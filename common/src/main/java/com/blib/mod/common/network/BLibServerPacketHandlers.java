@@ -120,6 +120,15 @@ public class BLibServerPacketHandlers {
             )
         );
 
+        // Dec 1 - facade covers on other mods' pipes.
+        REGISTRY.registerPacketHandler(
+            new NetworkHandler.FromServer<>(
+                com.blib.mod.common.network.packet.S2CExternalFacadeCoversPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CExternalFacadeCoversPayload.CODEC,
+                (payload, player) -> com.blib.mod.client.facade.ExternalFacadeCoversClient.onCovers(payload)
+            )
+        );
+
         // Nov 26 - advanced blood. The handlers only touch client classes when they run, which is only on a client.
         REGISTRY.registerPacketHandler(
             new NetworkHandler.FromServer<>(

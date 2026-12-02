@@ -65,10 +65,15 @@ final class BloodDropParticle extends TextureSheetParticle {
         this.friction = 0.985F;
         this.lifetime = 80;
         this.hasPhysics = true;
-        this.quadSize = Mth.clamp(texels / 16.0F * 0.6F, 0.015F, 0.12F);
+        // Dec 1 - [tester] "blood wasn't dripping down blocks visually but it would transfer from a block above to a
+        // block below": the drops fell and left their stain, but nobody could see them fall. The drip sprite's drop is
+        // only 2 of its 8 texels across, and the quad was sized as if the drop filled it - a ceiling drip came out
+        // under one pixel wide, then darkened on top. The quad is now sized so the DROP is its own size in texels
+        // (a 2-texel drip draws 2 pixels wide), capped so a big gout stays a drop, and in the blood's own colour.
+        this.quadSize = Mth.clamp(texels / 8.0F, 0.0625F, 0.5F);
         this.setSize(0.02F, 0.02F);
         var color = type.color();
-        this.setColor((color >> 16 & 0xFF) / 255.0F * 0.8F, (color >> 8 & 0xFF) / 255.0F * 0.8F, (color & 0xFF) / 255.0F * 0.8F);
+        this.setColor((color >> 16 & 0xFF) / 255.0F, (color >> 8 & 0xFF) / 255.0F, (color & 0xFF) / 255.0F);
         var atlas = (TextureAtlas) Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES);
         TextureAtlasSprite sprite = atlas.getSprite(SPRITE);
         this.setSprite(sprite);

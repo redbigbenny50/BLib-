@@ -54,6 +54,9 @@ final class StainStore {
      */
     private static final int MIN_REBUILD_GAP = 2;
 
+    /** Dec 1 - stain re-meshing a frame may take, beyond its first rebuild: 1.5 ms. */
+    private static final long REBUILD_BUDGET_NANOS = 1_500_000L;
+
     /** How long a stain takes to fade out when its time is up or its surface goes. */
     private static final int FADE_TICKS = 60;
 
@@ -222,6 +225,40 @@ final class StainStore {
         return best;
     }
 
+    /**
+     * Dec 1 - whether a run hangs from within reach of (x, y, z) on this wall. Measured to the TOP of the run, where it
+     * hangs from: its centre is half its length further down. Only the one section is looked at, like {@link #near}.
+     */
+    boolean hasRunFrom(Direction face, double x, double y, double z, double reach) {
+        var section = sections.get(
+            SectionPos.asLong(
+                SectionPos.blockToSectionCoord(x),
+                SectionPos.blockToSectionCoord(y),
+                SectionPos.blockToSectionCoord(z)
+            )
+        );
+
+        if (section == null) {
+            return false;
+        }
+
+        for (var stain : section.stains) {
+            if (stain.kind != Stain.RUN || stain.face != face || stain.dead) {
+                continue;
+            }
+
+            var dx = stain.x - x;
+            var dy = stain.y + stain.halfV - y;
+            var dz = stain.z - z;
+
+            if (dx * dx + dy * dy + dz * dz < reach * reach) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     void tick(ClientLevel level) {
         var now = level.getGameTime();
         var lifeTicks = BloodConfig.stainSeconds * 20L;
@@ -346,6 +383,7 @@ final class StainStore {
         var maxDistance = BloodConfig.renderDistance + 16.0;
         var maxDistanceSq = maxDistance * maxDistance;
         var rebuilds = 0;
+        var frameStart = System.nanoTime();
 
         // Rebuild what is due, nearest first would cost a sort; due order is fine at this rate.
         var iterator = sections.long2ObjectEntrySet().fastIterator();
@@ -360,8 +398,16 @@ final class StainStore {
                 continue;
             }
 
+            // Dec 1 - and within a time budget: [tester] stutters "whenever im shooting a gun". A burst into a crowd
+            // lands blood on several sections at once, each up to 256 stains to re-mesh against the blocks under them.
+            // The first rebuild a frame always runs; after that only while the frame's budget lasts, and the rest wait
+            // a frame. A stain's spread and drying run in the shader, so a late rebuild only delays a new stain a
+            // frame.
+            var overBudget = rebuilds > 0 && System.nanoTime() - frameStart > REBUILD_BUDGET_NANOS;
+
             if (
-                rebuilds < REBUILDS_PER_FRAME && (section.dirty && now - section.builtTick >= MIN_REBUILD_GAP || now >= section.nextRebuild)
+                !overBudget && rebuilds < REBUILDS_PER_FRAME
+                    && (section.dirty && now - section.builtTick >= MIN_REBUILD_GAP || now >= section.nextRebuild)
             ) {
                 var dx = section.originX + 8 - camera.x;
                 var dy = section.originY + 8 - camera.y;

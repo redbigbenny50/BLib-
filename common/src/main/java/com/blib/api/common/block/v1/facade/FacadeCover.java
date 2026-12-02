@@ -110,18 +110,28 @@ public final class FacadeCover {
         this.facadeItem = facadeItem.copy();
         this.disguise = disguise;
         this.disguiseItem = disguiseItem.copy();
+        forgetShapes();
+    }
+
+    /** Our own pipes change their cover in place (turned, replaced), so the cached shapes go with it. */
+    private void forgetShapes() {
+        cachedCoverShape = null;
+        lastUnion = null;
+        lastHide = null;
     }
 
     /** Turns the cover with its block (a ship landing rotated, a structure placed rotated). */
     public void rotate(Rotation rotation) {
         if (facade != null) {
             facade = facade.rotate(rotation);
+            forgetShapes();
         }
     }
 
     public void clear() {
         facade = null;
         disguise = null;
+        forgetShapes();
         facadeItem = ItemStack.EMPTY;
         disguiseItem = ItemStack.EMPTY;
     }
@@ -162,6 +172,23 @@ public final class FacadeCover {
     public void load(CompoundTag tag, HolderLookup.Provider registries, BlockEntity owner) {
         var previousFacade = facade;
         var previousDisguise = disguise;
+        load(tag, registries);
+
+        var level = owner.getLevel();
+
+        if (
+            level != null
+                && level.isClientSide
+                && (!Objects.equals(previousFacade, facade) || !Objects.equals(previousDisguise, disguise))
+        ) {
+            level.sendBlockUpdated(owner.getBlockPos(), owner.getBlockState(), owner.getBlockState(), Block.UPDATE_IMMEDIATE);
+        }
+    }
+
+    /**
+     * Reads the cover back with no block entity behind it (a cover on another mod's pipe, see ExternalFacadeCovers).
+     */
+    public void load(CompoundTag tag, HolderLookup.Provider registries) {
         clear();
 
         if (tag.contains(TAG)) {
@@ -182,17 +209,39 @@ public final class FacadeCover {
                 ? ItemStack.parse(registries, cover.get(DISGUISE_ITEM_KEY)).orElse(ItemStack.EMPTY)
                 : ItemStack.EMPTY;
         }
-
-        var level = owner.getLevel();
-
-        if (
-            level != null
-                && level.isClientSide
-                && (!Objects.equals(previousFacade, facade) || !Objects.equals(previousDisguise, disguise))
-        ) {
-            level.sendBlockUpdated(owner.getBlockPos(), owner.getBlockState(), owner.getBlockState(), Block.UPDATE_IMMEDIATE);
-        }
     }
+
+    /** The facade item given back when the cover comes off (empty when it went on in creative). */
+    ItemStack facadeItem() {
+        return facadeItem;
+    }
+
+    /** The disguise item given back when the disguise comes off (empty when it went on in creative). */
+    ItemStack disguiseItem() {
+        return disguiseItem;
+    }
+
+    // ---- caches for covers on other mods' pipes, which ask for their shape on every collision and render check.
+    // A cover is never changed once it is in ExternalFacadeCovers (a change puts a new one), so these never go stale.
+
+    // Each cache is ONE object written in one go, so a render thread and the server thread can never pair one pipe
+    // shape with another's answer.
+
+    private volatile @Nullable VoxelShape cachedCoverShape;
+
+    private record UnionCache(
+        VoxelShape base,
+        VoxelShape union
+    ) {}
+
+    private record HideCache(
+        VoxelShape base,
+        boolean hide
+    ) {}
+
+    private volatile @Nullable UnionCache lastUnion;
+
+    private volatile @Nullable HideCache lastHide;
 
     private CompoundTag writeLook() {
         var cover = new CompoundTag();
@@ -213,8 +262,43 @@ public final class FacadeCover {
         return state.hasProperty(COVER) ? state.getValue(COVER) : State.NONE;
     }
 
+    /**
+     * Dec 1 - the cover state at a position, for our own pipes (their COVER property) AND other mods' pipes (whose
+     * cover is kept by {@link ExternalFacadeCovers}, since their blocks have no COVER property).
+     */
+    public static State state(@Nullable BlockGetter level, BlockPos pos, BlockState state) {
+        if (state.hasProperty(COVER)) {
+            return state.getValue(COVER);
+        }
+
+        if (!ExternalFacadeCovers.isCoverable(state.getBlock())) {
+            return State.NONE;
+        }
+
+        var cover = ExternalFacadeCovers.get(level, pos);
+
+        return cover == null ? State.NONE : cover.disguise == null ? State.FRAME : State.DISGUISED;
+    }
+
     public static @Nullable FacadeCover of(@Nullable BlockGetter level, BlockPos pos) {
-        return level != null && level.getBlockEntity(pos) instanceof FacadeCoverHolder holder ? holder.getFacadeCover() : null;
+        if (level != null && level.getBlockEntity(pos) instanceof FacadeCoverHolder holder) {
+            return holder.getFacadeCover();
+        }
+
+        // Dec 1 - a piston-moved pipe being drawn in flight carries its cover with it.
+        var moving = ExternalFacadeCovers.drawingMoved();
+
+        if (moving != null) {
+            return moving;
+        }
+
+        // Dec 1 - a cover on another mod's pipe or cable. Only where such a pipe stands, so a cover left behind by a
+        // vanished pipe can never be mistaken for another block's.
+        if (level == null || !ExternalFacadeCovers.isCoverable(level.getBlockState(pos).getBlock())) {
+            return null;
+        }
+
+        return ExternalFacadeCovers.get(level, pos);
     }
 
     /**
@@ -229,15 +313,76 @@ public final class FacadeCover {
 
         var cover = of(level, pos);
 
-        if (cover == null || cover.facade == null || !(cover.facade.getBlock() instanceof FacadeBlock block)) {
+        if (cover == null || cover.facade == null || !(cover.facade.getBlock() instanceof FacadeBlock)) {
             return Shapes.block();
         }
 
-        return FacadeGeometry.collision(
-            block.geometryShape(cover.facade),
-            cover.facade.getValue(FacadeBlock.FACING),
-            cover.facade.getValue(FacadeBlock.HALF)
+        return cover.shape();
+    }
+
+    /** This cover's collision shape, worked out once per cover. */
+    VoxelShape shape() {
+        var cached = cachedCoverShape;
+
+        if (cached != null) {
+            return cached;
+        }
+
+        if (facade == null || !(facade.getBlock() instanceof FacadeBlock block)) {
+            return Shapes.empty();
+        }
+
+        cached = FacadeGeometry.collision(
+            block.geometryShape(facade),
+            facade.getValue(FacadeBlock.FACING),
+            facade.getValue(FacadeBlock.HALF)
         );
+        cachedCoverShape = cached;
+        return cached;
+    }
+
+    /**
+     * Another mod's pipe shape with this cover added - the last answer is kept, since a pipe's shape rarely changes.
+     */
+    VoxelShape unionWith(VoxelShape base) {
+        var cache = lastUnion;
+
+        if (cache != null && (cache.base() == base || cache.union() == base)) {
+            // The second case: vanilla's two-argument getCollisionShape hands on to the three-argument one when a
+            // state has no cache, so the cover can be asked to add itself to a shape that already has it.
+            return cache.union();
+        }
+
+        var union = Shapes.or(base, shape());
+        lastUnion = new UnionCache(base, union);
+        return union;
+    }
+
+    /**
+     * [stated] Dec 1: another mod's pipe hidden inside a DISGUISED cover is not drawn, but a large pipe that pokes out
+     * past the cover's shape still shows - unless it pokes out by a pixel or less, which is hidden like a full block
+     * would hide it. A bare frame is see-through, so the pipe always shows through it.
+     */
+    boolean hides(VoxelShape pipe) {
+        if (disguise == null) {
+            return false;
+        }
+
+        var cache = lastHide;
+
+        if (cache != null && cache.base() == pipe) {
+            return cache.hide();
+        }
+
+        var grown = Shapes.empty();
+
+        for (var box : shape().toAabbs()) {
+            grown = Shapes.joinUnoptimized(grown, Shapes.create(box.inflate(1.0 / 16.0)), net.minecraft.world.phys.shapes.BooleanOp.OR);
+        }
+
+        var hide = !Shapes.joinIsNotEmpty(pipe, grown.optimize(), net.minecraft.world.phys.shapes.BooleanOp.ONLY_FIRST);
+        lastHide = new HideCache(pipe, hide);
+        return hide;
     }
 
     /** A disguised cover blocks light like a real wall; a bare frame lets it through. */
@@ -376,6 +521,11 @@ public final class FacadeCover {
      * loader, after claim protection and game-mode checks. Returns true when the break was used up removing a cover.
      */
     public static boolean tryBreakCover(Level level, BlockPos pos, BlockState state, @Nullable Player player) {
+        // Dec 1 - another mod's pipe or cable keeps its cover in ExternalFacadeCovers.
+        if (!state.hasProperty(COVER) && ExternalFacadeCovers.isCoverable(state.getBlock())) {
+            return ExternalFacadeCovers.tryBreak(level, pos, player);
+        }
+
         if (state(state) == State.NONE || level.isClientSide) {
             return false;
         }
@@ -428,13 +578,13 @@ public final class FacadeCover {
         }
     }
 
-    private static void playPlace(Level level, BlockPos pos, BlockState placed, @Nullable Player player) {
+    static void playPlace(Level level, BlockPos pos, BlockState placed, @Nullable Player player) {
         var sound = placed.getSoundType();
         level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0f) / 2.0f, sound.getPitch() * 0.8f);
         level.gameEvent(player, GameEvent.BLOCK_CHANGE, pos);
     }
 
-    private static void playBreak(Level level, BlockPos pos, @Nullable BlockState removed, @Nullable Player player) {
+    static void playBreak(Level level, BlockPos pos, @Nullable BlockState removed, @Nullable Player player) {
         if (removed != null) {
             var sound = removed.getSoundType();
             level.playSound(

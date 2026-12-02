@@ -64,6 +64,13 @@ public class BLibPacketDirections {
                 com.blib.mod.common.network.packet.S2CLimbHitboxSettingsSyncPayload.CODEC
             )
         );
+        // Dec 1 - facade covers on other mods' pipes.
+        REGISTRY.registerPacketDirection(
+            new PacketDirection.S2C<>(
+                com.blib.mod.common.network.packet.S2CExternalFacadeCoversPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CExternalFacadeCoversPayload.CODEC
+            )
+        );
         // Nov 26 - advanced blood.
         REGISTRY.registerPacketDirection(
             new PacketDirection.S2C<>(

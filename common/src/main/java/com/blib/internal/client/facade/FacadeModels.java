@@ -71,7 +71,22 @@ public final class FacadeModels {
         var table = new HashMap<ModelResourceLocation, FacadeShape>();
         var covered = new HashSet<ModelResourceLocation>();
 
+        // Dec 1 - covers on other mods' pipes: client regions must find their level, and the pipes' colour handlers
+        // must answer the cover's disguise tint.
+        com.blib.mod.client.facade.ExternalFacadeCoversClient.install();
+        wrapExternalColors();
+
         for (var block : BuiltInRegistries.BLOCK) {
+            // Dec 1 - another mod's pipe or cable: EVERY state can carry a cover (it is kept beside the block, not in
+            // its state), so every state gets the covered model. Without a cover it draws exactly as before.
+            if (com.blib.api.common.block.v1.facade.ExternalFacadeCovers.isCoverable(block)) {
+                for (var state : block.getStateDefinition().getPossibleStates()) {
+                    covered.add(BlockModelShaper.stateToModelLocation(state));
+                }
+
+                continue;
+            }
+
             if (block instanceof FacadeCoverable && block.defaultBlockState().hasProperty(FacadeCover.COVER)) {
                 for (var state : block.getStateDefinition().getPossibleStates()) {
                     if (state.getValue(FacadeCover.COVER) != FacadeCover.State.NONE) {
@@ -121,6 +136,80 @@ public final class FacadeModels {
         var shape = table.get(id);
 
         return shape == null ? model : factory.apply(model, shape);
+    }
+
+    /**
+     * Dec 1 - wraps each coverable other-mod pipe's OWN colour handler (or none) so it also answers a disguised cover's
+     * tint, which arrives with {@link FacadeCoveredBakedModel#EXTERNAL_TINT_OFFSET} added. Registering a handler of our
+     * own would throw the pipe's away. Done at each model bake, after every mod has registered its handlers; a pipe
+     * already wrapped is left alone.
+     */
+    private static void wrapExternalColors() {
+        var access = colorAccess;
+
+        if (access == null) {
+            return;
+        }
+
+        for (var block : BuiltInRegistries.BLOCK) {
+            if (!com.blib.api.common.block.v1.facade.ExternalFacadeCovers.isCoverable(block)) {
+                continue;
+            }
+
+            var own = access.get(block);
+
+            // Already wrapped (every reload after the first): read only, so a reload while chunks are drawing never
+            // writes to the colour table under them.
+            if (own instanceof ExternalCoverColor) {
+                continue;
+            }
+
+            access.put(block, new ExternalCoverColor(own));
+        }
+    }
+
+    /** How each loader reads and replaces one block's colour handler (the table differs between loaders). */
+    public interface ColorAccess {
+
+        @Nullable
+        BlockColor get(net.minecraft.world.level.block.Block block);
+
+        void put(net.minecraft.world.level.block.Block block, BlockColor color);
+    }
+
+    private static volatile @Nullable ColorAccess colorAccess;
+
+    public static void setColorAccess(ColorAccess access) {
+        colorAccess = access;
+    }
+
+    /** A pipe's own colour handler, plus its cover's disguise tint. */
+    private record ExternalCoverColor(@Nullable BlockColor own) implements BlockColor {
+
+        @Override
+        public int getColor(
+            net.minecraft.world.level.block.state.BlockState state,
+            @Nullable net.minecraft.world.level.BlockAndTintGetter level,
+            @Nullable net.minecraft.core.BlockPos pos,
+            int tintIndex
+        ) {
+            if (tintIndex >= FacadeCoveredBakedModel.EXTERNAL_TINT_OFFSET) {
+                if (level == null || pos == null) {
+                    return -1;
+                }
+
+                var cover = FacadeCover.of(level, pos);
+                var disguise = cover == null ? null : cover.getDisguise();
+
+                return disguise == null
+                    ? -1
+                    : Minecraft.getInstance()
+                        .getBlockColors()
+                        .getColor(disguise, level, pos, tintIndex - FacadeCoveredBakedModel.EXTERNAL_TINT_OFFSET);
+            }
+
+            return own == null ? -1 : own.getColor(state, level, pos, tintIndex);
+        }
     }
 
     /**
