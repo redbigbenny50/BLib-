@@ -184,6 +184,20 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     /** Mirror twins are told apart from other limbs by how near their mirrored bind tips are, blocks. */
     private static final float TWIN_DISTANCE = 0.5f;
 
+    /**
+     * Dec 2 - with {@link Builder#clipTimed}, a limb follows the clip's rhythm only while the clip has swung it this
+     * recently, ticks. Past that (the idle clip while turning on the spot) it steps by distance, as before.
+     */
+    private static final float CLIP_RHYTHM_TICKS = 30.0f;
+
+    /** Dec 2 - the shortest and longest swing or stance of the clip that is believed, ticks. */
+    private static final float CLIP_PHASE_MIN = 1.0f;
+
+    private static final float CLIP_PHASE_MAX = 40.0f;
+
+    /** Dec 2 - standing still, a foot this share of the trigger distance from its spot is tidied up (it was 0.35). */
+    private static final float SETTLE_SHARE = 0.6f;
+
     private final Leg[] legs;
 
     private final float triggerDistance;
@@ -201,6 +215,8 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     private final float stepShare;
 
     private final boolean smoothSteps;
+
+    private final boolean clipTimed;
 
     private final float probeUp;
 
@@ -236,6 +252,7 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         this.maxStepTicks = builder.maxStepTicks;
         this.stepShare = builder.stepShare;
         this.smoothSteps = builder.smoothSteps;
+        this.clipTimed = builder.clipTimed;
         this.probeUp = builder.probeUp;
         this.probeDown = builder.probeDown;
         this.maxDistanceSqr = builder.maxDistance * builder.maxDistance;
@@ -409,6 +426,10 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
 
                 var stance = tip.y() <= low + STANCE_BAND;
 
+                if (clipTimed) {
+                    trackClipRhythm(foot, stance, dt, reset);
+                }
+
                 if (foot.end != null) {
                     // The fingers, toes and claws below the end bone: held as the clip has them on the ground.
                     foot.end.sample(stance, ease, reset || !foot.hasRest);
@@ -466,6 +487,19 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
             if (foot.probeTick != gameTime || reset) {
                 foot.probeTick = gameTime;
                 findHome(entity, basis, foot);
+            }
+        }
+
+        // Dec 2 - in step with the clip: a foot put down when the clip puts it down stays down for the clip's stance,
+        // so it lands half of the ground the body covers in that time ahead of its spot, and is that far behind it when
+        // the clip lifts it again.
+        if (clipTimed && moving) {
+            for (var i = 0; i < legs.length; i++) {
+                var foot = state.feet[i];
+
+                if (followsClip(foot) && foot.clipStanceTicks > 0.0f) {
+                    foot.ahead = (float) Math.min(maxTrigger * 1.5, speed * foot.clipStanceTicks * 0.5);
+                }
             }
         }
 
@@ -570,12 +604,30 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
                 urgent = stretched || distance > foot.trigger * URGENT;
             }
 
-            // Standing still a while: tidy up any foot left out of place, one set at a time.
-            var settle = state.stillTicks > 8.0 && distance > trigger * 0.35;
-            var early = false;
-            var time = foot.wholeStep;
+            // Dec 2 - in step with the clip: while it is walking this limb, the limb lifts when the clip lifts it (once
+            // a swing) and takes as long to come down as the clip does, so the feet keep the clip's rhythm - the body's
+            // bob, the hips, the arms - instead of stepping whenever they happen to fall behind. [tester] "xeno legs
+            // also seem a little awkward with the planted feet setting like if they were learning to balance on their
+            // legs." Left too far behind or out of reach it still steps at once (urgent, below).
+            var rhythm = clipTimed && moving && followsClip(foot);
 
+            if (rhythm) {
+                due = !foot.clipStance && !foot.swingUsed && behind > -foot.ahead * 0.5;
+            }
+
+            // Standing still a while: tidy up any foot left out of place, one set at a time - once each time it comes
+            // to a stop, so an idle clip's sway does not keep it shuffling (Dec 2).
             if (moving) {
+                foot.settled = false;
+            }
+
+            var settle = state.stillTicks > 8.0 && !foot.settled && distance > trigger * SETTLE_SHARE;
+            var early = false;
+            var time = rhythm && foot.clipSwingTicks > 0.0f
+                ? Math.max(minStepTicks, Math.min(maxStepTicks * 2.0f, foot.clipSwingTicks))
+                : foot.wholeStep;
+
+            if (moving && !rhythm) {
                 // How far the other set's planted feet have been left behind already - as a share of what each may
                 // be - and the least room any of them has left before it must lift.
                 var otherShare = Double.NaN;
@@ -603,11 +655,19 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
                         && otherShare > 0.2
                         && (share > otherShare || (share == otherShare && group == 0));
                     // ... and no step outlasts the room the other set has left before it must lift too.
-                    time = (float) Math.max(minStepTicks, Math.min(foot.wholeStep, 0.9 * Math.max(0.0, otherRoom) / speed));
+                    time = (float) Math.max(minStepTicks, Math.min(time, 0.9 * Math.max(0.0, otherRoom) / speed));
                 }
             }
 
             if ((due || settle || stretched || early) && (urgent || stepping[1 - group] == 0)) {
+                if (rhythm) {
+                    foot.swingUsed = true;
+                }
+
+                if (settle) {
+                    foot.settled = true;
+                }
+
                 foot.from = foot.planted.add(up.scale(foot.clearance));
                 foot.toFree = !chooseLanding(entity, basis, foot, velocity, direction, moving, time);
                 foot.checkTick = gameTime;
@@ -715,6 +775,51 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     }
 
     // ---------------------------------------------------------------- footholds
+
+    /**
+     * Dec 2 - how long the clip keeps this limb on the ground and how long it swings it, measured from the clip itself
+     * (a running average of the last few strides), and whether it is on the ground in the clip now.
+     */
+    private static void trackClipRhythm(Foot foot, boolean stance, double dt, boolean reset) {
+        if (reset) {
+            foot.clipStance = stance;
+            foot.clipAge = 0.0f;
+            foot.swingUsed = !stance;
+            return;
+        }
+
+        if (stance != foot.clipStance) {
+            var age = foot.clipAge;
+
+            if (age >= CLIP_PHASE_MIN && age <= CLIP_PHASE_MAX) {
+                if (foot.clipStance) {
+                    foot.clipStanceTicks = foot.clipStanceTicks > 0.0f ? foot.clipStanceTicks + (age - foot.clipStanceTicks) * 0.5f : age;
+                } else {
+                    foot.clipSwingTicks = foot.clipSwingTicks > 0.0f ? foot.clipSwingTicks + (age - foot.clipSwingTicks) * 0.5f : age;
+                }
+            }
+
+            foot.clipAge = 0.0f;
+            foot.clipStance = stance;
+
+            if (stance) {
+                // Down again in the clip: the next swing may lift it.
+                foot.swingUsed = false;
+                foot.sinceSwing = 0.0f;
+            }
+        }
+
+        foot.clipAge += (float) dt;
+
+        if (stance) {
+            foot.sinceSwing += (float) dt;
+        }
+    }
+
+    /** {@return whether the clip is walking this limb now: it has swung it within the last little while} */
+    private static boolean followsClip(Foot foot) {
+        return foot.clipSwingTicks > 0.0f && (!foot.clipStance || foot.sinceSwing < CLIP_RHYTHM_TICKS);
+    }
 
     /**
      * Nov 20 - which limb is which limb's mirror twin (left foot and right foot, left hand and right hand): the limb of
@@ -1410,6 +1515,26 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         long debugParticleTick = Long.MIN_VALUE;
 
         long debugLogTick = Long.MIN_VALUE;
+
+        /** Dec 2 - whether the clip has this limb on the ground this frame (with {@link Builder#clipTimed}). */
+        boolean clipStance = true;
+
+        /** Dec 2 - ticks since the clip last put this limb down or lifted it. */
+        float clipAge;
+
+        /** Dec 2 - the clip's own stance and swing, averaged over the last few strides, ticks; 0 until seen. */
+        float clipStanceTicks;
+
+        float clipSwingTicks;
+
+        /** Dec 2 - ticks the clip has had this limb down since it last swung it. */
+        float sinceSwing = Float.MAX_VALUE;
+
+        /** Dec 2 - this swing of the clip has already lifted the limb. */
+        boolean swingUsed;
+
+        /** Dec 2 - standing still, this limb has had its one tidy-up step. */
+        boolean settled;
     }
 
     private static final class State {
@@ -1511,6 +1636,8 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         private float stepShare = STEP_SHARE;
 
         private boolean smoothSteps;
+
+        private boolean clipTimed;
 
         private float probeUp = 0.4f;
 
@@ -1659,6 +1786,24 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
          */
         public Builder<T> smoothSteps() {
             this.smoothSteps = true;
+            return this;
+        }
+
+        /**
+         * Dec 2 - steps in time with the playing clip: [tester] "xeno legs also seem a little awkward with the planted
+         * feet setting like if they were learning to balance on their legs". While the clip walks a limb (lifts it off
+         * the ground and puts it down again), the planted limb lifts when the clip lifts it, once a swing, takes as
+         * long as the clip's swing to come down, and lands half the ground the body covers in the clip's stance ahead
+         * of its rest spot. The body's bob, the hips and the arms are the clip's, so the feet now land with them
+         * instead of whenever each one happens to fall far enough behind. A limb left too far behind or out of reach
+         * still steps at once; while the clip stops walking the limb (idle, turning on the spot) it steps by distance
+         * as before. Used with {@link #restFromClip}; the limb needs its mirror twin in the other set. Off unless
+         * called.
+         *
+         * @return this builder
+         */
+        public Builder<T> clipTimed() {
+            this.clipTimed = true;
             return this;
         }
 

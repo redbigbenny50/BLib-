@@ -47,6 +47,12 @@ public final class WeaponBlood {
     private static final int STEPS = 3;
 
     /**
+     * Dec 2 - [stated] "Dont make it fully covered with blood make it only get 60 percent covered." The most of a
+     * weapon's painted pixels blood may ever cover; each step gets its share (20%, 40%, 60%).
+     */
+    private static final float MAX_COVERAGE = 0.6F;
+
+    /**
      * Masks are made no bigger than this on a side, whatever the weapon's texture. The mask is drawn with the model's
      * own 0..1 texture coordinates, so its size doesn't have to match - and a gun with a 1024 texture would otherwise
      * get a 4 MB mask per step and a paint that took seconds, freezing the game the first time it drew blood.
@@ -78,9 +84,10 @@ public final class WeaponBlood {
 
     /**
      * Nov 30 - full blood within this many blocks (melee, a shot point blank); past it, less with distance, down to a
-     * quarter at {@code HitResolver.WEAPON_BLOOD_RANGE} (8). Beyond that the server sends no attacker at all.
+     * quarter at {@code HitResolver.WEAPON_BLOOD_RANGE} (3 since Dec 2). Beyond that the server sends no attacker at
+     * all.
      */
-    private static final double FULL_BLOOD_RANGE = 4.0;
+    private static final double FULL_BLOOD_RANGE = 1.5;
 
     static void onHit(LivingEntity attacker, LivingEntity victim, BloodType type, float damage) {
         var distance = Math.sqrt(attacker.distanceToSqr(victim));
@@ -453,32 +460,62 @@ public final class WeaponBlood {
             cr[i] = (1.2F + random.nextFloat() * 2.2F) * scale;
         }
 
-        var any = false;
+        // Never more than this step's share of the painted pixels: blobs are laid one at a time and stop once the
+        // cap is reached, so overlapping blobs can never turn the whole weapon red.
+        var paintedCount = 0;
+
+        for (var y = 0; y < height; y++) {
+            for (var x = 0; x < width; x++) {
+                if (painted.at(x, y)) {
+                    paintedCount++;
+                }
+            }
+        }
+
+        var cap = (int) Math.ceil(paintedCount * MAX_COVERAGE * step / (float) STEPS);
+        var blood = new boolean[width * height];
+        var covered = 0;
+
+        for (var i = 0; i < blobs && covered < cap; i++) {
+            var x0 = Math.max(0, (int) Math.floor(cx[i] - cr[i]));
+            var x1 = Math.min(width - 1, (int) Math.ceil(cx[i] + cr[i]));
+            var y0 = Math.max(0, (int) Math.floor(cy[i] - cr[i]));
+            var y1 = Math.min(height - 1, (int) Math.ceil(cy[i] + cr[i]));
+
+            for (var y = y0; y <= y1 && covered < cap; y++) {
+                for (var x = x0; x <= x1 && covered < cap; x++) {
+                    var index = y * width + x;
+
+                    if (blood[index] || !painted.at(x, y)) {
+                        continue;
+                    }
+
+                    var dx = x + 0.5F - cx[i];
+                    var dy = y + 0.5F - cy[i];
+
+                    if (dx * dx + dy * dy <= cr[i] * cr[i]) {
+                        blood[index] = true;
+                        covered++;
+                    }
+                }
+            }
+        }
 
         for (var y = 0; y < height; y++) {
             for (var x = 0; x < width; x++) {
                 var pixel = 0;
 
-                if (painted.at(x, y)) {
-                    for (var i = 0; i < blobs; i++) {
-                        var dx = x + 0.5F - cx[i];
-                        var dy = y + 0.5F - cy[i];
-
-                        if (dx * dx + dy * dy <= cr[i] * cr[i]) {
-                            // A little shade per pixel, so it reads as wet blood rather than paint.
-                            var shade = 190 + random.nextInt(66);
-                            pixel = 0xFF000000 | shade << 16 | shade << 8 | shade;
-                            any = true;
-                            break;
-                        }
-                    }
+                if (blood[y * width + x]) {
+                    // A little shade per pixel, so it reads as wet blood rather than paint.
+                    var shade = 190 + random.nextInt(66);
+                    pixel = 0xFF000000 | shade << 16 | shade << 8 | shade;
                 }
 
                 image.setPixelRGBA(x, y, pixel);
             }
         }
 
-        return any;
+        return covered > 0;
     }
 
     private static @Nullable ResourceLocation register(String key, NativeImage image, boolean any) {

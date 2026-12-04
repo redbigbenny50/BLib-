@@ -73,9 +73,10 @@ public final class HitResolver {
      * Nov 30 - weapon blood only reaches a weapon used CLOSE. [stated] "from any distance it gets covered even going
      * completely red. It makes sense for melee weapons but things like bows and guns should only be close like within 8
      * blocks otherwise distance weapons shouldn't get splattered." Hitscan guns strike as their shooter (no
-     * projectile), so they used to count as melee at any range.
+     * projectile), so they used to count as melee at any range. Dec 2 - players still saw guns getting bloody too far
+     * away; [stated] "Lower it to 3 blocks distance."
      */
-    public static final double WEAPON_BLOOD_RANGE = 8.0;
+    public static final double WEAPON_BLOOD_RANGE = 3.0;
 
     /**
      * {@return whoever struck, if their held weapon should get blood on it} A blow by hand or held weapon, or a shot (a
