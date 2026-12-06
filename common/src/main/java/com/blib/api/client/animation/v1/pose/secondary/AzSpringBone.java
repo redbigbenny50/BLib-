@@ -103,6 +103,9 @@ public final class AzSpringBone<T> implements AzPoseModifier<T> {
         return new Builder<>(bones);
     }
 
+    /** Dec 4 - less time than this between two frames, in ticks, and the animation clock is taken to be stopped. */
+    private static final double STOPPED_CLOCK_TICKS = 1.0E-4;
+
     @Override
     public void apply(AzPoseContext<T> pose) {
         AzSpringBone.State state = pose.state(State::new);
@@ -166,6 +169,35 @@ public final class AzSpringBone<T> implements AzPoseModifier<T> {
             Arrays.fill(state.axisValid, false);
             collide(state, points);
             state.initialized = true;
+        } else if (!(pose.deltaTicks() > STOPPED_CLOCK_TICKS) && state.heldValid) {
+            // Dec 4 - THE CLOCK IS STOPPED (a mob frozen solid, a cryotube's display copy, a paused game): the chain is
+            // a statue. It is put back exactly where it last hung on the MODEL, wherever the body has since been moved
+            // or turned.
+            //
+            // [video, Dec 4: a shackled yautja pulled out of a cryotube "frozen solid", every dreadlock standing
+            // straight
+            // up off its head.] With no time passing nothing was simulated - but the step below still slid every
+            // particle back by a share of the body's movement, as if it were about to swing after it, and with no
+            // simulation to pull it home (or even hold its length) that slide was never undone. The mob dropped out of
+            // the tube and was dragged off on its chain; each dreadlock was left pointing at where its head used to be.
+            state.position[0] = state.target[0];
+            state.position[1] = state.target[1];
+            state.position[2] = state.target[2];
+
+            for (int j = 1; j < points; j++) {
+                scratch2.set(state.held[j * 3], state.held[j * 3 + 1], state.held[j * 3 + 2]);
+
+                if (entity != null) {
+                    space.modelToEntity(entity, partialTick, scratch2);
+                }
+
+                state.position[j * 3] = scratch2.x;
+                state.position[j * 3 + 1] = scratch2.y;
+                state.position[j * 3 + 2] = scratch2.z;
+            }
+
+            // Nothing is carried into the thaw: it starts to swing again from rest.
+            Arrays.fill(state.velocity, 0);
         } else {
             // Particles keep their place in the world while the simulation frame follows the entity.
             float sx = (float) (ex - state.lastX) * inertia;
@@ -194,6 +226,11 @@ public final class AzSpringBone<T> implements AzPoseModifier<T> {
                 space.entityToModel(entity, partialTick, scratch2);
             }
 
+            // Where this joint hangs on the model, for a frame on which the clock is stopped (above).
+            state.held[(i + 1) * 3] = scratch2.x;
+            state.held[(i + 1) * 3 + 1] = scratch2.y;
+            state.held[(i + 1) * 3 + 2] = scratch2.z;
+
             aimCoherent(state, chain, i, scratch, scratch2);
 
             for (int c = 0, n = constraints.size(); c < n; c++) {
@@ -201,6 +238,7 @@ public final class AzSpringBone<T> implements AzPoseModifier<T> {
             }
         }
 
+        state.heldValid = true;
         chain.apply();
     }
 
@@ -604,6 +642,11 @@ public final class AzSpringBone<T> implements AzPoseModifier<T> {
 
         private float[] position, previous, velocity, target;
 
+        /** Dec 4 - each joint's place in model space on the last frame, and whether there has been one. */
+        private float[] held;
+
+        private boolean heldValid;
+
         private double lastX, lastY, lastZ;
 
         private AzBoneChain[] colliderChains;
@@ -623,6 +666,8 @@ public final class AzSpringBone<T> implements AzPoseModifier<T> {
             previous = new float[points * 3];
             velocity = new float[points * 3];
             target = new float[points * 3];
+            held = new float[points * 3];
+            heldValid = false;
         }
     }
 

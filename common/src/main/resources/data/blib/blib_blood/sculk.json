@@ -1,7 +1,8 @@
 {
-  "color": "#0F3B40",
-  "dried": "#06171A",
+  "color": "#1FC8D8",
+  "dried": "#0B4A52",
   "entities": [
-    "minecraft:warden"
+    "minecraft:warden",
+    "#deeperdarker:sculk"
   ]
 }

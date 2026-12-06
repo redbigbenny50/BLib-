@@ -186,14 +186,16 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
 
     /**
      * Dec 2 - with {@link Builder#clipTimed}, a limb follows the clip's rhythm only while the clip has swung it this
-     * recently, ticks. Past that (the idle clip while turning on the spot) it steps by distance, as before.
+     * recently, ticks. Past that (the idle clip while turning on the spot) it steps by distance, as before. Dec 4 - 64,
+     * was 30: a walk clip slowed to the body's real speed keeps a foot down for up to 38 ticks, and at 30 the foot
+     * dropped out of the clip's rhythm in the middle of every slow step.
      */
-    private static final float CLIP_RHYTHM_TICKS = 30.0f;
+    private static final float CLIP_RHYTHM_TICKS = 64.0f;
 
     /** Dec 2 - the shortest and longest swing or stance of the clip that is believed, ticks. */
     private static final float CLIP_PHASE_MIN = 1.0f;
 
-    private static final float CLIP_PHASE_MAX = 40.0f;
+    private static final float CLIP_PHASE_MAX = 64.0f;
 
     /** Dec 2 - standing still, a foot this share of the trigger distance from its spot is tidied up (it was 0.35). */
     private static final float SETTLE_SHARE = 0.6f;
@@ -623,9 +625,12 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
 
             var settle = state.stillTicks > 8.0 && !foot.settled && distance > trigger * SETTLE_SHARE;
             var early = false;
-            var time = rhythm && foot.clipSwingTicks > 0.0f
-                ? Math.max(minStepTicks, Math.min(maxStepTicks * 2.0f, foot.clipSwingTicks))
-                : foot.wholeStep;
+            // Dec 4 - as long as the clip's own swing, however slowly the clip is being played (it was held to twice
+            // the
+            // longest plain step, 12 to 14 ticks). A mob may now slow its walk clip to the ground it is really covering
+            // (avp_alien XenomorphPlantedLimbs.pace: down to 0.4, a 37-tick swing); a foot that still came down in 14
+            // ticks then stood waiting for the clip, landed short and was left trailing far behind the body.
+            var time = rhythm && foot.clipSwingTicks > 0.0f ? Math.max(minStepTicks, foot.clipSwingTicks) : foot.wholeStep;
 
             if (moving && !rhythm) {
                 // How far the other set's planted feet have been left behind already - as a share of what each may

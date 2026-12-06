@@ -1,0 +1,11 @@
+{
+  "color": "#E9E6D8",
+  "bleeds": false,
+  "entities": [
+    "#minecraft:skeletons",
+    "minecraft:skeleton",
+    "minecraft:stray",
+    "minecraft:bogged",
+    "minecraft:skeleton_horse"
+  ]
+}

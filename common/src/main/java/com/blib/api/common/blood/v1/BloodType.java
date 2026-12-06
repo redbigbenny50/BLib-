@@ -27,6 +27,11 @@ import java.util.List;
  * </pre>
  *
  * A mob named by its id always beats one matched through a tag. Mobs nobody claims bleed {@code blib:red}.
+ * <p>
+ * Dec 4 - a type with {@code "bleeds": false} that still names a {@code "color"} is a dry body (bone): it never stains,
+ * pools or drips, but effects that throw chips off a hit (avp_human's gunshots) throw them in that colour. With no
+ * colour it gives off nothing of its own.
+ * </p>
  */
 public record BloodType(
     ResourceLocation id,

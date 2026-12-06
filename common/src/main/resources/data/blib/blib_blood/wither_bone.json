@@ -1,0 +1,8 @@
+{
+  "color": "#1E1C1C",
+  "bleeds": false,
+  "entities": [
+    "minecraft:wither_skeleton",
+    "minecraft:wither"
+  ]
+}

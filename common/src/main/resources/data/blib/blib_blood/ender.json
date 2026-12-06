@@ -1,8 +1,10 @@
 {
-  "color": "#5A1A7A",
-  "dried": "#220A30",
+  "color": "#A61ED0",
+  "dried": "#3D0B52",
   "entities": [
     "minecraft:enderman",
-    "minecraft:endermite"
+    "minecraft:endermite",
+    "minecraft:shulker",
+    "minecraft:ender_dragon"
   ]
 }
