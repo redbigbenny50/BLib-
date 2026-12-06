@@ -81,6 +81,16 @@ public class FacadeBlock extends Block implements EntityBlock {
     public static final BooleanProperty SIDEWAYS = BooleanProperty.create("sideways");
 
     /**
+     * Dec 6 - [stated] stair facades "dont bend properly next to other stairs like normal stairs do". Only STAIRS has
+     * it: straight, or an inside or outside corner turned left or right, set from the stair facades around it by
+     * vanilla's own staircase rule ({@link FacadeStairs}). A bent stair is drawn and collided as one of the two
+     * geometry-only shapes ({@link #geometryShape}, {@link #geometryFacing}) while staying a Stairs facade (same block,
+     * same drop). A facade saved before this had no such property and loads straight, as it was.
+     */
+    public static final EnumProperty<net.minecraft.world.level.block.state.properties.StairsShape> STAIRS_SHAPE =
+        BlockStateProperties.STAIRS_SHAPE;
+
+    /**
      * Nov 7 - [stated] "make the facade blocks take on light properties of a block used on them example i use a
      * sealantern on a slope it should illuminate". The light a disguised facade gives off: its disguise's own light
      * level (a sea lantern 15, glowstone 15, a jack o'lantern 15, plain blocks 0), 0 when bare. A block's light is
@@ -130,6 +140,10 @@ public class FacadeBlock extends Block implements EntityBlock {
             defaults = defaults.setValue(SIDEWAYS, false);
         }
 
+        if (defaults.hasProperty(STAIRS_SHAPE)) {
+            defaults = defaults.setValue(STAIRS_SHAPE, net.minecraft.world.level.block.state.properties.StairsShape.STRAIGHT);
+        }
+
         registerDefaultState(defaults);
     }
 
@@ -160,13 +174,25 @@ public class FacadeBlock extends Block implements EntityBlock {
                 // Glass: see-through. Tinted glass still stops light, as the real block does.
                 light = disguise.getLightBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) > 0 ? CLEAR_DARK : CLEAR;
             } else {
-                light = Math.max(0, Math.min(15, disguise.getLightEmission()));
+                light = lightOfDisguise(disguise);
             }
 
             result = result.setValue(LIGHT, light);
         }
 
         return result;
+    }
+
+    /**
+     * Dec 6 - the light a disguise gives off, 0 to 15: its own light level, and none for a see-through one (glass) or
+     * no disguise. One rule for a facade block and for a cover over a pipe or cable.
+     */
+    public static int lightOfDisguise(@org.jetbrains.annotations.Nullable BlockState disguise) {
+        if (disguise == null || !disguise.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
+            return 0;
+        }
+
+        return Math.max(0, Math.min(15, disguise.getLightEmission()));
     }
 
     private static Properties constructing(FacadeShape shape, Properties properties) {
@@ -179,7 +205,38 @@ public class FacadeBlock extends Block implements EntityBlock {
      * (the slope's triangle stood upright). Everything that turns a facade state into faces or collision uses this.
      */
     public FacadeShape geometryShape(BlockState state) {
+        if (state.hasProperty(STAIRS_SHAPE)) {
+            return switch (state.getValue(STAIRS_SHAPE)) {
+                case STRAIGHT -> shape;
+                case INNER_LEFT, INNER_RIGHT -> FacadeShape.STAIRS_INNER;
+                case OUTER_LEFT, OUTER_RIGHT -> FacadeShape.STAIRS_OUTER;
+            };
+        }
+
         return state.hasProperty(SIDEWAYS) && state.getValue(SIDEWAYS) ? FacadeShape.TRIANGLE : shape;
+    }
+
+    /**
+     * Dec 6 - the facing {@link #geometryShape} is posed with: the state's own, except a stair bent to the LEFT. The
+     * bent stair shapes are described with their corner on the right, and a left-hand corner is the same piece seen
+     * from the facing one step counter-clockwise. ⚠ Everything that turns a facade state into faces, an outline or
+     * collision uses this with {@link #geometryShape}, never FACING directly.
+     */
+    public Direction geometryFacing(BlockState state) {
+        var facing = state.getValue(FACING);
+
+        if (state.hasProperty(STAIRS_SHAPE)) {
+            var bend = state.getValue(STAIRS_SHAPE);
+
+            if (
+                bend == net.minecraft.world.level.block.state.properties.StairsShape.INNER_LEFT
+                    || bend == net.minecraft.world.level.block.state.properties.StairsShape.OUTER_LEFT
+            ) {
+                return facing.getCounterClockWise();
+            }
+        }
+
+        return facing;
     }
 
     public FacadeShape getFacadeShape() {
@@ -200,6 +257,10 @@ public class FacadeBlock extends Block implements EntityBlock {
 
         if (CONSTRUCTING.get() == FacadeShape.SLOPE) {
             builder.add(SIDEWAYS);
+        }
+
+        if (CONSTRUCTING.get() == FacadeShape.STAIRS) {
+            builder.add(STAIRS_SHAPE);
         }
     }
 
@@ -225,6 +286,12 @@ public class FacadeBlock extends Block implements EntityBlock {
      */
     public BlockState placementState(BlockGetter level, Direction facing, Direction clicked, BlockPos pos, Vec3 hit) {
         var state = placementState(facing, clicked, pos, hit);
+
+        // Dec 6 - stairs go down already bent to the stair facades around them (a cover is refreshed again once it
+        // is really on, see FacadeStairs).
+        if (level != null && state.hasProperty(STAIRS_SHAPE)) {
+            return state.setValue(STAIRS_SHAPE, FacadeStairs.shapeFor(state, level, pos));
+        }
 
         if (level == null || !state.hasProperty(SIDEWAYS)) {
             return state;
@@ -300,12 +367,12 @@ public class FacadeBlock extends Block implements EntityBlock {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return FacadeGeometry.collision(geometryShape(state), state.getValue(FACING), state.getValue(HALF));
+        return FacadeGeometry.collision(geometryShape(state), geometryFacing(state), state.getValue(HALF));
     }
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return FacadeGeometry.collision(geometryShape(state), state.getValue(FACING), state.getValue(HALF));
+        return FacadeGeometry.collision(geometryShape(state), geometryFacing(state), state.getValue(HALF));
     }
 
     /**
@@ -316,14 +383,18 @@ public class FacadeBlock extends Block implements EntityBlock {
     protected VoxelShape getOcclusionShape(BlockState state, BlockGetter level, BlockPos pos) {
         // Nov 7 - a glass disguise hides nothing behind it (as the real glass does not).
         return state.getValue(DISGUISED) && !isSeeThrough(state)
-            ? FacadeGeometry.collision(geometryShape(state), state.getValue(FACING), state.getValue(HALF))
+            ? FacadeGeometry.collision(geometryShape(state), geometryFacing(state), state.getValue(HALF))
             : Shapes.empty();
     }
 
     @Override
     protected boolean useShapeForLightOcclusion(BlockState state) {
         // Nov 7 - clear glass lets light through; tinted glass stops it like any wall.
-        return state.getValue(DISGUISED) && state.getValue(LIGHT) != CLEAR;
+        // Dec 6 - a facade that GIVES light must not stop it: the engine holds a block's own light behind any face
+        // this shape fills, so a cube facade disguised as a lamp lit nothing, and a slope or slab only through its
+        // open sides. A real light block lets its light out of every face; so does its facade now.
+        var light = state.getValue(LIGHT);
+        return state.getValue(DISGUISED) && (light == 0 || light == CLEAR_DARK);
     }
 
     @Override
@@ -347,6 +418,37 @@ public class FacadeBlock extends Block implements EntityBlock {
         return false;
     }
 
+    /** Dec 6 - a stair facade bends as the stair facades in front of and behind it come and go. */
+    @Override
+    protected BlockState updateShape(
+        BlockState state,
+        Direction direction,
+        BlockState neighborState,
+        net.minecraft.world.level.LevelAccessor level,
+        BlockPos pos,
+        BlockPos neighborPos
+    ) {
+        if (direction.getAxis().isHorizontal() && state.hasProperty(STAIRS_SHAPE)) {
+            return state.setValue(STAIRS_SHAPE, FacadeStairs.shapeFor(state, level, pos));
+        }
+
+        return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
+    }
+
+    /**
+     * Dec 6 - a stair facade newly standing here: stair COVERS beside it (on pipes and cables) are not told by the
+     * game, so they are told here. Placed stair facades beside it have already heard through updateShape.
+     */
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+
+        // ⚠ Not while a piston is setting it down: other blocks are not changed in the middle of a push.
+        if (!movedByPiston && state.hasProperty(STAIRS_SHAPE) && !oldState.is(state.getBlock())) {
+            FacadeStairs.refreshAround(level, pos);
+        }
+    }
+
     @Override
     protected BlockState rotate(BlockState state, Rotation rotation) {
         return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
@@ -356,6 +458,19 @@ public class FacadeBlock extends Block implements EntityBlock {
     protected BlockState mirror(BlockState state, Mirror mirror) {
         if (mirror == Mirror.NONE) {
             return state;
+        }
+
+        if (state.hasProperty(STAIRS_SHAPE)) {
+            // A mirror turns a left-hand bend into a right-hand one, as for vanilla stairs.
+            var bend = state.getValue(STAIRS_SHAPE);
+            var flipped = switch (bend) {
+                case INNER_LEFT -> net.minecraft.world.level.block.state.properties.StairsShape.INNER_RIGHT;
+                case INNER_RIGHT -> net.minecraft.world.level.block.state.properties.StairsShape.INNER_LEFT;
+                case OUTER_LEFT -> net.minecraft.world.level.block.state.properties.StairsShape.OUTER_RIGHT;
+                case OUTER_RIGHT -> net.minecraft.world.level.block.state.properties.StairsShape.OUTER_LEFT;
+                case STRAIGHT -> bend;
+            };
+            return state.setValue(FACING, mirror.mirror(state.getValue(FACING))).setValue(STAIRS_SHAPE, flipped);
         }
 
         var facing = mirror.mirror(state.getValue(FACING));
@@ -385,6 +500,103 @@ public class FacadeBlock extends Block implements EntityBlock {
         return isPlainFullCube(state)
             && (state.isSolidRender(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
                 || state.getBlock() instanceof net.minecraft.world.level.block.TransparentBlock);
+    }
+
+    /**
+     * Dec 6 - the look a held block gives a facade. [stated] "when i try to place a stair to apply the texture to it"
+     * the stairs were placed on top instead: only full blocks counted, and stairs are not one. A stairs block now gives
+     * the look of the block it is made from (stone stairs look like stone) and a slab gives its own double-slab look;
+     * every other block gives its plain self, as before. The stairs or slab item is what is used up and handed back,
+     * not the full block.
+     */
+    public static BlockState disguiseOf(Block held) {
+        if (held instanceof net.minecraft.world.level.block.StairBlock) {
+            var base = ((com.blib.internal.mixin.MixinStairBlock_Accessor) held).blib$getBaseState();
+
+            if (base != null && !base.isAir()) {
+                return base;
+            }
+        }
+
+        var state = held.defaultBlockState();
+
+        if (
+            held instanceof net.minecraft.world.level.block.SlabBlock && state.hasProperty(net.minecraft.world.level.block.SlabBlock.TYPE)
+        ) {
+            return state.setValue(
+                net.minecraft.world.level.block.SlabBlock.TYPE,
+                net.minecraft.world.level.block.state.properties.SlabType.DOUBLE
+            );
+        }
+
+        return state;
+    }
+
+    /**
+     * Dec 6 - {@link #disguiseOf(Block)}, turned the way the block would face if this player placed it here. [stated]
+     * "the block normally has the screen facing you but when using the facade its unidirectional": a block with a front
+     * (a monitor bank, a furnace) or a grain (a log) was always shown in its default direction. The block is asked how
+     * it would be placed by this click, and only its DIRECTION is taken from the answer - so nothing else a placement
+     * may set (powered, lit, waterlogged) comes along.
+     */
+    public static BlockState disguiseOf(
+        Block held,
+        ItemStack stack,
+        @org.jetbrains.annotations.Nullable Player player,
+        InteractionHand hand,
+        BlockHitResult hit
+    ) {
+        var disguise = disguiseOf(held);
+
+        if (player == null || disguise.getBlock() != held) {
+            return disguise;
+        }
+
+        BlockState placed;
+
+        try {
+            placed = held.getStateForPlacement(new BlockPlaceContext(player, hand, stack, hit));
+        } catch (RuntimeException e) {
+            // Another mod's block that cannot answer away from a real placement: it keeps its default direction.
+            return disguise;
+        }
+
+        if (placed == null || placed.getBlock() != held) {
+            return disguise;
+        }
+
+        for (var property : disguise.getProperties()) {
+            var type = property.getValueClass();
+
+            if (
+                type == Direction.class
+                    || type == Direction.Axis.class
+                    || type == net.minecraft.core.FrontAndTop.class
+                    || property == BlockStateProperties.ROTATION_16
+            ) {
+                disguise = copy(placed, disguise, property);
+            }
+        }
+
+        return disguise;
+    }
+
+    /**
+     * Whether a held block would give a facade the look it already has. The same BLOCK counts whichever way it faces: a
+     * facade that looks like a log is built up against with more logs, as it always was (Nov 5), and a log clicked on
+     * from the side must not turn it instead. To turn a look, take it off (sneak, empty hand) and put it on again from
+     * the side wanted.
+     */
+    public static boolean sameLook(@org.jetbrains.annotations.Nullable BlockState current, BlockState held) {
+        return current != null && current.getBlock() == held.getBlock();
+    }
+
+    private static <T extends Comparable<T>> BlockState copy(
+        BlockState from,
+        BlockState to,
+        net.minecraft.world.level.block.state.properties.Property<T> property
+    ) {
+        return from.hasProperty(property) ? to.setValue(property, from.getValue(property)) : to;
     }
 
     /**
@@ -440,7 +652,7 @@ public class FacadeBlock extends Block implements EntityBlock {
             return insertCoverable(blockItem.getBlock(), stack, state, level, pos, player);
         }
 
-        var disguise = blockItem.getBlock().defaultBlockState();
+        var disguise = disguiseOf(blockItem.getBlock(), stack, player, hand, hit);
 
         if (!acceptsDisguise(disguise)) {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
@@ -453,7 +665,7 @@ public class FacadeBlock extends Block implements EntityBlock {
         // block it already shows passes through, so it can still be built up against; sneaking places against it as
         // usual.
         if (state.getValue(DISGUISED)) {
-            if (!(level.getBlockEntity(pos) instanceof FacadeBlockEntity facade) || facade.getDisguise() == disguise) {
+            if (!(level.getBlockEntity(pos) instanceof FacadeBlockEntity facade) || sameLook(facade.getDisguise(), disguise)) {
                 return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             }
 
@@ -550,6 +762,13 @@ public class FacadeBlock extends Block implements EntityBlock {
                 if (entity != null) {
                     entity.setChanged();
                     level.sendBlockUpdated(pos, placed, placed, Block.UPDATE_CLIENTS);
+                    // Dec 6 - a light-block disguise keeps giving light as a cover.
+                    com.blib.internal.facade.FacadeCoverLights.changed(level, pos, entity, holder);
+                }
+
+                // Dec 6 - the stairs beside it straightened when the facade block went; the cover is on now.
+                if (state.hasProperty(STAIRS_SHAPE)) {
+                    FacadeStairs.refreshWithNeighbours(level, pos);
                 }
             }
 
@@ -613,6 +832,11 @@ public class FacadeBlock extends Block implements EntityBlock {
         }
 
         super.onRemove(state, level, pos, newState, movedByPiston);
+
+        // Dec 6 - a stair facade gone: stair covers beside it are not told by the game.
+        if (!movedByPiston && state.hasProperty(STAIRS_SHAPE) && !state.is(newState.getBlock())) {
+            FacadeStairs.refreshAround(level, pos);
+        }
     }
 
     /** Only a disguised facade needs a block entity. */

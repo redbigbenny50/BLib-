@@ -1235,7 +1235,7 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
 
         var faces = FacadeGeometry.faces(
             facade.geometryShape(state),
-            state.getValue(FacadeBlock.FACING),
+            facade.geometryFacing(state),
             state.getValue(FacadeBlock.HALF)
         );
         // The ray, in the block's own 0..1 space.

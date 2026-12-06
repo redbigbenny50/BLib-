@@ -44,7 +44,7 @@ public abstract class MixinLevelRenderer_FacadeOutline {
 
         var edges = FacadeGeometry.outlineEdges(
             facade.geometryShape(state),
-            state.getValue(FacadeBlock.FACING),
+            facade.geometryFacing(state),
             state.getValue(FacadeBlock.HALF)
         );
         var pose = poseStack.last();

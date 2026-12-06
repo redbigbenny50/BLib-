@@ -28,6 +28,10 @@ public final class ExternalFacadeCoversClient {
         }
 
         installed = true;
+        // Dec 6 - cover light is only kept for the real client world, not a contraption's or a preview's stand-in.
+        com.blib.internal.facade.FacadeCoverLights.setRealClientLevel(
+            level -> level instanceof net.minecraft.client.multiplayer.ClientLevel
+        );
         Class<?> sodiumSlice;
 
         try {

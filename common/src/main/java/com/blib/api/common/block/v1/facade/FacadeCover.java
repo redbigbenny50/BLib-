@@ -120,6 +120,17 @@ public final class FacadeCover {
         lastHide = null;
     }
 
+    /**
+     * Dec 6 - the same cover with its stair facade bent another way ({@link FacadeStairs}). Only for a cover held by a
+     * block entity; a cover on another mod's pipe is replaced instead (ExternalFacadeCovers.reshape).
+     */
+    void reshape(BlockState bent) {
+        if (facade != null && bent.getBlock() == facade.getBlock()) {
+            facade = bent;
+            forgetShapes();
+        }
+    }
+
     /** Turns the cover with its block (a ship landing rotated, a structure placed rotated). */
     public void rotate(Rotation rotation) {
         if (facade != null) {
@@ -332,11 +343,7 @@ public final class FacadeCover {
             return Shapes.empty();
         }
 
-        cached = FacadeGeometry.collision(
-            block.geometryShape(facade),
-            facade.getValue(FacadeBlock.FACING),
-            facade.getValue(FacadeBlock.HALF)
-        );
+        cached = FacadeGeometry.collision(block.geometryShape(facade), block.geometryFacing(facade), facade.getValue(FacadeBlock.HALF));
         cachedCoverShape = cached;
         return cached;
     }
@@ -423,6 +430,11 @@ public final class FacadeCover {
                     if (!creative) {
                         stack.shrink(1);
                     }
+
+                    // Dec 6 - a stair cover bends to the stairs around it, and they to it.
+                    if (FacadeStairs.isStairs(facadeState)) {
+                        FacadeStairs.refreshWithNeighbours(level, pos);
+                    }
                 }
 
                 playPlace(level, pos, facadeState, player);
@@ -431,12 +443,15 @@ public final class FacadeCover {
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        if (current == State.FRAME && FacadeBlock.canDisguiseCoverAs(blockItem.getBlock().defaultBlockState())) {
+        // Dec 6 - stairs and slabs give the look of the block they are made from (FacadeBlock.disguiseOf).
+        var held = FacadeBlock.disguiseOf(blockItem.getBlock(), stack, player, hand, hit);
+
+        if (current == State.FRAME && FacadeBlock.canDisguiseCoverAs(held)) {
             if (!level.isClientSide) {
                 var cover = of(level, pos);
 
                 if (cover != null && cover.facade != null) {
-                    var disguiseState = blockItem.getBlock().defaultBlockState();
+                    var disguiseState = held;
                     level.setBlock(pos, state.setValue(COVER, State.DISGUISED), Block.UPDATE_ALL);
                     cover.disguise = disguiseState;
                     cover.disguiseItem = creative ? ItemStack.EMPTY : stack.copyWithCount(1);
@@ -456,11 +471,11 @@ public final class FacadeCover {
         // Nov 5 - [stated] a disguised cover takes a DIFFERENT block as its new disguise and hands the old one back,
         // like a
         // facade block. The same block passes through (build against it as usual).
-        if (current == State.DISGUISED && FacadeBlock.canDisguiseCoverAs(blockItem.getBlock().defaultBlockState())) {
+        if (current == State.DISGUISED && FacadeBlock.canDisguiseCoverAs(held)) {
             var cover = of(level, pos);
-            var disguiseState = blockItem.getBlock().defaultBlockState();
+            var disguiseState = held;
 
-            if (cover == null || cover.facade == null || cover.disguise == disguiseState) {
+            if (cover == null || cover.facade == null || FacadeBlock.sameLook(cover.disguise, disguiseState)) {
                 return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
             }
 
@@ -542,6 +557,11 @@ public final class FacadeCover {
         markUpdated(level, pos);
         playBreak(level, pos, facadeState, player);
 
+        // Dec 6 - a stair cover gone: the stairs beside it straighten.
+        if (FacadeStairs.isStairs(facadeState)) {
+            FacadeStairs.refreshAround(level, pos);
+        }
+
         return true;
     }
 
@@ -554,8 +574,14 @@ public final class FacadeCover {
         var cover = of(level, pos);
 
         if (cover != null) {
+            var wasStairs = FacadeStairs.isStairs(cover.facade);
             dropItems(level, pos, cover);
             cover.clear();
+
+            // Dec 6 - the stairs beside it straighten.
+            if (wasStairs) {
+                FacadeStairs.refreshAround(level, pos);
+            }
         }
     }
 
@@ -569,12 +595,17 @@ public final class FacadeCover {
         }
     }
 
-    private static void markUpdated(Level level, BlockPos pos) {
+    static void markUpdated(Level level, BlockPos pos) {
         var entity = level.getBlockEntity(pos);
 
         if (entity != null) {
             entity.setChanged();
             level.sendBlockUpdated(pos, entity.getBlockState(), entity.getBlockState(), Block.UPDATE_CLIENTS);
+
+            // Dec 6 - a cover disguised as a light block gives off its light (FacadeCoverLights).
+            if (entity instanceof FacadeCoverHolder holder) {
+                com.blib.internal.facade.FacadeCoverLights.changed(level, pos, entity, holder.getFacadeCover());
+            }
         }
     }
 

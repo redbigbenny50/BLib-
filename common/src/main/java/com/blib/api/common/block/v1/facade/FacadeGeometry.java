@@ -240,6 +240,10 @@ public final class FacadeGeometry {
             case BLOCK -> 1.0d;
             case SLAB -> 0.5d;
             case STAIRS -> z < 0.5d ? 1.0d : 0.5d;
+            // Dec 6 - a staircase turning a corner: the tall step is the back half plus the front-right quarter
+            // (inside corner), or only the back-right quarter (outside corner). The rest is the low step.
+            case STAIRS_INNER -> z < 0.5d || x >= 0.5d ? 1.0d : 0.5d;
+            case STAIRS_OUTER -> z < 0.5d && x >= 0.5d ? 1.0d : 0.5d;
             case SLOPE, HALF_SLOPE -> top * (1.0d - back);
             case OUTSIDE_CORNER, HALF_OUTSIDE_CORNER -> top * (1.0d - Math.max(back, right));
             case INSIDE_CORNER, HALF_INSIDE_CORNER -> top * (1.0d - Math.min(back, right));
@@ -279,6 +283,41 @@ public final class FacadeGeometry {
                     quad(polys, nx, 0, 0, UvMode.AXIS, p(x, 0, 0), p(x, 0, 1), p(x, 0.5f, 1), p(x, 0.5f, 0));
                     quad(polys, nx, 0, 0, UvMode.AXIS, p(x, 0.5f, 0), p(x, 0.5f, 0.5f), p(x, 1, 0.5f), p(x, 1, 0));
                 }
+            }
+            case STAIRS_INNER -> {
+                // Dec 6 - the inside corner of a staircase: tall along the back and the right, a low quarter at the
+                // front-left. Back and right walls are whole; front and left are a low strip plus the tall part.
+                var h = 0.5f;
+                quad(polys, 0, -1, 0, UvMode.AXIS, p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1));
+                quad(polys, 0, 0, -1, UvMode.AXIS, p(0, 0, 0), p(1, 0, 0), p(1, 1, 0), p(0, 1, 0));
+                quad(polys, 1, 0, 0, UvMode.AXIS, p(1, 0, 0), p(1, 0, 1), p(1, 1, 1), p(1, 1, 0));
+                quad(polys, 0, 0, 1, UvMode.AXIS, p(0, 0, 1), p(1, 0, 1), p(1, h, 1), p(0, h, 1));
+                quad(polys, 0, 0, 1, UvMode.AXIS, p(h, h, 1), p(1, h, 1), p(1, 1, 1), p(h, 1, 1));
+                quad(polys, -1, 0, 0, UvMode.AXIS, p(0, 0, 0), p(0, 0, 1), p(0, h, 1), p(0, h, 0));
+                quad(polys, -1, 0, 0, UvMode.AXIS, p(0, h, 0), p(0, h, h), p(0, 1, h), p(0, 1, 0));
+                // Tall top in two pieces (an L from above), the low step's top, and the two risers down to it.
+                quad(polys, 0, 1, 0, UvMode.AXIS, p(0, 1, 0), p(1, 1, 0), p(1, 1, h), p(0, 1, h));
+                quad(polys, 0, 1, 0, UvMode.AXIS, p(h, 1, h), p(1, 1, h), p(1, 1, 1), p(h, 1, 1));
+                quad(polys, 0, 1, 0, UvMode.AXIS, p(0, h, h), p(h, h, h), p(h, h, 1), p(0, h, 1));
+                quad(polys, 0, 0, 1, UvMode.AXIS, p(0, h, h), p(h, h, h), p(h, 1, h), p(0, 1, h));
+                quad(polys, -1, 0, 0, UvMode.AXIS, p(h, h, h), p(h, h, 1), p(h, 1, 1), p(h, 1, h));
+            }
+            case STAIRS_OUTER -> {
+                // Dec 6 - the outside corner of a staircase: a low slab with one tall quarter at the back-right.
+                var h = 0.5f;
+                quad(polys, 0, -1, 0, UvMode.AXIS, p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1));
+                quad(polys, 0, 0, 1, UvMode.AXIS, p(0, 0, 1), p(1, 0, 1), p(1, h, 1), p(0, h, 1));
+                quad(polys, -1, 0, 0, UvMode.AXIS, p(0, 0, 0), p(0, 0, 1), p(0, h, 1), p(0, h, 0));
+                quad(polys, 0, 0, -1, UvMode.AXIS, p(0, 0, 0), p(1, 0, 0), p(1, h, 0), p(0, h, 0));
+                quad(polys, 0, 0, -1, UvMode.AXIS, p(h, h, 0), p(1, h, 0), p(1, 1, 0), p(h, 1, 0));
+                quad(polys, 1, 0, 0, UvMode.AXIS, p(1, 0, 0), p(1, 0, 1), p(1, h, 1), p(1, h, 0));
+                quad(polys, 1, 0, 0, UvMode.AXIS, p(1, h, 0), p(1, h, h), p(1, 1, h), p(1, 1, 0));
+                // The low step's top in two pieces (an L from above), the tall quarter's top, and its two risers.
+                quad(polys, 0, 1, 0, UvMode.AXIS, p(0, h, 0), p(h, h, 0), p(h, h, 1), p(0, h, 1));
+                quad(polys, 0, 1, 0, UvMode.AXIS, p(h, h, h), p(1, h, h), p(1, h, 1), p(h, h, 1));
+                quad(polys, 0, 1, 0, UvMode.AXIS, p(h, 1, 0), p(1, 1, 0), p(1, 1, h), p(h, 1, h));
+                quad(polys, 0, 0, 1, UvMode.AXIS, p(h, h, h), p(1, h, h), p(1, 1, h), p(h, 1, h));
+                quad(polys, -1, 0, 0, UvMode.AXIS, p(h, h, 0), p(h, h, h), p(h, 1, h), p(h, 1, 0));
             }
             case SLOPE, HALF_SLOPE -> {
                 quad(polys, 0, -1, 0, UvMode.AXIS, p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1));
@@ -775,6 +814,11 @@ public final class FacadeGeometry {
         if (shape == FacadeShape.STAIRS) {
             // The step edge is at z = 0.5, exactly on a grid line; sample just inside the cell.
             return height(shape, x0, z0 + 1.0e-6d);
+        }
+
+        if (shape == FacadeShape.STAIRS_INNER || shape == FacadeShape.STAIRS_OUTER) {
+            // Step edges at x = 0.5 and z = 0.5, both on grid lines; sample just inside the cell.
+            return height(shape, x0 + 1.0e-6d, z0 + 1.0e-6d);
         }
 
         var h = height(shape, x0, z0);

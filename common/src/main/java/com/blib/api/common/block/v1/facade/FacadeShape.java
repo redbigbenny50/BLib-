@@ -30,7 +30,14 @@ public enum FacadeShape implements StringRepresentable {
     // corner a thin wall needs to turn inward. Full height; each gives 2 per facade ("same numbers as the slab").
     VERTICAL_SLAB("vertical_slab", false, false, 2),
     VERTICAL_OUTSIDE_CORNER("vertical_outside_corner", false, true, 2),
-    VERTICAL_INSIDE_CORNER("vertical_inside_corner", false, true, 2);
+    VERTICAL_INSIDE_CORNER("vertical_inside_corner", false, true, 2),
+    // Dec 6 - [stated] stair facades "dont bend properly next to other stairs like normal stairs do". The two bent
+    // forms of STAIRS: the inside corner (the back half plus the front-right quarter stand tall) and the outside
+    // corner (only the back-right quarter does). ⚠ They are GEOMETRY ONLY: no block or item of their own - a Stairs
+    // facade is drawn and collided as one of them when it turns a corner (see FacadeBlock.STAIRS_SHAPE). Anything
+    // that makes one block per shape must skip {@link #isGeometryOnly()} shapes.
+    STAIRS_INNER("stairs_inner", false, false, 1, true),
+    STAIRS_OUTER("stairs_outer", false, false, 1, true);
 
     private final String name;
 
@@ -40,15 +47,30 @@ public enum FacadeShape implements StringRepresentable {
 
     private final int yield;
 
+    private final boolean geometryOnly;
+
     FacadeShape(String name, boolean halfHeight, boolean cornered) {
         this(name, halfHeight, cornered, halfHeight ? 2 : 1);
     }
 
     FacadeShape(String name, boolean halfHeight, boolean cornered, int yield) {
+        this(name, halfHeight, cornered, yield, false);
+    }
+
+    FacadeShape(String name, boolean halfHeight, boolean cornered, int yield, boolean geometryOnly) {
         this.name = name;
         this.halfHeight = halfHeight;
         this.cornered = cornered;
         this.yield = yield;
+        this.geometryOnly = geometryOnly;
+    }
+
+    /**
+     * Dec 6 - a form another shape takes on by itself (a Stairs facade turning a corner), not a facade anyone can hold
+     * or place: it has no block, no item, no recipe and no name. Skip these when registering one block per shape.
+     */
+    public boolean isGeometryOnly() {
+        return geometryOnly;
     }
 
     @Override

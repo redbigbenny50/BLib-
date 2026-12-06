@@ -297,6 +297,11 @@ public final class ExternalFacadeCovers {
             return covers.isEmpty() ? null : covers.get(pos.asLong());
         }
 
+        /** Dec 6 - by packed position, for the lighting thread. */
+        public @Nullable FacadeCover get(long pos) {
+            return covers.isEmpty() ? null : covers.get(pos);
+        }
+
         void put(long pos, FacadeCover cover) {
             covers.put(pos, cover);
             byChunk.computeIfAbsent(chunkOf(pos), k -> ConcurrentHashMap.newKeySet()).add(pos);
@@ -570,15 +575,25 @@ public final class ExternalFacadeCovers {
                 }
 
                 FacadeCover.playPlace(level, pos, facadeState, player);
+
+                // Dec 6 - a stair cover bends to the stairs around it, and they to it.
+                if (FacadeStairs.isStairs(facadeState)) {
+                    FacadeStairs.refreshWithNeighbours(level, pos);
+                }
             }
 
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        var disguise = blockItem.getBlock().defaultBlockState();
+        // Dec 6 - stairs and slabs give the look of the block they are made from; a block with a front faces the
+        // player as it would when placed.
+        var disguise = FacadeBlock.disguiseOf(blockItem.getBlock(), stack, player, hand, hit);
 
         if (
-            current == null || current.getFacade() == null || !FacadeBlock.canDisguiseCoverAs(disguise) || current.getDisguise() == disguise
+            current == null
+                || current.getFacade() == null
+                || !FacadeBlock.canDisguiseCoverAs(disguise)
+                || FacadeBlock.sameLook(current.getDisguise(), disguise)
         ) {
             return null;
         }
@@ -618,6 +633,12 @@ public final class ExternalFacadeCovers {
         drop(level, pos, cover);
         remove(serverLevel, pos);
         FacadeCover.playBreak(level, pos, cover.getFacade(), player);
+
+        // Dec 6 - a stair cover gone: the stairs beside it straighten.
+        if (FacadeStairs.isStairs(cover.getFacade())) {
+            FacadeStairs.refreshAround(level, pos);
+        }
+
         return true;
     }
 
@@ -632,6 +653,22 @@ public final class ExternalFacadeCovers {
         if (cover != null) {
             drop(level, pos, cover);
             remove(serverLevel, pos);
+
+            if (FacadeStairs.isStairs(cover.getFacade())) {
+                FacadeStairs.refreshAround(level, pos);
+            }
+        }
+    }
+
+    /**
+     * Dec 6 - the cover at {@code pos} with its stair facade bent another way. A stored cover is never changed in place
+     * (its shapes are cached for good), so the bent one goes in as a new cover, like any other change.
+     */
+    static void reshape(ServerLevel level, BlockPos pos, FacadeCover cover, BlockState bent) {
+        var next = turned(cover, bent);
+
+        if (next != cover) {
+            put(level, pos, next);
         }
     }
 
@@ -736,6 +773,14 @@ public final class ExternalFacadeCovers {
                 continue;
             }
 
+            // Dec 6 - a light-block cover from before covers gave light: the saved light here is too low, so it is
+            // worked out once. A cover whose light is already saved costs one light read.
+            var light = com.blib.internal.facade.FacadeCoverLights.lightOf(cover);
+
+            if (light > 0 && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, blockPos) < light) {
+                level.getChunkSource().getLightEngine().checkBlock(blockPos);
+            }
+
             entries.add(S2CExternalFacadeCoversPayload.entry(pos, cover));
         }
 
@@ -760,6 +805,9 @@ public final class ExternalFacadeCovers {
         }
 
         if (level instanceof ServerLevel serverLevel) {
+            // ⚠ Dec 6 - nothing beside it is touched here, stair facades included: this runs in the middle of a
+            // piston push or a contraption being put together, where changing other blocks is not safe. A stair left
+            // bent towards the gap straightens at its next block update.
             remove(serverLevel, pos);
         } else {
             store.remove(pos.asLong());
@@ -780,6 +828,14 @@ public final class ExternalFacadeCovers {
 
         if (level instanceof ServerLevel serverLevel) {
             put(serverLevel, pos, cover);
+
+            // Dec 6 - a stair cover set down somewhere new bends to the stairs there. ⚠ Only the cover itself (kept
+            // beside the block, so no block changes): the blocks round it are left alone, as this runs while a
+            // piston or contraption is still setting its blocks down.
+            if (FacadeStairs.isStairs(cover.getFacade())) {
+                FacadeStairs.refresh(level, pos);
+            }
+
             return;
         }
 

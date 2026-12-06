@@ -94,8 +94,9 @@ public class FacadeBakedModel implements BakedModel {
 
     /** facing * 2 + half; the item (no state) uses the pose vanilla's stairs item uses: facing east, right side up. */
     private static int pose(@Nullable BlockState state) {
-        if (state != null && state.getBlock() instanceof FacadeBlock) {
-            return state.getValue(FacadeBlock.FACING).get2DDataValue() * 2 + (state.getValue(FacadeBlock.HALF) == Half.TOP ? 1 : 0);
+        if (state != null && state.getBlock() instanceof FacadeBlock facade) {
+            // Dec 6 - the facing the shape is posed with, which for a stair bent left is not the state's own.
+            return facade.geometryFacing(state).get2DDataValue() * 2 + (state.getValue(FacadeBlock.HALF) == Half.TOP ? 1 : 0);
         }
 
         return Direction.EAST.get2DDataValue() * 2;

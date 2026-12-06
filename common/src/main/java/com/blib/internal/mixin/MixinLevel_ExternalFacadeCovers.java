@@ -24,4 +24,30 @@ public abstract class MixinLevel_ExternalFacadeCovers implements ExternalFacadeC
     public void blib$setExternalFacadeCovers(ExternalFacadeCovers.Store store) {
         blib$externalFacadeCovers = store;
     }
+
+    @Unique
+    private volatile java.util.concurrent.@Nullable ConcurrentHashMap<Long, com.blib.internal.facade.FacadeCoverLights.Entry> blib$facadeCoverLights;
+
+    @Override
+    public java.util.concurrent.@Nullable ConcurrentHashMap<Long, com.blib.internal.facade.FacadeCoverLights.Entry> blib$getFacadeCoverLights() {
+        return blib$facadeCoverLights;
+    }
+
+    @Override
+    public java.util.concurrent.ConcurrentHashMap<Long, com.blib.internal.facade.FacadeCoverLights.Entry> blib$makeFacadeCoverLights() {
+        var table = blib$facadeCoverLights;
+
+        if (table == null) {
+            synchronized (this) {
+                table = blib$facadeCoverLights;
+
+                if (table == null) {
+                    table = com.blib.internal.facade.FacadeCoverLights.newTable();
+                    blib$facadeCoverLights = table;
+                }
+            }
+        }
+
+        return table;
+    }
 }
