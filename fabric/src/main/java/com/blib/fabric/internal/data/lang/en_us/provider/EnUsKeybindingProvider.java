@@ -18,6 +18,9 @@ public final class EnUsKeybindingProvider {
         // Nov 29 - the faction hub: its key, its key category, its pause-menu button and its screen title.
         builder.add("key.blib.open_faction_hub", "Open Faction Hub");
         builder.add("keybind.category.blib.factions", "Factions");
+        // Dec 6 - the hide-blood key.
+        builder.add("key.blib.toggle_blood", "Hide Blood");
+        builder.add("keybind.category.blib.blood", "Blood");
         builder.add("menu.blib.factions", "Factions");
         // Nov 30 - the pause menu's button for the settings screen.
         builder.add("menu.blib.settings", "AVP Settings");

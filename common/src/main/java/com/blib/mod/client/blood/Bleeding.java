@@ -12,7 +12,12 @@ import com.blib.api.common.blood.v1.BloodTypeRegistry;
 
 /**
  * Nov 26 - wounded mobs keep bleeding for a while after each hit, leaving a trail of drops as they move; a mob below a
- * third of its health keeps bleeding slowly; and one killed by a blow leaves a pool where it fell.
+ * third of its health keeps bleeding slowly.
+ * <p>
+ * Dec 6 - a mob with arrows stuck in it bleeds from them: a slow drip from one fixed spot on its body per arrow, for as
+ * long as the arrows stay in. (The pool a dying mob leaves is laid by BloodClient now, from the server's note of the
+ * killing blow, so it is there again after logging back in.)
+ * </p>
  */
 final class Bleeding {
 
@@ -31,6 +36,9 @@ final class Bleeding {
 
         float rate;
 
+        /** Arrows stuck in it, as last looked at. */
+        int arrows;
+
         Wound(BloodType type) {
             this.type = type;
         }
@@ -45,11 +53,6 @@ final class Bleeding {
         wound.type = type;
         wound.ticksLeft = Math.min(400, wound.ticksLeft + (int) (damage * 12.0F));
         wound.rate = Math.min(0.6F, Math.max(wound.rate, 0.08F + damage * 0.03F));
-
-        if (fatal && BloodConfig.deathPools && type.flows() && victim.level() instanceof ClientLevel level) {
-            var size = Mth.clamp(victim.getBbWidth() * 0.6F, 0.25F, 1.0F);
-            BloodClient.placePool(level, victim.getX(), victim.getY(), victim.getZ(), type, 0.05F, size, 160, -1);
-        }
     }
 
     static void tick(ClientLevel level) {
@@ -58,7 +61,7 @@ final class Bleeding {
             return;
         }
 
-        if (level.getGameTime() % 20 == 0 && !BloodClient.deferToCruor()) {
+        if (level.getGameTime() % 20 == 0 && !BloodClient.deferToOther()) {
             findLowHealth(level);
         }
 
@@ -77,9 +80,24 @@ final class Bleeding {
 
             if (RANDOM.nextFloat() < wound.rate * Math.min(1.0F, wound.ticksLeft / 60.0F + 0.2F)) {
                 var box = entity.getBoundingBox();
-                var x = box.minX + RANDOM.nextDouble() * (box.maxX - box.minX);
-                var y = box.minY + (0.2 + RANDOM.nextDouble() * 0.5) * (box.maxY - box.minY);
-                var z = box.minZ + RANDOM.nextDouble() * (box.maxZ - box.minZ);
+                double x;
+                double y;
+                double z;
+
+                if (wound.arrows > 0) {
+                    // From one of its arrows: a spot fixed on the body, turning with it.
+                    var spot = Mth.murmurHash3Mixer(entity.getId() * 31 + RANDOM.nextInt(Math.min(wound.arrows, 8)));
+                    var angle = (spot & 0xFFFF) / 65535.0F * Mth.TWO_PI + entity.yBodyRot * Mth.DEG_TO_RAD;
+                    var reach = entity.getBbWidth() * 0.45F;
+                    x = entity.getX() + Mth.cos(angle) * reach;
+                    y = box.minY + (0.35 + (spot >>> 16 & 0xFF) / 255.0 * 0.5) * (box.maxY - box.minY);
+                    z = entity.getZ() + Mth.sin(angle) * reach;
+                } else {
+                    x = box.minX + RANDOM.nextDouble() * (box.maxX - box.minX);
+                    y = box.minY + (0.2 + RANDOM.nextDouble() * 0.5) * (box.maxY - box.minY);
+                    z = box.minZ + RANDOM.nextDouble() * (box.maxZ - box.minZ);
+                }
+
                 var motion = entity.getDeltaMovement();
                 BloodClient.emit(
                     level,
@@ -93,7 +111,7 @@ final class Bleeding {
         }
     }
 
-    /** Badly hurt mobs near the player keep a slow bleed going. */
+    /** Badly hurt mobs near the player, and ones with arrows in them, keep a slow bleed going. */
     private static void findLowHealth(ClientLevel level) {
         var camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
 
@@ -102,7 +120,14 @@ final class Bleeding {
                 continue;
             }
 
-            if (living.getHealth() / Math.max(1.0F, living.getMaxHealth()) >= LOW_HEALTH) {
+            var arrows = living.getArrowCount();
+            var known = WOUNDS.get(living.getId());
+
+            if (known != null) {
+                known.arrows = arrows;
+            }
+
+            if (arrows <= 0 && living.getHealth() / Math.max(1.0F, living.getMaxHealth()) >= LOW_HEALTH) {
                 continue;
             }
 
@@ -113,8 +138,9 @@ final class Bleeding {
             }
 
             var wound = WOUNDS.computeIfAbsent(living.getId(), id -> new Wound(type));
+            wound.arrows = arrows;
             wound.ticksLeft = Math.max(wound.ticksLeft, 40);
-            wound.rate = Math.max(wound.rate, 0.05F);
+            wound.rate = Math.max(wound.rate, arrows > 0 ? 0.04F + 0.02F * Math.min(arrows, 5) : 0.05F);
         }
     }
 

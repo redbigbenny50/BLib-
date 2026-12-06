@@ -79,8 +79,36 @@ public final class BloodConfig {
      */
     public static boolean deferToCruor = true;
 
+    /** Dec 6 - the same for Hematic, the other blood mod: with it installed too, leave the blood from hits to it. */
+    public static boolean deferToHematic = true;
+
     /** Nov 30 - hurt mobs show blood splatter or cracks to match their health. */
     public static boolean damageLook = true;
+
+    /**
+     * Dec 6 - this player has blood switched off for themselves (the hide-blood key). Nothing is thrown away: what
+     * bleeds meanwhile is kept and shown when blood is switched back on. Acid lying on the ground still shows - it
+     * hurts to stand in.
+     */
+    public static boolean hidden;
+
+    /** Dec 6 - a body killed by an explosion or a very heavy blow throws chunks. */
+    public static boolean chunks = true;
+
+    /**
+     * Dec 6 - with a shader pack on, stains are drawn through the game's ordinary material so the pack lights and
+     * shadows them. Off = BLib's own stain shader, which a pack does not light.
+     */
+    public static boolean packLighting = true;
+
+    /**
+     * Dec 6 - quality preset: 1 low, 2 medium, 3 high, 0 custom. A preset sets {@link #amount}, {@link #maxDroplets},
+     * {@link #maxStains} and {@link #renderDistance}; changing any of those by hand makes it custom again.
+     */
+    public static int quality = 3;
+
+    /** amount, droplets, stains, distance for presets 1..3. */
+    private static final float[][] PRESETS = { { 0.5F, 128, 800, 24 }, { 0.8F, 256, 1500, 32 }, { 1.0F, 512, 3000, 48 } };
 
     private static boolean loaded;
 
@@ -113,6 +141,61 @@ public final class BloodConfig {
         }
     }
 
+    /** Dec 6 - writes the values as they stand now (the hide-blood key changes one outside the settings screen). */
+    public static void save() {
+        var path = path();
+
+        try {
+            Files.createDirectories(path.getParent());
+            Files.writeString(path, GSON.toJson(write()), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            BLib.LOGGER.warn("[BLib] Couldn't write {}: {}", path, e.getMessage());
+        }
+    }
+
+    private static boolean matches(int preset) {
+        var values = PRESETS[preset - 1];
+        return Math.abs(amount - values[0]) < 0.001F
+            && maxDroplets == (int) values[1]
+            && maxStains == (int) values[2]
+            && renderDistance == (int) values[3];
+    }
+
+    /**
+     * A preset newly picked sets its four values; a preset whose values no longer match was changed by hand, so it
+     * becomes custom. A file from before presets is custom unless its values happen to be a preset's.
+     */
+    private static void applyQuality(JsonObject json) {
+        if (!json.has("quality")) {
+            quality = 0;
+
+            for (var preset = 1; preset <= PRESETS.length; preset++) {
+                if (matches(preset)) {
+                    quality = preset;
+                }
+            }
+
+            return;
+        }
+
+        quality = Mth.clamp(GsonHelper.getAsInt(json, "quality", quality), 0, PRESETS.length);
+        var applied = GsonHelper.getAsInt(json, "quality_applied", -1);
+
+        if (quality == 0) {
+            return;
+        }
+
+        if (quality != applied) {
+            var values = PRESETS[quality - 1];
+            amount = values[0];
+            maxDroplets = (int) values[1];
+            maxStains = (int) values[2];
+            renderDistance = (int) values[3];
+        } else if (!matches(quality)) {
+            quality = 0;
+        }
+    }
+
     private static Path path() {
         return Minecraft.getInstance().gameDirectory.toPath().resolve("config").resolve("blib-blood.json");
     }
@@ -139,7 +222,12 @@ public final class BloodConfig {
         sounds = GsonHelper.getAsBoolean(json, "sounds", sounds);
         volume = Mth.clamp(GsonHelper.getAsFloat(json, "volume", volume), 0.0F, 2.0F);
         deferToCruor = GsonHelper.getAsBoolean(json, "defer_to_cruor", deferToCruor);
+        deferToHematic = GsonHelper.getAsBoolean(json, "defer_to_hematic", deferToHematic);
         damageLook = GsonHelper.getAsBoolean(json, "damage_look", damageLook);
+        hidden = GsonHelper.getAsBoolean(json, "hidden", hidden);
+        chunks = GsonHelper.getAsBoolean(json, "chunks", chunks);
+        packLighting = GsonHelper.getAsBoolean(json, "pack_lighting", packLighting);
+        applyQuality(json);
     }
 
     private static JsonObject write() {
@@ -165,7 +253,13 @@ public final class BloodConfig {
         json.addProperty("sounds", sounds);
         json.addProperty("volume", volume);
         json.addProperty("defer_to_cruor", deferToCruor);
+        json.addProperty("defer_to_hematic", deferToHematic);
         json.addProperty("damage_look", damageLook);
+        json.addProperty("hidden", hidden);
+        json.addProperty("chunks", chunks);
+        json.addProperty("pack_lighting", packLighting);
+        json.addProperty("quality", quality);
+        json.addProperty("quality_applied", quality);
         return json;
     }
 }

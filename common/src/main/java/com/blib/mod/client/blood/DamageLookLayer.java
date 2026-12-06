@@ -39,7 +39,7 @@ public final class DamageLookLayer<T extends LivingEntity, M extends EntityModel
         float netHeadYaw,
         float headPitch
     ) {
-        if (!BloodClient.isEnabled() || BloodClient.deferToCruor()) {
+        if (!BloodClient.shows() || BloodClient.deferToOther()) {
             return;
         }
 

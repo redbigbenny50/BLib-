@@ -134,7 +134,14 @@ public class BLib {
         BLib.MOD.events().postLevelTick().register(level -> {
             if (level.isClientSide) {
                 com.blib.mod.client.blood.BloodClient.tick(level);
-            } else if (level.dimension() == Level.OVERWORLD && level.getServer() != null) {
+            } else if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                // Dec 6 - each dimension keeps its own blood; nothing happens here until something has bled.
+                com.blib.mod.common.blood.BloodServer.tickLevel(serverLevel);
+
+                if (level.dimension() != Level.OVERWORLD) {
+                    return;
+                }
+
                 com.blib.mod.common.blood.BloodServer.tick(level.getServer());
                 // Nov 28 - limb hitbox data files follow a data-pack reload out to the players.
                 com.blib.mod.common.network.LimbHitboxSettingsSync.tick(level.getServer());
@@ -544,6 +551,11 @@ public class BLib {
     private static void syncDataForTrackedEntity(Entity trackedEntity, Player player) {
         if (trackedEntity instanceof LivingEntity livingEntity) {
             ((DataUser) livingEntity).getDataContainer().syncToClient(livingEntity, DataContainer.SyncType.ALL);
+        }
+
+        // Dec 6 - blood already on its weapon.
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            com.blib.mod.common.blood.BloodServer.onStartTracking(trackedEntity, serverPlayer);
         }
     }
 }

@@ -8,32 +8,23 @@ import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.NotNull;
 
 import com.blib.mod.BLib;
+import com.blib.mod.common.blood.BloodRecord;
 
 /**
  * Nov 26 - server to client: a mob was hurt and bleeds. Only sent while the advancedBlood game rule is on, and only to
- * players tracking the mob (and the mob itself, if it is a player). Everything it draws is worked out on the client
- * from this one packet; the server keeps no blood state at all.
+ * players tracking the mob (and the mob itself, if it is a player). Everything it draws is worked out on the client.
+ * <p>
+ * Dec 6 - what happened now travels as a {@link BloodRecord}, the same note the server keeps, so a hit seen live and
+ * one shown again later draw from the same numbers.
+ * </p>
  *
- * @param offsetX  where the hit landed, relative to the mob's position
- * @param dirX     which way the blow travelled (normalised)
- * @param category {@link com.blib.mod.common.blood.DamageCategory} ordinal
- * @param attacker the entity id of whoever struck within 8 blocks (by hand, held weapon or shot), or -1 (for weapon
- *                 blood)
+ * @param victim   the hurt entity's id (for its wound, the hurt vignette and the weapon that struck)
+ * @param attacker the entity id of whoever struck from close by (by hand, held weapon or shot), or -1
  */
 public record S2CBloodHitPayload(
     int victim,
     int attacker,
-    float offsetX,
-    float offsetY,
-    float offsetZ,
-    float dirX,
-    float dirY,
-    float dirZ,
-    float damage,
-    float speed,
-    int category,
-    boolean fatal,
-    int seed
+    BloodRecord record
 ) implements CustomPacketPayload {
 
     public static final ResourceLocation PAYLOAD_ID = BLib.MOD.resources().createLocation("blood_hit");
@@ -45,28 +36,8 @@ public record S2CBloodHitPayload(
         S2CBloodHitPayload::victim,
         StreamCodecs.INT,
         S2CBloodHitPayload::attacker,
-        StreamCodecs.FLOAT,
-        S2CBloodHitPayload::offsetX,
-        StreamCodecs.FLOAT,
-        S2CBloodHitPayload::offsetY,
-        StreamCodecs.FLOAT,
-        S2CBloodHitPayload::offsetZ,
-        StreamCodecs.FLOAT,
-        S2CBloodHitPayload::dirX,
-        StreamCodecs.FLOAT,
-        S2CBloodHitPayload::dirY,
-        StreamCodecs.FLOAT,
-        S2CBloodHitPayload::dirZ,
-        StreamCodecs.FLOAT,
-        S2CBloodHitPayload::damage,
-        StreamCodecs.FLOAT,
-        S2CBloodHitPayload::speed,
-        StreamCodecs.VAR_INT,
-        S2CBloodHitPayload::category,
-        StreamCodecs.BOOLEAN,
-        S2CBloodHitPayload::fatal,
-        StreamCodecs.INT,
-        S2CBloodHitPayload::seed,
+        BloodRecord.CODEC,
+        S2CBloodHitPayload::record,
         S2CBloodHitPayload::new
     );
 

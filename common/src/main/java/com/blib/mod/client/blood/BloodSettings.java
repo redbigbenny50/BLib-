@@ -25,6 +25,16 @@ public final class BloodSettings {
                 "BLOOD",
                 "MY BLOOD",
                 List.of(
+                    FILE.bool("hidden", "Hide Blood", "hidden", false)
+                        .describe(
+                            "Turns all blood off for you only. The Hide Blood key does the same. Acid on the ground still shows, because it hurts to stand in."
+                        ),
+                    FILE.integer("quality", "Quality", "quality", 3)
+                        .range(0, 3)
+                        .step(1)
+                        .describe(
+                            "1 is Low, 2 is Medium, 3 is High. Picking one sets Blood Amount, Max Droplets, Max Stains and Draw Distance for you. It goes back to 0, Custom, when you change one of those yourself."
+                        ),
                     FILE.decimal("amount", "Blood Amount", "amount", 1.0)
                         .range(0, 10)
                         .step(0.1)
@@ -66,6 +76,12 @@ public final class BloodSettings {
                         .range(1, 40)
                         .step(1)
                         .describe("How many bloody steps walking through a pool leaves."),
+                    FILE.bool("chunks", "Chunks", "chunks", true)
+                        .describe("A body killed by an explosion or a very heavy blow throws chunks."),
+                    FILE.bool("pack_lighting", "Shader Pack Lighting", "pack_lighting", true)
+                        .describe(
+                            "With a shader pack on, stains are drawn so the pack lights and shadows them. Fresh blood loses its wet shine. Turn it off if stains look wrong with your pack."
+                        ),
                     FILE.bool("damage_look", "Hurt Look", "damage_look", true)
                         .describe("Hurt mobs show blood, or cracks in their shell, to match how hurt they are. It clears as they heal."),
                     FILE.bool("weapon_blood", "Bloody Weapons", "weapon_blood", true)
@@ -87,6 +103,10 @@ public final class BloodSettings {
                     FILE.bool("defer_to_cruor", "Leave Hits To Cruor", "defer_to_cruor", true)
                         .describe(
                             "With the Cruor mod installed too, Cruor draws the blood from hits so a hit does not bleed twice. Pools other mods place on purpose, like acid, still show. Does nothing without Cruor."
+                        ),
+                    FILE.bool("defer_to_hematic", "Leave Hits To Hematic", "defer_to_hematic", true)
+                        .describe(
+                            "With the Hematic mod installed too, Hematic draws the blood from hits so a hit does not bleed twice. Pools other mods place on purpose, like acid, still show. Does nothing without Hematic."
                         )
                 )
             )

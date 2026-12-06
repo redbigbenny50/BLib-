@@ -55,7 +55,7 @@ public final class DamageLook {
      */
     public static @Nullable Pass passFor(Entity entity, @Nullable ResourceLocation texture, int packedLight) {
         if (
-            texture == null || !BloodClient.isEnabled() || !BloodConfig.damageLook
+            texture == null || !BloodClient.shows() || !BloodConfig.damageLook
                 || !(entity instanceof LivingEntity living) || entity.isInvisible()
         ) {
             return null;

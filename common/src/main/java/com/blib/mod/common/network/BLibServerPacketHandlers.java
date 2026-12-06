@@ -144,5 +144,19 @@ public class BLibServerPacketHandlers {
                 (payload, player) -> com.blib.mod.client.blood.BloodClient.onHit(payload)
             )
         );
+        REGISTRY.registerPacketHandler(
+            new NetworkHandler.FromServer<>(
+                com.blib.mod.common.network.packet.S2CBloodRecordsPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CBloodRecordsPayload.CODEC,
+                (payload, player) -> com.blib.mod.client.blood.BloodClient.onRecords(payload)
+            )
+        );
+        REGISTRY.registerPacketHandler(
+            new NetworkHandler.FromServer<>(
+                com.blib.mod.common.network.packet.S2CBloodWeaponPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CBloodWeaponPayload.CODEC,
+                (payload, player) -> com.blib.mod.client.blood.BloodClient.onWeapon(payload)
+            )
+        );
     }
 }

@@ -33,7 +33,15 @@ import com.blib.internal.client.shader.BLibShaders;
  * light on it changes), so a still scene costs one draw per section and no CPU work. Spreading (pools, runs) is
  * animated in the shader from the time since the build, so it needs no rebuilds either.
  * <p>
- * Nothing is saved: stains are gone when the player leaves the world.
+ * Nothing is saved here: the server keeps a note of what bled and sends it again to a player who comes back (see
+ * {@link BloodReplay}), and the stains are laid down afresh from that.
+ * <p>
+ * Dec 6 - two ways of drawing. BLib's own stain shader (wet shine, pools that grow texel by texel) is used on its own;
+ * with a shader pack on it would be drawn without the pack's lighting or shadows, so there the stains go through the
+ * game's ordinary cutout material instead, which every pack lights like any block or mob. That material is solid or
+ * nothing, so a pool grows and a stain thins in sixteen steps there, and fresh blood has no shine. Switching packs on
+ * or off mid-game simply re-meshes the stains the other way.
+ * </p>
  */
 final class StainStore {
 
@@ -59,6 +67,32 @@ final class StainStore {
 
     /** How long a stain takes to fade out when its time is up or its surface goes. */
     private static final int FADE_TICKS = 60;
+
+    /** Dec 6 - with the ordinary material a growing or thinning stain is never re-meshed more often than this. */
+    private static final int MIN_STEP_TICKS = 3;
+
+    /** Whether the section meshes were last built for the ordinary material. */
+    private boolean standard;
+
+    /** Whether the meshes were last built with blood hidden (only pools that belong to something, like acid). */
+    private boolean hiddenBuild;
+
+    /** Whether this frame's stains were already drawn at the early point, before the pack shades the world. */
+    private boolean drawnEarly;
+
+    /**
+     * Set while a section is meshed with the ordinary material: how soon something in it will next show a different
+     * frame (a pool grown a step, a fading stain a step thinner), or a huge number if nothing in it is changing. The
+     * section is re-meshed then and not before, so a slow fade costs a re-mesh every second or two, not every tick.
+     */
+    private int stepTicks;
+
+    /**
+     * Whether the early call ran this frame, and what it decided, so the later call need not ask about the pack again.
+     */
+    private boolean earlyRan;
+
+    private boolean earlyStandard;
 
     private static final class Section {
 
@@ -366,14 +400,62 @@ final class StainStore {
         }
     }
 
-    void render(ClientLevel level, Matrix4f view, Matrix4f projection, float partialTick) {
+    /**
+     * @param early called from the point after the world's solid things and before a shader pack shades them; only the
+     *              ordinary material draws there, because that is where a pack expects solid things to be drawn. The
+     *              later call (just before translucent terrain) draws BLib's own shader, or the ordinary material if
+     *              the early point was never reached.
+     */
+    void render(ClientLevel level, Matrix4f view, Matrix4f projection, float partialTick, boolean early) {
+        // No blood anywhere: nothing is asked of the shader mod and nothing is drawn.
         if (sections.isEmpty()) {
+            earlyRan = false;
+            drawnEarly = false;
             return;
         }
 
-        var shader = BLibShaders.BLOOD_STAIN.instance();
+        boolean wantStandard;
 
-        if (shader == null) {
+        if (!early && earlyRan) {
+            wantStandard = earlyStandard;
+        } else {
+            wantStandard = BloodConfig.packLighting
+                && com.blib.internal.client.posteffect.BLibIrisCompat.isShaderPackActive()
+                && BloodSprites.plainTexture() != null;
+        }
+
+        if (early) {
+            earlyRan = true;
+            earlyStandard = wantStandard;
+            drawnEarly = wantStandard;
+
+            if (!wantStandard) {
+                return;
+            }
+        } else {
+            earlyRan = false;
+
+            if (drawnEarly) {
+                drawnEarly = false;
+                return;
+            }
+        }
+
+        if (wantStandard != standard || BloodConfig.hidden != hiddenBuild) {
+            // Meshes built the other way cannot be drawn this way: drop them and build afresh, a few a frame.
+            standard = wantStandard;
+            hiddenBuild = BloodConfig.hidden;
+
+            for (var section : sections.values()) {
+                section.close();
+                section.dirty = true;
+                section.builtTick = 0;
+            }
+        }
+
+        var shader = standard ? null : BLibShaders.BLOOD_STAIN.instance();
+
+        if (!standard && shader == null) {
             return;
         }
 
@@ -418,6 +500,11 @@ final class StainStore {
                     rebuilds++;
                 }
             }
+        }
+
+        if (standard) {
+            drawStandard(view, projection, camera, maxDistanceSq);
+            return;
         }
 
         var lightTexture = minecraft.gameRenderer.lightTexture();
@@ -480,6 +567,72 @@ final class StainStore {
     }
 
     /**
+     * Dec 6 - the stains through the game's ordinary cutout material. Under a shader pack that material is the pack's
+     * own, so the stains are lit, shadowed and fogged as the pack does everything else. The render type sets up the
+     * texture, light map and shader; only the decal's depth offset is added here.
+     */
+    private void drawStandard(Matrix4f view, Matrix4f projection, net.minecraft.world.phys.Vec3 camera, double maxDistanceSq) {
+        var texture = BloodSprites.plainTexture();
+
+        if (texture == null) {
+            return;
+        }
+
+        var type = net.minecraft.client.renderer.RenderType.entityCutoutNoCull(texture);
+        type.setupRenderState();
+        RenderSystem.enablePolygonOffset();
+        RenderSystem.polygonOffset(-1.0F, -10.0F);
+
+        int[] savedDrawBuffers = null;
+
+        try {
+            var shader = RenderSystem.getShader();
+
+            if (shader == null) {
+                return;
+            }
+
+            // A pack swaps the game's shader for its own (a subclass), which writes every colour target the pack uses.
+            // If for any reason the game's plain shader is still the one in hand, it only writes the first - so the
+            // others are switched off for these draws, as they are for BLib's own shader, and nothing is corrupted.
+            if (shader.getClass() == net.minecraft.client.renderer.ShaderInstance.class) {
+                savedDrawBuffers = onlyFirstDrawBuffer();
+            }
+
+            for (var section : sections.values()) {
+                if (section.buffer == null) {
+                    continue;
+                }
+
+                var dx = section.originX + 8 - camera.x;
+                var dy = section.originY + 8 - camera.y;
+                var dz = section.originZ + 8 - camera.z;
+
+                if (dx * dx + dy * dy + dz * dz > maxDistanceSq) {
+                    continue;
+                }
+
+                var modelView = new Matrix4f(view).translate(
+                    (float) (section.originX - camera.x),
+                    (float) (section.originY - camera.y),
+                    (float) (section.originZ - camera.z)
+                );
+                section.buffer.bind();
+                section.buffer.drawWithShader(modelView, projection, shader);
+            }
+        } finally {
+            if (savedDrawBuffers != null) {
+                org.lwjgl.opengl.GL30.glDrawBuffers(savedDrawBuffers);
+            }
+
+            VertexBuffer.unbind();
+            RenderSystem.polygonOffset(0.0F, 0.0F);
+            RenderSystem.disablePolygonOffset();
+            type.clearRenderState();
+        }
+    }
+
+    /**
      * Nov 30 - limits drawing to the bound framebuffer's first colour target and returns what was set before, or null
      * when the framebuffer only had one (nothing to change, nothing to put back).
      */
@@ -518,11 +671,16 @@ final class StainStore {
 
         var builder = new BufferBuilder(bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.NEW_ENTITY);
         var lost = new ArrayList<Stain>();
+        stepTicks = Integer.MAX_VALUE;
 
         for (var stain : section.stains) {
             if (!emit(level, section, stain, builder, now)) {
                 lost.add(stain);
             }
+        }
+
+        if (stepTicks != Integer.MAX_VALUE) {
+            section.nextRebuild = Math.min(section.nextRebuild, now + Math.max(MIN_STEP_TICKS, stepTicks));
         }
 
         for (var stain : lost) {
@@ -561,6 +719,11 @@ final class StainStore {
             return false;
         }
 
+        // Blood hidden: only a pool that belongs to something (acid under its acid) is still drawn.
+        if (hiddenBuild && stain.owner < 0) {
+            return true;
+        }
+
         var dryTicks = BloodClient.dryTicks(type);
         var dryness = stain.dryness(now, dryTicks);
         var color = lerpColor(type.color(), type.dried(), dryness);
@@ -577,6 +740,11 @@ final class StainStore {
         var r = (color >> 16 & 0xFF) / 255.0F;
         var g = (color >> 8 & 0xFF) / 255.0F;
         var b = (color & 0xFF) / 255.0F;
+
+        if (standard) {
+            return emitStandard(level, section, stain, builder, now, r, g, b, alpha);
+        }
+
         var wet = type.acid() ? 0.0F : 1.0F - dryness;
         var rampStart = 0;
         var rampTicks = 0;
@@ -611,7 +779,71 @@ final class StainStore {
             rampTicks,
             levelFrom,
             levelTo,
-            wet
+            wet,
+            false,
+            0
+        );
+    }
+
+    /**
+     * Dec 6 - one stain for the ordinary material: how much of it shows (how far it has spread, thinned by its fading
+     * and its faintness) picks the frame of the plain sheet. The sheet's grey is the blood's own colour at 0.625, as in
+     * BLib's shader, so the colour is lifted to match.
+     */
+    private boolean emitStandard(
+        ClientLevel level,
+        Section section,
+        Stain stain,
+        BufferBuilder builder,
+        long now,
+        float r,
+        float g,
+        float b,
+        float alpha
+    ) {
+        var showing = 1.0F;
+
+        if (stain.spreads()) {
+            showing = BloodSprites.SPREAD_SHARE * stain.level(now) + (1.0F - BloodSprites.SPREAD_SHARE);
+
+            if (stain.rampTicks != 0 && now - stain.rampStart < Math.abs(stain.rampTicks)) {
+                // It crosses all the frames it will cross over its ramp: one step is about a sixteenth of it.
+                stepTicks = Math.min(stepTicks, Math.abs(stain.rampTicks) / BloodSprites.FRAMES);
+            }
+        }
+
+        // A stain at (nearly) full strength is whole; a fainter one, or one fading out, breaks up into specks.
+        showing *= Math.min(1.0F, alpha / 0.9F);
+
+        if (stain.fadeTicks > 0) {
+            stepTicks = Math.min(stepTicks, stain.fadeTicks / BloodSprites.FRAMES);
+        }
+
+        var frame = BloodSprites.frame(showing);
+
+        if (frame < 0) {
+            // Nothing to draw yet (or any more), but its surface may still be there.
+            return true;
+        }
+
+        return StainMesher.emit(
+            stain,
+            builder,
+            level,
+            section.originX,
+            section.originY,
+            section.originZ,
+            Math.min(1.0F, r * 1.6F),
+            Math.min(1.0F, g * 1.6F),
+            Math.min(1.0F, b * 1.6F),
+            1.0F,
+            0,
+            0,
+            -1.0F,
+            -1.0F,
+            0.0F,
+            true,
+            frame
         );
     }
 

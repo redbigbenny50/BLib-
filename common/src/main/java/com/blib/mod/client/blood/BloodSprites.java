@@ -47,6 +47,31 @@ public final class BloodSprites {
         float v1
     ) {}
 
+    /**
+     * Dec 6 - the sheet again, for the game's ordinary cutout material (which a shader pack lights and shadows): plain
+     * grey shade with solid-or-nothing coverage. That material cannot grow a pool texel by texel the way BLib's own
+     * shader does, so the sheet is laid out {@link #FRAMES} times, each frame showing a little more: a spreading sprite
+     * (a run, a pool) fills out in the order it spreads, and every sprite breaks up into specks as it is thinned. Made
+     * from the stain sheet when first needed and again whenever the resource packs change.
+     */
+    private static final ResourceLocation PLAIN = ResourceLocation.fromNamespaceAndPath(BLib.MOD_ID, "dynamic/blood_stains_plain");
+
+    static final int FRAMES = 16;
+
+    static final int FRAME_COLUMNS = 4;
+
+    static final int FRAME_ROWS = 4;
+
+    /**
+     * How much of a spreading sprite's showing order is its spread; the rest is the speckle it breaks up by. Nearly all
+     * of it, so a growing pool keeps a clean edge instead of a scatter of stray texels.
+     */
+    static final float SPREAD_SHARE = 0.95F;
+
+    private static Object plainFor;
+
+    private static boolean plainReady;
+
     private static Object loadedFor;
 
     private static Map<String, List<Sprite>> sprites = Map.of();
@@ -91,6 +116,95 @@ public final class BloodSprites {
         }
 
         return close.get(random.nextInt(close.size()));
+    }
+
+    /** The frame that shows everything up to {@code showing} (0..1) of a sprite, or -1 for nothing at all. */
+    static int frame(float showing) {
+        if (showing <= 0.0F) {
+            return -1;
+        }
+
+        return Math.min(FRAMES - 1, (int) Math.ceil(showing * FRAMES) - 1);
+    }
+
+    /** {@return the plain sheet, or null if it could not be made} Render thread only. */
+    public static @Nullable ResourceLocation plainTexture() {
+        var manager = Minecraft.getInstance().getResourceManager();
+
+        if (plainFor != manager) {
+            plainFor = manager;
+            plainReady = buildPlain(manager);
+        }
+
+        return plainReady ? PLAIN : null;
+    }
+
+    private static boolean buildPlain(net.minecraft.server.packs.resources.ResourceManager manager) {
+        ensureLoaded();
+
+        try (var stream = manager.open(TEXTURE); var source = com.mojang.blaze3d.platform.NativeImage.read(stream)) {
+            var width = source.getWidth();
+            var height = source.getHeight();
+            var spreading = new boolean[width * height];
+
+            for (var kind : new String[] { "run", "pool" }) {
+                for (var sprite : sprites.getOrDefault(kind, List.of())) {
+                    for (var y = Math.max(0, sprite.y()); y < Math.min(height, sprite.y() + sprite.h()); y++) {
+                        for (var x = Math.max(0, sprite.x()); x < Math.min(width, sprite.x() + sprite.w()); x++) {
+                            spreading[x + y * width] = true;
+                        }
+                    }
+                }
+            }
+
+            var image = new com.mojang.blaze3d.platform.NativeImage(width * FRAME_COLUMNS, height * FRAME_ROWS, true);
+
+            try {
+                for (var y = 0; y < height; y++) {
+                    for (var x = 0; x < width; x++) {
+                        // Packed alpha, blue, green, red.
+                        var pixel = source.getPixelRGBA(x, y);
+
+                        if ((pixel >>> 24) < 16) {
+                            continue;
+                        }
+
+                        var shade = pixel & 0xFF;
+                        var reach = (pixel >> 8 & 0xFF) / 255.0F;
+                        var speck = speck(x, y);
+                        var order = spreading[x + y * width] ? SPREAD_SHARE * reach + (1.0F - SPREAD_SHARE) * speck : speck;
+                        var solid = 0xFF000000 | shade << 16 | shade << 8 | shade;
+
+                        for (var frame = 0; frame < FRAMES; frame++) {
+                            if (order <= (frame + 1) / (float) FRAMES) {
+                                image.setPixelRGBA((frame % FRAME_COLUMNS) * width + x, (frame / FRAME_COLUMNS) * height + y, solid);
+                            }
+                        }
+                    }
+                }
+
+                Minecraft.getInstance()
+                    .getTextureManager()
+                    .register(PLAIN, new net.minecraft.client.renderer.texture.DynamicTexture(image));
+            } catch (RuntimeException e) {
+                // Not handed to the texture manager, so nothing else will ever free it.
+                image.close();
+                throw e;
+            }
+
+            return true;
+        } catch (Exception e) {
+            BLib.LOGGER.warn("[BLib] Couldn't make the plain blood stain sheet: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    /** A fixed scatter value in 0..1 for a texel. */
+    private static float speck(int x, int y) {
+        var h = x * 374761393 + y * 668265263;
+        h = (h ^ h >>> 13) * 1274126177;
+        h ^= h >>> 16;
+        return (h & 0xFFFF) / 65535.0F;
     }
 
     private static void ensureLoaded() {

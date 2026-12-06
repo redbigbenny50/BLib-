@@ -43,7 +43,7 @@ public abstract class MixinLivingEntity_BloodHit {
         var taken = before - (self.getHealth() + self.getAbsorptionAmount());
 
         if (taken > 0.0F) {
-            BloodServer.onHurt(self, source, taken);
+            BloodServer.onHurt(self, source, taken, amount);
         }
     }
 }

@@ -140,7 +140,7 @@ final class BloodDropParticle extends TextureSheetParticle {
         }
 
         if (face != null) {
-            BloodClient.land(level, this.x, this.y, this.z, face, vx, vy, vz, type, texels, drip);
+            BloodClient.land(level, this.x, this.y, this.z, face, vx, vy, vz, type, texels, drip, level.getGameTime(), false);
             gone();
             return;
         }

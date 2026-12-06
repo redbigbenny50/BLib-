@@ -28,7 +28,7 @@ public final class AzDamageLookLayer<T> implements AzRenderLayer<UUID, T> {
 
     @Override
     public void render(AzRendererPipelineContext<UUID, T> context) {
-        if (!(context.animatable() instanceof Entity entity) || !BloodClient.isEnabled()) {
+        if (!(context.animatable() instanceof Entity entity) || !BloodClient.shows()) {
             return;
         }
 

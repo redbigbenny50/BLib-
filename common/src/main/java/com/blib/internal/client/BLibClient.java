@@ -25,6 +25,25 @@ public final class BLibClient {
         BuiltInModelPartResolvers.register();
         // AzureLib 3.2.3 (ported Oct 31) - bone sockets follow the rendered bones on the client.
         com.blib.api.client.socket.v1.AzBoneSocketsClient.install();
+        // Dec 6 - the hide-blood key: turns all blood off, or back on, for this player only. No key by default, so it
+        // never clashes with another mod's; it is set in the game's Controls, under Blood.
+        MOD.registries()
+            .registerKeyMapping(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("blib", "toggle_blood"),
+                "blood",
+                -1,
+                type -> {
+                    var minecraft = net.minecraft.client.Minecraft.getInstance();
+
+                    if (
+                        type == com.blib.api.client.input.v1.model.KeyInteractType.PRESS
+                            && minecraft.player != null
+                            && minecraft.screen == null
+                    ) {
+                        com.blib.mod.client.blood.BloodClient.toggleHidden();
+                    }
+                }
+            );
         // Nov 30 - the player's own blood settings on the settings screen (MY SETTINGS).
         com.blib.api.common.settings.v1.BLibSettings.registerClient("blib", com.blib.mod.client.blood.BloodSettings::sections);
         // Nov 30 - [stated] "add a avp settings button to the esc menu screen so people with commands off worlds can

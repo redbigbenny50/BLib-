@@ -84,5 +84,18 @@ public class BLibPacketDirections {
                 com.blib.mod.common.network.packet.S2CBloodHitPayload.CODEC
             )
         );
+        // Dec 6 - blood kept by the server: what a player missed, and the blood on weapons.
+        REGISTRY.registerPacketDirection(
+            new PacketDirection.S2C<>(
+                com.blib.mod.common.network.packet.S2CBloodRecordsPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CBloodRecordsPayload.CODEC
+            )
+        );
+        REGISTRY.registerPacketDirection(
+            new PacketDirection.S2C<>(
+                com.blib.mod.common.network.packet.S2CBloodWeaponPayload.TYPE,
+                com.blib.mod.common.network.packet.S2CBloodWeaponPayload.CODEC
+            )
+        );
     }
 }

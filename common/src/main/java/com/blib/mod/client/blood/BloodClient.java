@@ -22,9 +22,12 @@ import java.util.ArrayList;
 import com.blib.api.common.blood.v1.BloodType;
 import com.blib.api.common.blood.v1.BloodTypeRegistry;
 import com.blib.mod.BLib;
+import com.blib.mod.common.blood.BloodRecord;
 import com.blib.mod.common.blood.DamageCategory;
 import com.blib.mod.common.network.packet.S2CBloodHitPayload;
+import com.blib.mod.common.network.packet.S2CBloodRecordsPayload;
 import com.blib.mod.common.network.packet.S2CBloodTypesSyncPayload;
+import com.blib.mod.common.network.packet.S2CBloodWeaponPayload;
 import com.blib.mod.common.registry.init.BLibSoundEvents;
 
 /**
@@ -38,6 +41,12 @@ import com.blib.mod.common.registry.init.BLibSoundEvents;
  * ({@link BloodVignette}).</li>
  * </ul>
  * All of it stops, and everything is cleared, the moment the server turns the advancedBlood game rule off.
+ * <p>
+ * Dec 6 - what bled arrives as a {@link BloodRecord}, the note the server also keeps. A hit seen live throws its drops
+ * as before; a note for something this player missed ({@link BloodReplay}) has each drop's flight worked out at once
+ * ({@link BloodTrace}) and its stain laid down at its real age - so blood is the same for everyone and is still there
+ * after logging back in. Both go through the same {@link #spray} and {@link #land}.
+ * </p>
  */
 public final class BloodClient {
 
@@ -59,28 +68,69 @@ public final class BloodClient {
     /** Whether Cruor (the blood mod this is based on) is installed alongside, checked once. */
     private static @Nullable Boolean cruorLoaded;
 
+    /** Dec 6 - whether Hematic (another blood mod) is installed alongside, checked with Cruor. */
+    private static boolean hematicLoaded;
+
     private static long lastSplatSound;
 
     private static final java.util.Set<Integer> POOLED_OWNERS = new java.util.HashSet<>();
 
     private BloodClient() {}
 
+    /** Whether the server has advanced blood on. Other mods' own blood (acid pools) goes by this alone. */
     public static boolean isEnabled() {
         return enabled;
     }
 
+    /** Dec 6 - whether blood is drawn for this player: the server has it on and they have not hidden it. */
+    public static boolean shows() {
+        return enabled && !BloodConfig.hidden;
+    }
+
     /**
-     * True when Cruor is installed too and this player's config leaves hit blood to it. Cruor draws its own blood on
-     * every hit from its own packet, so with both on every hit would spray twice, stain twice, coat the weapon twice
-     * and flash two vignettes. Deferring stops only BLib's hit effects; pools other mods place on purpose (avp_alien's
-     * acid puddles), which Cruor knows nothing of, still show.
+     * Dec 6 - the hide-blood key: turns all blood off, or back on, for this player only. Nothing is thrown away: what
+     * bleeds while it is hidden waits and is shown when blood comes back.
      */
-    public static boolean deferToCruor() {
+    public static void toggleHidden() {
+        BloodConfig.ensureLoaded();
+        BloodConfig.hidden = !BloodConfig.hidden;
+        BloodConfig.save();
+        var player = Minecraft.getInstance().player;
+
+        if (player != null) {
+            player.displayClientMessage(
+                net.minecraft.network.chat.Component.literal(BloodConfig.hidden ? "Blood hidden" : "Blood shown"),
+                true
+            );
+        }
+    }
+
+    /** Where a drop thrown by a hit goes: into the air as a particle, or straight to where it lands. */
+    @FunctionalInterface
+    private interface DropSink {
+
+        void drop(Vec3 origin, Vec3 velocity, float texels, boolean drip);
+    }
+
+    /**
+     * True when another blood mod is installed too (Cruor, Hematic) and this player's config leaves hit blood to it.
+     * Each of them draws its own blood on every hit from its own packets, so with ours on as well every hit would spray
+     * twice, stain twice, coat the weapon twice and flash two vignettes. Deferring stops only BLib's hit effects; pools
+     * other mods place on purpose (avp_alien's acid puddles), which the other mods know nothing of, still show.
+     * <p>
+     * Dec 6 - Hematic added beside Cruor, each with its own switch. With both installed and both switches on BLib
+     * simply stays out of the way; whether those two then double each other is theirs to settle (each has its own
+     * settings for it). Neither clashes with BLib's code: Cruor's hooks into the game are all plain additions at the
+     * same places BLib adds its own, and Hematic adds none to the game's own classes.
+     * </p>
+     */
+    public static boolean deferToOther() {
         if (cruorLoaded == null) {
             cruorLoaded = com.blib.api.BLibAPI.isModLoaded("cruor");
+            hematicLoaded = com.blib.api.BLibAPI.isModLoaded("hematic");
+            BloodConfig.ensureLoaded();
 
             if (cruorLoaded) {
-                BloodConfig.ensureLoaded();
                 BLib.LOGGER.info(
                     "[BLib] Cruor is installed: {}",
                     BloodConfig.deferToCruor
@@ -88,9 +138,26 @@ public final class BloodClient {
                         : "defer_to_cruor is off, so both draw blood on every hit"
                 );
             }
+
+            if (hematicLoaded) {
+                BLib.LOGGER.info(
+                    "[BLib] Hematic is installed: {}",
+                    BloodConfig.deferToHematic
+                        ? "BLib leaves hit blood to it (set defer_to_hematic to false in blib-blood.json to use BLib's instead)"
+                        : "defer_to_hematic is off, so both draw blood on every hit"
+                );
+            }
         }
 
-        return cruorLoaded && BloodConfig.deferToCruor;
+        return cruorLoaded && BloodConfig.deferToCruor || hematicLoaded && BloodConfig.deferToHematic;
+    }
+
+    /**
+     * While hit blood is left to another mod, whether a torn-apart body's chunks are still BLib's to throw: yes when
+     * that mod has none of its own (Cruor), no when it has (Hematic).
+     */
+    private static boolean chunksWhileDeferring() {
+        return BloodConfig.chunks && !(hematicLoaded && BloodConfig.deferToHematic);
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -122,33 +189,177 @@ public final class BloodClient {
 
         BloodConfig.ensureLoaded();
 
-        if (deferToCruor() || !(level.getEntity(hit.victim()) instanceof LivingEntity victim)) {
+        var record = hit.record();
+
+        if (deferToOther()) {
+            // The other mod draws this hit. Only the chunks may still be ours, and then they leave no stain.
+            if (record.chunks() && !BloodConfig.hidden && chunksWhileDeferring()) {
+                var chunkType = BloodTypeRegistry.CLIENT.byId(record.type());
+
+                if (chunkType != null) {
+                    chunks(level, record, chunkType, true, level.getGameTime(), false);
+                }
+            }
+
             return;
         }
 
-        var type = BloodTypeRegistry.CLIENT.of(victim);
+        if (BloodConfig.hidden) {
+            // Kept for when blood is shown again.
+            BloodReplay.offer(record);
+            return;
+        }
+
+        if (!BloodReplay.firstSight(record)) {
+            return;
+        }
+
+        var type = BloodTypeRegistry.CLIENT.byId(record.type());
+
+        if (type == null) {
+            return;
+        }
+
+        apply(level, record, type, true);
 
         if (!type.bleeds()) {
             return;
         }
 
-        var category = DamageCategory.byId(hit.category());
-        var impact = victim.position().add(hit.offsetX(), hit.offsetY(), hit.offsetZ());
-        var direction = new Vec3(hit.dirX(), hit.dirY(), hit.dirZ());
-        var random = RandomSource.create(hit.seed());
+        var victim = level.getEntity(hit.victim()) instanceof LivingEntity living ? living : null;
 
-        spray(level, victim, impact, direction, hit.damage(), category, type, random);
-
-        if (BloodConfig.bleeding) {
-            Bleeding.onHit(victim, type, hit.damage(), hit.fatal());
+        if (victim != null && BloodConfig.bleeding) {
+            Bleeding.onHit(victim, type, record.damage(), record.fatal());
         }
 
-        if (hit.attacker() >= 0 && BloodConfig.weaponBlood && level.getEntity(hit.attacker()) instanceof LivingEntity attacker) {
-            WeaponBlood.onHit(attacker, victim, type, hit.damage());
+        if (
+            victim != null
+                && hit.attacker() >= 0
+                && BloodConfig.weaponBlood
+                && level.getEntity(hit.attacker()) instanceof LivingEntity attacker
+        ) {
+            WeaponBlood.onHit(attacker, victim, type, record.damage());
         }
 
-        if (victim == Minecraft.getInstance().player) {
-            BloodVignette.onHurt(hit.damage() / Math.max(1.0F, victim.getMaxHealth()));
+        if (victim != null && victim == Minecraft.getInstance().player) {
+            BloodVignette.onHurt(record.damage() / Math.max(1.0F, victim.getMaxHealth()));
+        }
+    }
+
+    /** Dec 6 - blood spilled near here that this player was not there to see. */
+    public static void onRecords(S2CBloodRecordsPayload payload) {
+        if (!enabled || Minecraft.getInstance().level == null) {
+            return;
+        }
+
+        BloodConfig.ensureLoaded();
+
+        if (deferToOther()) {
+            return;
+        }
+
+        // Nearest first, so the blood around the player is the first to be laid down.
+        var records = new ArrayList<>(payload.records());
+        var eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        records.sort(java.util.Comparator.comparingDouble(record -> eye.distanceToSqr(record.x(), record.y(), record.z())));
+        BloodReplay.offer(records);
+    }
+
+    /** Dec 6 - the blood already on a holder's weapon, as the server kept it. */
+    public static void onWeapon(S2CBloodWeaponPayload payload) {
+        var level = Minecraft.getInstance().level;
+
+        if (!enabled || level == null) {
+            return;
+        }
+
+        BloodConfig.ensureLoaded();
+        var type = BloodTypeRegistry.CLIENT.byId(payload.bloodType());
+
+        if (type != null && BloodConfig.weaponBlood && !deferToOther()) {
+            WeaponBlood.onSync(payload.holder(), payload.item(), type, payload.coverage(), payload.born(), level.getGameTime());
+        }
+    }
+
+    /** Dec 6 - lays down, all at once, the blood of something that happened while this player was away. */
+    static void replay(ClientLevel level, BloodRecord record) {
+        var type = BloodTypeRegistry.CLIENT.byId(record.type());
+
+        if (type != null && type.bleeds()) {
+            apply(level, record, type, false);
+        }
+    }
+
+    /**
+     * Everything one record draws on the world: the spray, the pool under a body, the chunks of one torn apart.
+     *
+     * @param live true for a hit happening now (drops fly, sounds play); false for one being shown after the fact
+     */
+    private static void apply(ClientLevel level, BloodRecord record, BloodType type, boolean live) {
+        var time = live ? level.getGameTime() : record.time();
+        var random = RandomSource.create(record.seed());
+        DropSink sink = live
+            ? (origin, velocity, texels, drip) -> emit(level, origin, velocity, type, texels, drip)
+            : (origin, velocity, texels, drip) -> BloodTrace.land(level, origin, velocity, type, texels, drip, time);
+
+        if (record.kind() == BloodRecord.KIND_DRIP) {
+            sink.drop(new Vec3(record.x(), record.y(), record.z()), new Vec3(0, -0.02, 0), 1.0F + random.nextFloat() * 1.5F, true);
+            return;
+        }
+
+        if (type.bleeds()) {
+            spray(
+                new Vec3(record.x(), record.y(), record.z()),
+                new Vec3(record.dirX(), record.dirY(), record.dirZ()),
+                record.width(),
+                record.damage(),
+                record.category(),
+                type,
+                random,
+                sink
+            );
+
+            if (record.fatal() && BloodConfig.deathPools && type.flows()) {
+                var size = Mth.clamp(record.width() * 0.6F, 0.25F, 1.0F);
+                placePool(level, record.vx(), record.vy(), record.vz(), type, 0.05F, size, 160, -1, time);
+            }
+        }
+
+        if (record.chunks()) {
+            chunks(level, record, type, live, time, true);
+        }
+    }
+
+    /**
+     * Dec 6 - [stated] "add the blowup chunks too" / "heavy weapons too": a body killed by an explosion or a very heavy
+     * blow throws a few chunks. Their own random run, so switching chunks off changes nothing about the spray.
+     *
+     * @param marks false when another blood mod is drawing this hit's blood: the chunks then leave no stain of ours
+     */
+    private static void chunks(ClientLevel level, BloodRecord record, BloodType type, boolean live, long time, boolean marks) {
+        if (!BloodConfig.chunks) {
+            return;
+        }
+
+        var random = RandomSource.create(record.seed() ^ 0x5DEECE66DL);
+        var count = Mth.clamp(2 + (int) (record.width() * 4.0F), 3, 10);
+        var origin = new Vec3(record.vx(), record.vy() + Math.max(0.4, record.width() * 0.8), record.vz());
+
+        for (var i = 0; i < count; i++) {
+            var velocity = randomDirection(random).scale(0.16 + random.nextFloat() * 0.3).add(0, 0.18 + random.nextFloat() * 0.2, 0);
+            var texels = 1.5F + random.nextFloat() * 2.0F;
+            var at = origin.add(jitter(random, record.width() * 0.5));
+
+            if (live) {
+                if (BloodChunkParticle.live < BloodChunkParticle.MAX_LIVE) {
+                    Minecraft.getInstance().particleEngine.add(
+                        new BloodChunkParticle(level, at.x, at.y, at.z, velocity.x, velocity.y, velocity.z, type, texels, marks)
+                    );
+                }
+            } else if (marks && type.bleeds()) {
+                // The chunk itself is long gone; the splat it left is not.
+                BloodTrace.land(level, at, velocity, type, 4.0F, false, time);
+            }
         }
     }
 
@@ -157,14 +368,14 @@ public final class BloodClient {
     // ------------------------------------------------------------------------------------------------------------
 
     private static void spray(
-        ClientLevel level,
-        LivingEntity victim,
         Vec3 impact,
         Vec3 direction,
+        float width,
         float damage,
         DamageCategory category,
         BloodType type,
-        RandomSource random
+        RandomSource random,
+        DropSink sink
     ) {
         var scale = type.amount() * BloodConfig.amount;
         var count = (int) Mth.clamp((2.0F + damage * 1.6F) * scale, 1.0F, 40.0F);
@@ -175,7 +386,7 @@ public final class BloodClient {
             count = Math.max(1, count / 2);
         }
 
-        var exit = impact.add(direction.scale(victim.getBbWidth()));
+        var exit = impact.add(direction.scale(width));
 
         for (var i = 0; i < count; i++) {
             Vec3 origin = impact;
@@ -205,7 +416,7 @@ public final class BloodClient {
             var texels = roll < 0.6F
                 ? 1.0F + random.nextFloat()
                 : roll < 0.9F ? 2.0F + random.nextFloat() : 3.0F + random.nextFloat() * 2.0F;
-            emit(level, origin.add(jitter(random, 0.05)), velocity, type, texels, false);
+            sink.drop(origin.add(jitter(random, 0.05)), velocity, texels, false);
         }
 
         // Big hits throw a few heavy gouts that land as large splats.
@@ -214,11 +425,9 @@ public final class BloodClient {
 
             for (var i = 0; i < gouts; i++) {
                 var base = category == DamageCategory.PIERCE ? direction : direction.reverse();
-                emit(
-                    level,
+                sink.drop(
                     impact,
                     cone(base, 0.5F, random).scale(0.1 + random.nextFloat() * 0.15).add(0, 0.1, 0),
-                    type,
                     6.0F + random.nextFloat() * 3.0F,
                     false
                 );
@@ -273,7 +482,12 @@ public final class BloodClient {
     // Landing
     // ------------------------------------------------------------------------------------------------------------
 
-    /** A drop struck a block face: leave the right stain. */
+    /**
+     * A drop struck a block face: leave the right stain.
+     *
+     * @param now    when it struck: the present for a drop seen flying, the past for blood shown after the fact
+     * @param replay true when shown after the fact: no sound and no smoke, the moment is long gone
+     */
     static void land(
         ClientLevel level,
         double x,
@@ -285,18 +499,21 @@ public final class BloodClient {
         double vz,
         BloodType type,
         float texels,
-        boolean drip
+        boolean drip,
+        long now,
+        boolean replay
     ) {
-        var now = level.getGameTime();
         var contact = contact(level, x, y, z, face);
 
         if (contact == null) {
             return;
         }
 
-        playLanding(level, contact, type, texels, drip, now);
+        if (!replay) {
+            playLanding(level, contact, type, texels, drip, now);
+        }
 
-        if (type.acid() && RANDOM.nextInt(3) == 0) {
+        if (!replay && type.acid() && RANDOM.nextInt(3) == 0) {
             level.addParticle(ParticleTypes.SMOKE, contact.x, contact.y + 0.05, contact.z, 0.0, 0.02, 0.0);
         }
 
@@ -313,7 +530,7 @@ public final class BloodClient {
             var spot = STAINS.near(face, contact.x, contact.y, contact.z, 0.15, false, now);
 
             if (spot != null && spot.kind == Stain.SPLAT && spot.type == type && ++spot.hits >= 6) {
-                placePool(level, spot.x, spot.y, spot.z, type, 0.1F, 0.35F, 80, -1);
+                placePool(level, spot.x, spot.y, spot.z, type, 0.1F, 0.35F, 80, -1, now);
                 return;
             }
         }
@@ -440,7 +657,18 @@ public final class BloodClient {
      * match the blocks' - how far one has spread is its level (0..1, about 1.1 blocks out at 1), growing from
      * {@code from} to {@code to} over {@code ticks}.
      */
-    static void placePool(ClientLevel level, double x, double y, double z, BloodType type, float from, float to, int ticks, int owner) {
+    static void placePool(
+        ClientLevel level,
+        double x,
+        double y,
+        double z,
+        BloodType type,
+        float from,
+        float to,
+        int ticks,
+        int owner,
+        long now
+    ) {
         var floor = floorBelow(level, x, y, z);
 
         if (floor == null) {
@@ -453,7 +681,6 @@ public final class BloodClient {
             return;
         }
 
-        var now = level.getGameTime();
         var angle = RANDOM.nextInt(4) * Mth.HALF_PI;
         var stain = new Stain(
             Direction.UP,
@@ -582,7 +809,18 @@ public final class BloodClient {
         }
 
         BloodConfig.ensureLoaded();
-        placePool(level, owner.getX(), owner.getY(), owner.getZ(), type, 0.05F, Mth.clamp(radius / 1.1F, 0.1F, 1.0F), 30, owner.getId());
+        placePool(
+            level,
+            owner.getX(),
+            owner.getY(),
+            owner.getZ(),
+            type,
+            0.05F,
+            Mth.clamp(radius / 1.1F, 0.1F, 1.0F),
+            30,
+            owner.getId(),
+            level.getGameTime()
+        );
     }
 
     // ------------------------------------------------------------------------------------------------------------
@@ -606,26 +844,35 @@ public final class BloodClient {
         BloodConfig.ensureLoaded();
         BloodDropParticle.recount();
         BloodCloudParticle.recount();
+        BloodChunkParticle.recount();
+        // Stains go on ageing while blood is hidden, so what comes back is as old as it should be.
         STAINS.tick(clientLevel);
-        Bleeding.tick(clientLevel);
-        Footprints.tick(clientLevel);
+        BloodReplay.tick(clientLevel);
         WeaponBlood.tick(clientLevel);
-        BloodVignette.tick();
+
+        if (!BloodConfig.hidden) {
+            Bleeding.tick(clientLevel);
+            Footprints.tick(clientLevel);
+            BloodVignette.tick();
+        }
 
         if (clientLevel.getGameTime() % 200 == 0) {
             POOLED_OWNERS.removeIf(id -> clientLevel.getEntity(id) == null);
         }
     }
 
-    /** From the level renderer, just before translucent terrain. */
-    public static void render(Matrix4f view, Matrix4f projection, float partialTick) {
+    /**
+     * From the level renderer: once after the world's solid things ({@code early}, where only the shader-pack path
+     * draws) and once just before translucent terrain.
+     */
+    public static void render(Matrix4f view, Matrix4f projection, float partialTick, boolean early) {
         var level = Minecraft.getInstance().level;
 
         if (!enabled || level == null) {
             return;
         }
 
-        STAINS.render(level, view, projection, partialTick);
+        STAINS.render(level, view, projection, partialTick, early);
     }
 
     static int dryTicks(BloodType type) {
@@ -636,6 +883,7 @@ public final class BloodClient {
         // Game time starts over in another world: a throttle left at the old world's time would mute every splat.
         lastSplatSound = 0;
         STAINS.clear();
+        BloodReplay.clear();
         Bleeding.clear();
         Footprints.clear();
         WeaponBlood.clear();

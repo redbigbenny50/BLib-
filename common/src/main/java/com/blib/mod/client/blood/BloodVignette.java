@@ -47,7 +47,7 @@ public final class BloodVignette {
     }
 
     public static void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
-        if (!BloodClient.isEnabled() || !BloodConfig.vignette || BloodConfig.vignetteStrength <= 0.0F || BloodClient.deferToCruor()) {
+        if (!BloodClient.shows() || !BloodConfig.vignette || BloodConfig.vignetteStrength <= 0.0F || BloodClient.deferToOther()) {
             return;
         }
 

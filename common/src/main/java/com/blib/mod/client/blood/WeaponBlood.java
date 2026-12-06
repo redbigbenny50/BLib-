@@ -87,7 +87,7 @@ public final class WeaponBlood {
      * quarter at {@code HitResolver.WEAPON_BLOOD_RANGE} (3 since Dec 2). Beyond that the server sends no attacker at
      * all.
      */
-    private static final double FULL_BLOOD_RANGE = 1.5;
+    private static final double FULL_BLOOD_RANGE = com.blib.mod.common.blood.HitResolver.FULL_BLOOD_RANGE;
 
     static void onHit(LivingEntity attacker, LivingEntity victim, BloodType type, float damage) {
         var distance = Math.sqrt(attacker.distanceToSqr(victim));
@@ -119,6 +119,35 @@ public final class WeaponBlood {
         bloody.coverage = Math.min(1.0F, bloody.coverage + (0.2F + damage * 0.03F) * share);
         bloody.born = now;
         bloody.until = now + BloodConfig.weaponSeconds * 20L;
+    }
+
+    /**
+     * Dec 6 - the blood the server kept for this holder's weapon, told when the holder comes into view or this player
+     * logs back in. Never lowers what is already on it.
+     *
+     * @param born the game time of the last hit that bloodied it
+     */
+    static void onSync(int holder, ResourceLocation itemId, BloodType type, float coverage, long born, long now) {
+        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(itemId).orElse(null);
+        var until = born + BloodConfig.weaponSeconds * 20L;
+
+        if (item == null || now >= until || coverage <= 0.0F) {
+            return;
+        }
+
+        var perItem = HOLDERS.computeIfAbsent(holder, id -> new IdentityHashMap<>());
+        var bloody = perItem.get(item);
+
+        if (bloody == null || bloody.type != type) {
+            bloody = new Bloody(type);
+            perItem.put(item, bloody);
+        }
+
+        if (coverage >= bloody.coverage) {
+            bloody.coverage = Math.min(1.0F, coverage);
+            bloody.born = born;
+            bloody.until = until;
+        }
     }
 
     static void tick(ClientLevel level) {
@@ -166,7 +195,7 @@ public final class WeaponBlood {
 
     /** The blood on this stack as its holder is drawing it, or null. */
     private static @Nullable Bloody find(ItemStack stack) {
-        if (HOLDERS.isEmpty() || !BloodClient.isEnabled() || stack.isEmpty()) {
+        if (HOLDERS.isEmpty() || !BloodClient.shows() || stack.isEmpty()) {
             return null;
         }
 

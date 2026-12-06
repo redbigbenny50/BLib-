@@ -79,6 +79,12 @@ public final class HitResolver {
     public static final double WEAPON_BLOOD_RANGE = 3.0;
 
     /**
+     * Nov 30 - full blood on the weapon within this many blocks (melee, a shot point blank); past it, less with
+     * distance, down to a quarter at {@link #WEAPON_BLOOD_RANGE}.
+     */
+    public static final double FULL_BLOOD_RANGE = 1.5;
+
+    /**
      * {@return whoever struck, if their held weapon should get blood on it} A blow by hand or held weapon, or a shot (a
      * hitscan gun or an arrow), from within {@link #WEAPON_BLOOD_RANGE} blocks of the victim; null otherwise.
      */

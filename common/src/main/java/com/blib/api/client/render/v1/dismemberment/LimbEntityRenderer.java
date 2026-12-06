@@ -32,8 +32,12 @@ public class LimbEntityRenderer extends AzEntityRenderer<DismemberedLimbEntity> 
     private static final ResourceLocation FALLBACK_MODEL = BLib.MOD.resources()
         .createLocation("geo/entity/dismembered_limb_fallback.geo.json");
 
-    private static final ResourceLocation FALLBACK_TEXTURE = BLib.MOD.resources()
-        .createLocation("textures/entity/dismembered_limb_fallback.png");
+    /**
+     * Used only for a limb whose source mob cannot be found. Dec 6 - this named a BLib texture that was never made, so
+     * the game logged a failed texture load the first time such a limb was drawn; the game's own plain white texture is
+     * always there. (The fallback model above is looked up with a "none" answer allowed, so it is silent.)
+     */
+    private static final ResourceLocation FALLBACK_TEXTURE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
 
     @SuppressWarnings("unchecked")
     public LimbEntityRenderer(EntityRendererProvider.Context context) {

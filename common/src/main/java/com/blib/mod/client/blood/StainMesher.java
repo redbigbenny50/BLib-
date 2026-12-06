@@ -16,6 +16,11 @@ import net.minecraft.world.level.block.Block;
  * The vertex format is the game's NEW_ENTITY, read by BLib's own blood_stain shader: UV1 holds the spread ramp's start
  * (ticks before the build, never positive) and length, Normal holds the spread levels the ramp goes from and to
  * (negative = the sprite doesn't spread) and the wetness.
+ * <p>
+ * Dec 6 - or, for the game's ordinary cutout material (drawn so a shader pack lights the stains), as a plain entity
+ * vertex: no overlay, the face's real normal, and texture coordinates that pick the frame of the plain sheet showing as
+ * much of the sprite as has spread (see {@link BloodSprites#plainTexture()}).
+ * </p>
  */
 final class StainMesher {
 
@@ -34,6 +39,15 @@ final class StainMesher {
     private static float[] poly = new float[48];
 
     private static float[] scratch = new float[48];
+
+    /** Dec 6 - set for the stain being written: plain entity vertices, and its face's normal. */
+    private static boolean plain;
+
+    private static float normalX;
+
+    private static float normalY;
+
+    private static float normalZ;
 
     private StainMesher() {}
 
@@ -55,10 +69,16 @@ final class StainMesher {
         int rampTicks,
         float levelFrom,
         float levelTo,
-        float wet
+        float wet,
+        boolean standard,
+        int frame
     ) {
         var face = stain.face;
         var axis = face.getAxis();
+        plain = standard;
+        normalX = face.getStepX();
+        normalY = face.getStepY();
+        normalZ = face.getStepZ();
         var positive = face.getAxisDirection() == Direction.AxisDirection.POSITIVE;
         var sprite = stain.sprite;
         var cs = stain.s();
@@ -66,6 +86,18 @@ final class StainMesher {
         var plane = stain.n();
         var extent = stain.extent();
         var corners = corners(stain, sprite);
+
+        if (standard) {
+            // The same sprite in the frame of the plain sheet that shows this much of it.
+            var column = frame % BloodSprites.FRAME_COLUMNS;
+            var row = frame / BloodSprites.FRAME_COLUMNS;
+
+            for (var i = 0; i < 4; i++) {
+                corners[i * 4 + 2] = (corners[i * 4 + 2] + column) / BloodSprites.FRAME_COLUMNS;
+                corners[i * 4 + 3] = (corners[i * 4 + 3] + row) / BloodSprites.FRAME_ROWS;
+            }
+        }
+
         var bn = (int) Math.floor(positive ? plane - 0.001 : plane + 0.001);
         var sMin = (int) Math.floor(cs - extent);
         var sMax = (int) Math.floor(cs + extent);
@@ -73,7 +105,8 @@ final class StainMesher {
         var tMax = (int) Math.floor(ct + extent);
         var sAxis = axis == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
         var tAxis = axis == Direction.Axis.Y ? Direction.Axis.Z : Direction.Axis.Y;
-        var shade = level.getShade(face, true);
+        // The ordinary material shades by the normal itself.
+        var shade = standard ? 1.0F : level.getShade(face, true);
         var any = false;
 
         for (var bs = sMin; bs <= sMax; bs++) {
@@ -298,6 +331,16 @@ final class StainMesher {
                 y = pt;
                 z = pn;
             }
+        }
+
+        if (plain) {
+            buffer.addVertex(x, y, z)
+                .setColor(r, g, b, 1.0F)
+                .setUv(poly[o + 2], poly[o + 3])
+                .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY)
+                .setLight(light)
+                .setNormal(normalX, normalY, normalZ);
+            return;
         }
 
         buffer.addVertex(x, y, z)
