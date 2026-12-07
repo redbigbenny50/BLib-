@@ -1,15 +1,20 @@
 package com.blib.api.common.block.v1.facade;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -35,11 +40,22 @@ public class FacadeBlockEntity extends BlockEntity {
 
     private static final String DISGUISE_KEY = "Disguise";
 
+    /** Dec 7 - the facade's facing the look was last put right for. */
+    private static final String DISGUISE_FACING_KEY = "DisguiseFacing";
+
     private static final String RETURN_ITEM_KEY = "DisguiseItem";
 
     private @Nullable BlockState disguise;
 
     private ItemStack returnItem = ItemStack.EMPTY;
+
+    /**
+     * Dec 7 - the facade's facing that the look was last put right for. Saved with the look, so whatever turns a facade
+     * - a structure, a ship landing, WorldEdit, Create, another mod moving blocks - the look turns with it the next
+     * time this block entity sees its state, by the same quarter-turns. [stated] "world edit rotating structure placing
+     * other mods moving them etc".
+     */
+    private @Nullable Direction disguiseFacing;
 
     public FacadeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -56,7 +72,95 @@ public class FacadeBlockEntity extends BlockEntity {
     public void setDisguise(BlockState disguise, ItemStack returnItem) {
         this.disguise = disguise;
         this.returnItem = returnItem.copy();
+        this.disguiseFacing = facingOf(getBlockState());
         markUpdated();
+    }
+
+    /**
+     * Dec 7 - the facade's state changed in place (a mod turning it, a wrench). Server only: a client gets the look the
+     * server worked out in the block-update packet, so turning it here as well would turn it twice.
+     */
+    @Override
+    public void setBlockState(BlockState state) {
+        super.setBlockState(state);
+
+        if (level == null || !level.isClientSide) {
+            var before = disguise;
+            followFacing(state);
+
+            if (before != disguise) {
+                markUpdated();
+            }
+        }
+    }
+
+    private static @Nullable Direction facingOf(BlockState state) {
+        return state.hasProperty(FacadeBlock.FACING) ? state.getValue(FacadeBlock.FACING) : null;
+    }
+
+    /**
+     * [stated] "each of these tanks and tubes should have a monitor and screen facing under it but its like it rotated
+     * the wrong way": turns the look by however many quarter-turns the facade turned since the look was last put right.
+     */
+    private void followFacing(BlockState state) {
+        var now = facingOf(state);
+
+        if (now == null) {
+            return;
+        }
+
+        if (disguise != null && disguiseFacing != null && disguiseFacing != now) {
+            for (var rotation : Rotation.values()) {
+                if (rotation.rotate(disguiseFacing) == now) {
+                    disguise = disguise.rotate(rotation);
+                    break;
+                }
+            }
+        }
+
+        disguiseFacing = now;
+    }
+
+    /**
+     * Dec 7 - the saved data of a facade a structure is placing, with its look mirrored and turned the same way the
+     * structure is. Vanilla turns the facade's block state as it places it but loads the saved data as it is, so a look
+     * with a facing (a monitor bank, a console) faced the way it was saved. Returns the tag itself when nothing
+     * changes, otherwise a changed copy, so the template's own data is never touched.
+     */
+    public static CompoundTag turnSaved(CompoundTag tag, Mirror mirror, Rotation rotation) {
+        // A look saved with its facade's facing turns itself as it loads (followFacing); only older saves need this.
+        if (
+            (mirror == Mirror.NONE && rotation == Rotation.NONE)
+                || !tag.contains(DISGUISE_KEY, Tag.TAG_COMPOUND)
+                || tag.contains(DISGUISE_FACING_KEY, Tag.TAG_STRING)
+        ) {
+            return tag;
+        }
+
+        var turned = turnStateTag(tag.getCompound(DISGUISE_KEY), mirror, rotation);
+
+        if (turned == null) {
+            return tag;
+        }
+
+        var copy = tag.copy();
+        copy.put(DISGUISE_KEY, turned);
+        return copy;
+    }
+
+    /**
+     * A saved block state mirrored then turned, the order vanilla uses for structure blocks. Null when it does not
+     * change, or when its block is not known (a removed mod): that is left exactly as saved.
+     */
+    static @Nullable CompoundTag turnStateTag(CompoundTag stateTag, Mirror mirror, Rotation rotation) {
+        var state = NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), stateTag);
+
+        if (state.isAir()) {
+            return null;
+        }
+
+        var turned = state.mirror(mirror).rotate(rotation);
+        return turned == state ? null : NbtUtils.writeBlockState(turned);
     }
 
     /** Clears the disguise and hands back the stored block item (empty if nothing was used up). */
@@ -82,6 +186,10 @@ public class FacadeBlockEntity extends BlockEntity {
 
         if (disguise != null) {
             tag.put(DISGUISE_KEY, NbtUtils.writeBlockState(disguise));
+
+            if (disguiseFacing != null) {
+                tag.putString(DISGUISE_FACING_KEY, disguiseFacing.getName());
+            }
         }
 
         if (!returnItem.isEmpty()) {
@@ -100,6 +208,19 @@ public class FacadeBlockEntity extends BlockEntity {
             disguise = read.isAir() ? null : read;
         } else {
             disguise = null;
+        }
+
+        // The look turns with the facade if the facade was turned since it was saved; a save from before this has no
+        // facing, so the look is taken as right for the facing the facade has now.
+        var savedFacing = tag.contains(DISGUISE_FACING_KEY, Tag.TAG_STRING)
+            ? Direction.byName(tag.getString(DISGUISE_FACING_KEY))
+            : null;
+
+        if (savedFacing != null && savedFacing.getAxis().isHorizontal()) {
+            disguiseFacing = savedFacing;
+            followFacing(getBlockState());
+        } else {
+            disguiseFacing = facingOf(getBlockState());
         }
 
         returnItem = tag.contains(RETURN_ITEM_KEY)

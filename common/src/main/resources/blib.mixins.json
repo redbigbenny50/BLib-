@@ -67,7 +67,8 @@
     "MixinPlayerChunkSender_ExternalFacadeCovers",
     "MixinWalkNodeEvaluator_ExternalFacadeCover",
     "MixinPistonBaseBlock_ExternalFacadeCover",
-    "MixinPistonMovingBlockEntity_ExternalFacadeCover"
+    "MixinPistonMovingBlockEntity_ExternalFacadeCover",
+    "MixinStructureTemplate_FacadeTurn"
   ],
   "client": [
     "MixinLivingEntityRenderer_DamageLook",
@@ -113,7 +114,9 @@
     "MixinQuadrupedModel_Accessor",
     "MixinClientChunkCache_ExternalFacadeCovers",
     "MixinRenderChunkRegion_Accessor",
-    "MixinPistonHeadRenderer_ExternalFacadeCover"
+    "MixinPistonHeadRenderer_ExternalFacadeCover",
+    "MixinAbstractContainerScreen_Size",
+    "MixinMinecraft_ScreenFit"
   ],
   "server": [],
   "injectors": {

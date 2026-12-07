@@ -5,6 +5,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionHand;
@@ -16,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -131,12 +133,61 @@ public final class FacadeCover {
         }
     }
 
-    /** Turns the cover with its block (a ship landing rotated, a structure placed rotated). */
+    /**
+     * Turns the cover with its block (a ship landing rotated). Dec 7 - the look turns too, so a monitor bank or a
+     * console on the cover keeps facing the same way relative to the pipe.
+     */
     public void rotate(Rotation rotation) {
         if (facade != null) {
             facade = facade.rotate(rotation);
+
+            if (disguise != null) {
+                disguise = disguise.rotate(rotation);
+            }
+
             forgetShapes();
         }
+    }
+
+    /**
+     * Dec 7 - the saved data of a block a structure is placing, with its cover's facade and look mirrored and turned
+     * the same way the structure is (see {@link FacadeBlockEntity#turnSaved}). Returns the tag itself when nothing
+     * changes, otherwise a changed copy.
+     */
+    public static CompoundTag turnSaved(CompoundTag tag, Mirror mirror, Rotation rotation) {
+        if (
+            (mirror == Mirror.NONE && rotation == Rotation.NONE)
+                || !tag.contains(TAG, Tag.TAG_COMPOUND)
+        ) {
+            return tag;
+        }
+
+        var cover = tag.getCompound(TAG);
+        CompoundTag changed = null;
+
+        for (var key : new String[] { FACADE_KEY, DISGUISE_KEY }) {
+            if (!cover.contains(key, Tag.TAG_COMPOUND)) {
+                continue;
+            }
+
+            var turned = FacadeBlockEntity.turnStateTag(cover.getCompound(key), mirror, rotation);
+
+            if (turned != null) {
+                if (changed == null) {
+                    changed = cover.copy();
+                }
+
+                changed.put(key, turned);
+            }
+        }
+
+        if (changed == null) {
+            return tag;
+        }
+
+        var copy = tag.copy();
+        copy.put(TAG, changed);
+        return copy;
     }
 
     public void clear() {
