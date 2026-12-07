@@ -47,9 +47,22 @@ public final class FactionRelationshipTableSerializer {
 
         for (var i = 0; i < edgeList.size(); i++) {
             var edgeTag = edgeList.getCompound(i);
-            var first = ResourceLocation.parse(edgeTag.getString(KEY_FIRST));
-            var second = ResourceLocation.parse(edgeTag.getString(KEY_SECOND));
-            var state = RelationshipState.valueOf(edgeTag.getString(KEY_STATE));
+            // Dec 6 - one broken entry (a bad name, or a state this version does not have) is skipped. It used to
+            // throw,
+            // and that lost every relationship between every faction.
+            var first = ResourceLocation.tryParse(edgeTag.getString(KEY_FIRST));
+            var second = ResourceLocation.tryParse(edgeTag.getString(KEY_SECOND));
+            RelationshipState state = null;
+
+            for (var known : RelationshipState.values()) {
+                if (known.name().equals(edgeTag.getString(KEY_STATE))) {
+                    state = known;
+                }
+            }
+
+            if (first == null || second == null || state == null) {
+                continue;
+            }
 
             table.setRelationship(first, second, state);
         }

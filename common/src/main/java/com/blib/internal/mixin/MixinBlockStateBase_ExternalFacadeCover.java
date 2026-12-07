@@ -36,6 +36,49 @@ public abstract class MixinBlockStateBase_ExternalFacadeCover implements com.bli
     @Shadow
     public abstract Block getBlock();
 
+    @Shadow
+    protected abstract BlockState asState();
+
+    /**
+     * Dec 6 - for one of OUR OWN pipes wearing a disguised cover: the same state with no cover, whose light answers are
+     * the bare pipe's. Null for every other state. ⚠ The game keeps one light answer per block state, so a disguised
+     * cover is "a wall" whatever its shape; a stair, slab or slope cover - or a glass one - is not, and is answered
+     * here ahead of the kept answer (FacadeCover.blocksLight).
+     */
+    @Unique
+    private BlockState blib$bare;
+
+    /** 0 = not worked out yet, 1 = our own disguised cover, 2 = anything else. */
+    @Unique
+    private byte blib$ownCover;
+
+    @Unique
+    private boolean blib$isOwnOpenCover(BlockGetter level, BlockPos pos) {
+        var known = blib$ownCover;
+
+        if (known == 0) {
+            var state = asState();
+
+            if (
+                com.blib.api.common.block.v1.facade.FacadeCover.state(
+                    state
+                ) == com.blib.api.common.block.v1.facade.FacadeCover.State.DISGUISED
+            ) {
+                blib$bare = state.setValue(
+                    com.blib.api.common.block.v1.facade.FacadeCover.COVER,
+                    com.blib.api.common.block.v1.facade.FacadeCover.State.NONE
+                );
+                known = 1;
+            } else {
+                known = 2;
+            }
+
+            blib$ownCover = known;
+        }
+
+        return known == 1 && !com.blib.api.common.block.v1.facade.FacadeCover.blocksLight(asState(), level, pos);
+    }
+
     /** 0 = not worked out yet, 1 = a coverable pipe, 2 = anything else. */
     @Unique
     private byte blib$coverable;
@@ -104,15 +147,23 @@ public abstract class MixinBlockStateBase_ExternalFacadeCover implements com.bli
 
     @Inject(method = "getLightBlock", at = @At("HEAD"), cancellable = true)
     private void blib$coverLight(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Integer> cir) {
-        if (blib$isCoverable() && ExternalFacadeCovers.blocksLight(level, pos)) {
-            cir.setReturnValue(15);
+        if (blib$isCoverable()) {
+            if (ExternalFacadeCovers.blocksLight(level, pos)) {
+                cir.setReturnValue(15);
+            }
+        } else if (blib$isOwnOpenCover(level, pos)) {
+            cir.setReturnValue(blib$bare.getLightBlock(level, pos));
         }
     }
 
     @Inject(method = "propagatesSkylightDown", at = @At("HEAD"), cancellable = true)
     private void blib$coverSkylight(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
-        if (blib$isCoverable() && ExternalFacadeCovers.blocksLight(level, pos)) {
-            cir.setReturnValue(false);
+        if (blib$isCoverable()) {
+            if (ExternalFacadeCovers.blocksLight(level, pos)) {
+                cir.setReturnValue(false);
+            }
+        } else if (blib$isOwnOpenCover(level, pos)) {
+            cir.setReturnValue(blib$bare.propagatesSkylightDown(level, pos));
         }
     }
 

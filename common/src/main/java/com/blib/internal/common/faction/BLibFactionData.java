@@ -66,6 +66,15 @@ public class BLibFactionData implements Dirty {
 
     private @Nullable FactionData modData;
 
+    /**
+     * Dec 6 - the owning mod's saved data, kept exactly as read, for a faction whose data type is not registered right
+     * now (its mod was removed, or failed to load this once). [stated] "ensure there is no possibility for crashes for
+     * items ... to not exist when mods are removed ... this is true for anything that holds anything", and "ensure
+     * relogs and such dont wipe anything". Without this the faction was saved back with no mod data at all, so every
+     * avp_alien hive was erased by one launch without avp_alien. It is written back untouched until the mod returns.
+     */
+    private @Nullable CompoundTag unreadModData;
+
     private boolean dirty;
 
     public BLibFactionData(String name, int color, @Nullable FactionData modData) {
@@ -207,6 +216,8 @@ public class BLibFactionData implements Dirty {
             var modDataTag = new CompoundTag();
             modData.save(modDataTag);
             tag.put(KEY_MOD_DATA, modDataTag);
+        } else if (unreadModData != null) {
+            tag.put(KEY_MOD_DATA, unreadModData.copy());
         }
     }
 
@@ -269,7 +280,21 @@ public class BLibFactionData implements Dirty {
         }
 
         if (modData != null && tag.contains(KEY_MOD_DATA)) {
-            modData.load(tag.getCompound(KEY_MOD_DATA));
+            // Dec 6 - the owning mod's own loader is not trusted to never fail. One broken entry anywhere in a hive's
+            // data used to throw out of here, which stopped EVERY faction loading (the server would not start). If it
+            // fails now, this one faction sleeps: its saved data is kept exactly as it was read and written back
+            // untouched, so nothing half-read is ever saved over it, and a fixed build can read it again.
+            try {
+                modData.load(tag.getCompound(KEY_MOD_DATA));
+                unreadModData = null;
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(BLibFactionData.class)
+                    .error("Faction '{}': its mod data could not be read and is kept untouched; the faction sleeps", name, e);
+                unreadModData = tag.getCompound(KEY_MOD_DATA).copy();
+                modData = null;
+            }
+        } else if (modData == null && tag.contains(KEY_MOD_DATA)) {
+            unreadModData = tag.getCompound(KEY_MOD_DATA).copy();
         }
     }
 

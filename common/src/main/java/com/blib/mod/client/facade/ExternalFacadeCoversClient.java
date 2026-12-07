@@ -101,7 +101,7 @@ public final class ExternalFacadeCoversClient {
 
             // Light only changes for a disguised cover or one coming off; a whole chunk of bare frames costs nothing.
             if ((entry.facade() < 0 || entry.disguise() >= 0) && level.hasChunkAt(pos)) {
-                level.getChunkSource().getLightEngine().checkBlock(pos);
+                com.blib.internal.facade.FacadeCoverLights.relight(level, pos);
             }
         }
     }

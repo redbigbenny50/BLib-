@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.SequencedSet;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 
 import com.blib.api.common.codec.v1.BLibCodecs;
@@ -38,20 +37,15 @@ public class BLibInventory {
         public <T> Result<BLibInventory, T> decode(CodecSchema<T> codecSchema, T input) {
             return codecSchema.getList(input).andThen(consumer -> {
                 var listBuilder = new ArrayList<ItemStack>();
-                var failed = new AtomicBoolean(false);
 
+                // Dec 6 - an item whose mod was removed cannot be read. It is left out and the rest of the inventory
+                // is kept; before, one such item failed the whole inventory (a marine lost everything it carried).
                 consumer.accept(element -> {
                     var result = BLibCodecs.ITEM_STACK.decode(codecSchema, element);
                     if (result.isOk()) {
                         listBuilder.add(result.unwrap());
-                    } else {
-                        failed.set(true);
                     }
                 });
-
-                if (failed.get()) {
-                    return Result.err(input);
-                }
 
                 return Result.ok(BLibInventory.fromItemStacks(listBuilder.toArray(ItemStack[]::new)));
             });

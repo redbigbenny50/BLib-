@@ -34,9 +34,13 @@ import com.blib.api.common.block.v1.facade.FacadeCoverable;
 @ApiStatus.Internal
 public final class FacadeCoverLights {
 
-    /** One of our own covers that gives off light, and the block entity that holds it. */
+    /**
+     * One of our own DISGUISED covers: the light it gives off, whether it shuts light out like a wall
+     * (FacadeCover.isWall), and the block entity that holds it.
+     */
     public record Entry(
         int light,
+        boolean wall,
         Object owner
     ) {}
 
@@ -83,6 +87,33 @@ public final class FacadeCoverLights {
     }
 
     /**
+     * Whether the disguised cover of one of our own pipes at {@code packedPos} shuts light out like a wall. No level or
+     * no note: yes, as a disguised cover always did. ⚠ Lighting thread, and the renderer's mesh threads.
+     */
+    public static boolean isWall(@Nullable Level level, long packedPos) {
+        if (level == null) {
+            return true;
+        }
+
+        var table = ((ExternalFacadeCoverLevel) level).blib$getFacadeCoverLights();
+        var entry = table == null ? null : table.get(packedPos);
+        return entry == null || entry.wall();
+    }
+
+    /**
+     * Whether a disguised cover that is NOT a wall sits in a space saved with no light at all in it - which is how it
+     * was saved while every disguised cover counted as a wall. (A space that really is pitch dark reads the same; it is
+     * then worked out once more for nothing.) Reads saved light only.
+     */
+    public static boolean savedAsWall(Level level, BlockPos pos, @Nullable FacadeCover cover) {
+        return cover != null
+            && cover.getDisguise() != null
+            && !cover.isWall()
+            && level.getBrightness(LightLayer.BLOCK, pos) == 0
+            && level.getBrightness(LightLayer.SKY, pos) == 0;
+    }
+
+    /**
      * One of our own covers was changed: note its light and, if that changed, have the light around it worked out
      * again. Main thread, either side.
      */
@@ -104,11 +135,15 @@ public final class FacadeCoverLights {
         }
 
         var light = lightOf(cover);
+        // Dec 6 - every DISGUISED cover is noted now, not only one that glows: whether it is a wall to light is read
+        // from here too (isWall).
+        var disguised = cover != null && cover.isPresent() && cover.getDisguise() != null;
+        var wall = disguised && cover.isWall();
         var holder = (ExternalFacadeCoverLevel) level;
         var table = holder.blib$getFacadeCoverLights();
 
         if (table == null) {
-            if (light == 0) {
+            if (!disguised) {
                 return;
             }
 
@@ -116,13 +151,47 @@ public final class FacadeCoverLights {
         }
 
         var key = pos.asLong();
-        var old = light > 0 ? table.put(key, new Entry(light, owner)) : table.remove(key);
+        var old = disguised ? table.put(key, new Entry(light, wall, owner)) : table.remove(key);
         var before = old == null ? 0 : old.light();
-        var relight = loading ? light > 0 && level.getBrightness(LightLayer.BLOCK, pos) < light : before != light;
+        // With no note before, a disguised cover counted as a wall.
+        var wallBefore = old == null || old.wall();
+        var relight = loading
+            ? (light > 0 && level.getBrightness(LightLayer.BLOCK, pos) < light) || savedAsWall(level, pos, cover)
+            : before != light || (disguised && wallBefore != wall);
 
-        if (relight) {
+        if (!relight) {
+            // nothing changed for the light
+        } else if (loading) {
             level.getChunkSource().getLightEngine().checkBlock(pos);
+        } else {
+            relight(level, pos);
         }
+
+        // The game works out where sky light starts in each column before a chunk's block entities are in, so on every
+        // load it takes a disguised cover for a wall. One that is not gets its column put right once the chunk is in.
+        if (loading && disguised && !wall && level instanceof ServerLevel server) {
+            var at = pos.immutable();
+            server.getServer().tell(new net.minecraft.server.TickTask(server.getServer().getTickCount(), () -> {
+                if (fixSkyColumn(server, at)) {
+                    server.getChunkSource().getLightEngine().checkBlock(at);
+                }
+            }));
+        }
+    }
+
+    /**
+     * A cover changed how it blocks light without the block changing: do what the game does on a block change - put
+     * right where sky light starts in this column, then work the light out again. ⚠ Main thread, loaded chunk only.
+     */
+    public static void relight(Level level, BlockPos pos) {
+        fixSkyColumn(level, pos);
+        level.getChunkSource().getLightEngine().checkBlock(pos);
+    }
+
+    /** {@return whether the place sky light starts in this column moved} Does nothing if the chunk is not in. */
+    public static boolean fixSkyColumn(Level level, BlockPos pos) {
+        var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        return chunk != null && chunk.getSkyLightSources().update(chunk, pos.getX() & 15, pos.getY(), pos.getZ() & 15);
     }
 
     /**

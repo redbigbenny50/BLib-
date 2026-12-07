@@ -427,7 +427,7 @@ public final class ExternalFacadeCovers {
         return store == null ? null : store.get(pos);
     }
 
-    private static @Nullable Level levelOf(@Nullable BlockGetter getter) {
+    static @Nullable Level levelOf(@Nullable BlockGetter getter) {
         if (getter == null || getter instanceof EmptyBlockGetter || getter instanceof WorldGenRegion) {
             return null;
         }
@@ -484,7 +484,8 @@ public final class ExternalFacadeCovers {
     /** A disguised cover blocks light like a real wall; a bare frame lets it through. */
     public static boolean blocksLight(@Nullable BlockGetter level, BlockPos pos) {
         var cover = get(level, pos);
-        return cover != null && cover.getDisguise() != null;
+        // Dec 6 - only a cover that really is a wall: a full block in a solid disguise (FacadeCover.blocksLight).
+        return cover != null && cover.isWall();
     }
 
     /**
@@ -720,7 +721,7 @@ public final class ExternalFacadeCovers {
         }
         // The cover changes the pipe's collision and light without a block change, so do what a block change does:
         // light, vanilla's path-type cache and mobs' current paths (sendBlockUpdated), and BLib's terrain caches.
-        level.getChunkSource().getLightEngine().checkBlock(pos);
+        com.blib.internal.facade.FacadeCoverLights.relight(level, pos);
         var state = level.getBlockState(pos);
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
         com.blib.api.common.pathfinding.v1.cache.BlockChangeLog.record(level, pos);
@@ -778,6 +779,17 @@ public final class ExternalFacadeCovers {
             var light = com.blib.internal.facade.FacadeCoverLights.lightOf(cover);
 
             if (light > 0 && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, blockPos) < light) {
+                level.getChunkSource().getLightEngine().checkBlock(blockPos);
+            } else if (com.blib.internal.facade.FacadeCoverLights.savedAsWall(level, blockPos, cover)) {
+                // A stair, slab or slope cover from when every disguised cover was a wall to light: saved dark inside.
+                com.blib.internal.facade.FacadeCoverLights.relight(level, blockPos);
+            } else if (
+                cover.getDisguise() != null
+                    && !cover.isWall()
+                    && com.blib.internal.facade.FacadeCoverLights.fixSkyColumn(level, blockPos)
+            ) {
+                // The game took it for a wall when it worked out where sky light starts in this column (see
+                // FacadeCoverLights.note).
                 level.getChunkSource().getLightEngine().checkBlock(blockPos);
             }
 

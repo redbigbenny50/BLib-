@@ -392,9 +392,46 @@ public final class FacadeCover {
         return hide;
     }
 
-    /** A disguised cover blocks light like a real wall; a bare frame lets it through. */
+    /**
+     * A disguised cover blocks light like a real wall; a bare frame lets it through. ⚠ This form knows only the block
+     * state, so it says "wall" for a disguised cover of ANY shape - which is what a pipe's own {@code getLightBlock}
+     * and {@code propagatesSkylightDown} should go on saying: the game works those out ONCE per block state and keeps
+     * the answer, so they cannot know the cover's shape. BLib steps in ahead of that kept answer for a disguised cover
+     * that is not a wall (MixinBlockStateBase_ExternalFacadeCover), using
+     * {@link #blocksLight(BlockState, BlockGetter, BlockPos)}.
+     */
     public static boolean blocksLight(BlockState state) {
         return state(state) == State.DISGUISED;
+    }
+
+    /**
+     * Dec 6 - [stated] a stair facade disguised as grey industrial concrete over a pipe "looks different from the
+     * normal one ... its colored oddly". Every disguised cover made its whole space a solid wall to light, whatever its
+     * shape. A real staircase lets light into the open part of its block, and its tread and riser are lit by it; the
+     * cover's were lit by nothing, so they drew dark. Only a cover that really is a wall blocks light now: a full block
+     * in a solid disguise ({@link #isWall}). A stair, slab or slope cover, or one disguised as glass, lets light
+     * through as the bare pipe does.
+     * <p>
+     * ⚠ Asked on the lighting thread, which may not touch block entities: the answer is read from the per-level note
+     * kept by FacadeCoverLights. Where there is no note (a place not loaded yet, or no world to ask) a disguised cover
+     * is still taken for a wall, as before.
+     * </p>
+     */
+    public static boolean blocksLight(BlockState state, @Nullable BlockGetter level, BlockPos pos) {
+        if (state(state) != State.DISGUISED) {
+            return false;
+        }
+
+        return com.blib.internal.facade.FacadeCoverLights.isWall(ExternalFacadeCovers.levelOf(level), pos.asLong());
+    }
+
+    /** {@return whether this cover shuts light out like a wall} A full block, in a disguise that is not see-through. */
+    public boolean isWall() {
+        return facade != null
+            && disguise != null
+            && facade.getBlock() instanceof FacadeBlock block
+            && block.geometryShape(facade) == FacadeShape.BLOCK
+            && disguise.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
     }
 
     /**

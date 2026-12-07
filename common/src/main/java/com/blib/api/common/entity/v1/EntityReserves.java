@@ -10,21 +10,37 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
-import com.blib.api.common.codec.v1.BLibCodecs;
-
 public class EntityReserves {
 
+    /**
+     * Saved as mob-type name to count. Dec 6 - a name that is no mob right now (its mod was removed) is skipped;
+     * before, one such name failed the whole table and every other reserve in it was lost with it. The saved form is
+     * unchanged.
+     */
     public static final Codec<EntityReserves> CODEC = Codec.unboundedMap(
-        BLibCodecs.ENTITY_TYPE,
+        Codecs.STRING,
         Codecs.INT
     )
         .xmap(
             map -> {
                 var reserves = new EntityReserves();
-                map.forEach(reserves::add);
+                map.forEach((name, count) -> {
+                    var id = net.minecraft.resources.ResourceLocation.tryParse(name);
+                    var type = id == null
+                        ? null
+                        : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
+
+                    if (type != null) {
+                        reserves.add(type, count);
+                    }
+                });
                 return reserves;
             },
-            EntityReserves::getBackingMap
+            reserves -> {
+                var out = new HashMap<String, Integer>();
+                reserves.getBackingMap().forEach((type, count) -> out.put(EntityType.getKey(type).toString(), count));
+                return out;
+            }
         );
 
     private final Map<EntityType<?>, Integer> entityTypesToCountMap;
