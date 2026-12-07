@@ -35,9 +35,18 @@ public class AzArmorModel<E extends LivingEntity> extends HumanoidModel<E> {
         var context = rendererPipeline.context();
         var currentEntity = context.currentEntity();
         var currentStack = context.currentStack();
-        MultiBufferSource bufferSource = Minecraft.getInstance().levelRenderer.renderBuffers.bufferSource();
+        // Dec 6 - WHILE THE CLASSIFICATION PASS RE-DRAWS ENTITIES, ARMOUR GOES INTO THAT PASS'S OWN BUFFER.
+        // The pass (shader pack or Veil active) draws every entity a second time into a private buffer and a private
+        // framebuffer. This method ignores the buffer the wearer was handed and takes the level's shared one, so the
+        // armour's second copy sat in the shared buffer after the world was finished and was drawn by the next flush:
+        // the first-person hand, which runs after the depth buffer is cleared and with the hand's own field of view.
+        // [tester] another player's armour seen through walls, shifted away from where he stood, in both vision modes.
+        var passBufferSource = com.blib.internal.client.posteffect.BLibIrisClassificationPass.activeBufferSource();
+        MultiBufferSource bufferSource = passBufferSource != null
+            ? passBufferSource
+            : Minecraft.getInstance().levelRenderer.renderBuffers.bufferSource();
 
-        var shouldOutline = Minecraft.getInstance().levelRenderer.shouldShowEntityOutlines() && mc
+        var shouldOutline = passBufferSource == null && Minecraft.getInstance().levelRenderer.shouldShowEntityOutlines() && mc
             .shouldEntityAppearGlowing(
                 currentEntity
             );

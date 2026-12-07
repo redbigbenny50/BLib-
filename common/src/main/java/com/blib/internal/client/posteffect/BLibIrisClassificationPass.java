@@ -65,6 +65,17 @@ public final class BLibIrisClassificationPass {
         return insidePass;
     }
 
+    /**
+     * Dec 6 - {@return the pass's own buffer while it is drawing, otherwise null}
+     * <p>
+     * For render code that cannot use the buffer it was handed and would otherwise reach for the level's shared one
+     * (armour models). Anything queued into the shared buffer during this pass is drawn later, by someone else, into
+     * the real picture.
+     */
+    public static MultiBufferSource.BufferSource activeBufferSource() {
+        return insidePass ? bufferSource : null;
+    }
+
     /** Oct 8 - {@return whether entity shaders are being swapped for BLib's private copies right now} */
     public static boolean isUsingPrivateShaders() {
         return usingPrivateShaders;
@@ -133,6 +144,7 @@ public final class BLibIrisClassificationPass {
         GL11.glGetIntegerv(GL11.GL_VIEWPORT, previousViewport);
         RenderSystem.viewport(0, 0, BLibMainTargetMRT.width(), BLibMainTargetMRT.height());
 
+        privateBufferSource();
         insidePass = true;
         usingPrivateShaders = veilReplaced;
 

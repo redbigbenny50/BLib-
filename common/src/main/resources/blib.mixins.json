@@ -97,6 +97,7 @@
     "posteffect.MixinItemInHandLayer_HeldItemFlag",
     "posteffect.MixinLevelRenderer_BLibState",
     "posteffect.MixinLevelRenderer_IrisClassification",
+    "posteffect.MixinRenderBuffers_ClassificationPass",
     "posteffect.MixinLevelRenderer_DepthSnapshot",
     "posteffect.MixinLevelRenderer_SkyStage",
     "posteffect.MixinLevelRenderer_TerrainMaskFixup",
