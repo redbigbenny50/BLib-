@@ -237,7 +237,7 @@ public class BLibFactionManager implements FactionManager, EntityReferenceOwner 
     }
 
     public void save(MinecraftServer server) {
-        // Don't short-circuit on empty factions — pending deletion-shards still need to be rewritten if the last
+        // Don't short-circuit on empty factions - pending deletion-shards still need to be rewritten if the last
         // faction was just removed. Save sub-methods no-op when there's nothing to do.
         saveMemberships(server);
         saveData(server);
@@ -407,7 +407,7 @@ public class BLibFactionManager implements FactionManager, EntityReferenceOwner 
         var dirtyShards = List.copyOf(shardManager.dirtyShards());
 
         for (var shardIndex : dirtyShards) {
-            // A shard with no surviving entries is still rewritten — the resulting empty file (or its deletion via
+            // A shard with no surviving entries is still rewritten - the resulting empty file (or its deletion via
             // FactionIO.writeCompressed's empty-tag branch) is the whole point of the dirty mark on deletion.
             var entriesInShard = shardToEntries.getOrDefault(shardIndex, List.of());
             FactionMembershipIO.saveShard(server, entriesInShard, shardIndex);
@@ -441,7 +441,7 @@ public class BLibFactionManager implements FactionManager, EntityReferenceOwner 
         var dirtyShards = List.copyOf(shardManager.dirtyShards());
 
         for (var shardIndex : dirtyShards) {
-            // Shards with no surviving factions in any namespace are effectively skipped — FactionDataIO writes one
+            // Shards with no surviving factions in any namespace are effectively skipped - FactionDataIO writes one
             // file per (namespace, shard) and iterates only namespaces with content. The stale on-disk file remains
             // for those, but the load filter (knownFactionIds from memberships) skips its entries, so they don't
             // resurrect.

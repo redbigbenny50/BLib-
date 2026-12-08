@@ -16,9 +16,9 @@ import com.blib.api.common.codec.v1.BLibCodecs;
 import com.blib.mod.BLib;
 
 /**
- * Nov 26 - server to client: every blood type the server's data packs define, plus whether the advancedBlood game rule
- * is on. Sent when a player joins, after a data-pack reload, and whenever the rule changes. Game rules are not sent to
- * players by the game itself, which is why this carries it.
+ * Server to client: every blood type the server's data packs define, plus whether the advancedBlood game rule is on.
+ * Sent when a player joins, after a data-pack reload, and whenever the rule changes. Game rules are not sent to players
+ * by the game itself, which is why this carries it.
  */
 public record S2CBloodTypesSyncPayload(
     boolean enabled,

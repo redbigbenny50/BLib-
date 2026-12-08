@@ -9,7 +9,7 @@ import java.util.List;
 
 public record Color(int argbInt) {
 
-    public static Codec<Color> RGBA_CODEC = RecordCodecBuilder.create((instance) -> { // float?
+    public static Codec<Color> RGBA_CODEC = RecordCodecBuilder.create((instance) -> {
         return instance.group(
             Codec.INT.fieldOf("r").forGetter(Color::getRed),
             Codec.INT.fieldOf("g").forGetter(Color::getGreen),
@@ -145,7 +145,7 @@ public record Color(int argbInt) {
     }
 
     /**
-     * HSL ↔ RGB. Distinct from HSB: lightness {@code 0 = black, 0.5 = full chroma, 1 = white}, whereas HSB brightness
+     * HSL to RGB. Distinct from HSB: lightness {@code 0 = black, 0.5 = full chroma, 1 = white}, whereas HSB brightness
      * has {@code 1 = full chroma at S=1, 1 = white at S=0}. Standard formula from CSS-Color-3 / Wikipedia.
      */
     public static int HSLtoARGB(float hue, float saturation, float lightness) {

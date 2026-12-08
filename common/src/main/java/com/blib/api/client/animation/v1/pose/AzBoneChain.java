@@ -11,28 +11,10 @@ import java.util.Collections;
 import com.blib.api.client.model.v1.AzBone;
 
 /**
- * A chain of bones, each a descendant of the one before it, that a pose modifier can solve as a skeleton: read where
- * its joints are in model space, turn bones so a point lands somewhere in model space, then write the result back. IK
- * solvers, look-at and spring chains are built on it, and custom solvers can use it directly.
- * <p>
- * The chain works on its own copy of the chain bones' rotations, so a solver can iterate as often as it likes; nothing
- * reaches the pose until {@link #apply()}, which writes every chain bone once through {@link AzPoseBone#setRotation},
- * scaled by the modifier's weight. Everything else about the skeleton (ancestors, positions, scales) is read from the
- * current pose.
- * </p>
- * <p>
- * Model space is the model's own space in blocks, before the entity's rotation and scale: the space bone pivots are
- * authored in, with X mirrored the same way AzureLib mirrors it at load. Offsets passed to {@link #pointOnBone} use
- * Blockbench pixels relative to the bone's pivot, the same convention as hitbox offsets.
- * </p>
- * <p>
- * Rotations are solved assuming ancestors have uniform, positive scale. Non-uniform or mirrored scale on an ancestor
- * makes solved rotations approximate.
- * </p>
- * <p>
- * Obtain one per animatable with {@link #resolve} and keep it in {@link AzPoseContext#state}; it is tied to the model
- * it was resolved against, and the pose layer drops modifier state when the model changes.
- * </p>
+ * A chain of bones, each a descendant of the one before, that pose modifiers solve as a skeleton (IK, look-at,
+ * springs). Rotations are solved on a private copy and written once by {@link #apply()}, scaled by the modifier's
+ * weight. Positions are in model space (blocks, X mirrored as at load); {@link #pointOnBone} offsets are in pixels.
+ * Assumes uniform positive ancestor scale. Get one with {@link #resolve} and keep it in {@link AzPoseContext#state}.
  */
 public final class AzBoneChain {
 

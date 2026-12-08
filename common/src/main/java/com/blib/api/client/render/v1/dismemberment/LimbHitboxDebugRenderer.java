@@ -25,17 +25,8 @@ import com.blib.api.common.dismemberment.v1.hitbox.LimbHitboxRegistry;
 import com.blib.api.common.dismemberment.v1.hitbox.LimbHitboxVolume;
 
 /**
- * The F3+B overlay for limb hitboxes. Drawn for every entity that has any, from any mod, right after vanilla's own
- * hitbox box.
- * <p>
- * Colours follow AzureLib's scheme so they read the same in both tools: <b>red</b> boxes multiply damage (above 1x),
- * <b>blue</b> boxes reduce it (below 1x), <b>green</b> boxes are 1x. Each limb gets a label with its name, multiplier,
- * sever progress and tags; the entity gets a header with its health, how many boxes it has, and any detached limbs.
- * F3+8 toggles the labels.
- * </p>
- * <p>
- * Only runs while F3+B is on. It has no gameplay effect and no cost otherwise.
- * </p>
+ * F3+B overlay for limb hitboxes on any entity. Red boxes multiply damage above 1x, blue reduce it, green are 1x, as in
+ * AzureLib. Labels (toggled with F3+8) show name, multiplier, sever progress and tags. No cost while F3+B is off.
  */
 public final class LimbHitboxDebugRenderer {
 

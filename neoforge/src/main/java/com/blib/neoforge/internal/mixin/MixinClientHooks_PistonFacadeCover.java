@@ -23,10 +23,10 @@ import com.blib.api.common.block.v1.facade.ExternalFacadeCovers;
 import com.blib.neoforge.internal.client.facade.NeoForgeFacadeCoveredBakedModel;
 
 /**
- * Dec 1 - NeoForge draws a piston-moved block with EMPTY model data, so a covered pipe in flight would lose its cover
- * on screen. Only while a carried cover is being drawn, and only for our covered-pipe models, the cover's look is added
- * to that data - both for choosing the render layers and for the quads. The pipe's own model is never asked anything
- * new, so other mods' pipes behave exactly as before.
+ * NeoForge draws a piston-moved block with empty model data, so a covered pipe in flight would lose its cover on
+ * screen. Only while a carried cover is being drawn, and only for our covered-pipe models, the cover's look is added to
+ * that data - both for choosing the render layers and for the quads. The pipe's own model is never asked anything new,
+ * so other mods' pipes behave exactly as before.
  */
 @Mixin(value = ClientHooks.class, remap = false)
 public abstract class MixinClientHooks_PistonFacadeCover {

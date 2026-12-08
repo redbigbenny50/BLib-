@@ -16,9 +16,9 @@ import org.jetbrains.annotations.NotNull;
 import com.blib.api.common.blood.v1.BloodType;
 
 /**
- * Nov 26 - one drop of blood in the air. It flies under gravity and drag, and where it strikes a block it becomes a
- * stain shaped by how it struck: round where it fell straight on, stretched along its path where it glanced, a run down
- * a wall when it was big. In water it clouds, on lava it hisses. Drawn with the game's own drip sprite, tinted.
+ * One drop of blood in the air. It flies under gravity and drag, and where it strikes a block it becomes a stain shaped
+ * by how it struck: round where it fell straight on, stretched along its path where it glanced, a run down a wall when
+ * it was big. In water it clouds, on lava it hisses. Drawn with the game's own drip sprite, tinted.
  * <p>
  * Plain particles carry no collision cost the game doesn't already pay, and the particle engine's own cap applies on
  * top of {@link BloodConfig#maxDroplets}.
@@ -65,11 +65,9 @@ final class BloodDropParticle extends TextureSheetParticle {
         this.friction = 0.985F;
         this.lifetime = 80;
         this.hasPhysics = true;
-        // Dec 1 - [tester] "blood wasn't dripping down blocks visually but it would transfer from a block above to a
-        // block below": the drops fell and left their stain, but nobody could see them fall. The drip sprite's drop is
-        // only 2 of its 8 texels across, and the quad was sized as if the drop filled it - a ceiling drip came out
-        // under one pixel wide, then darkened on top. The quad is now sized so the DROP is its own size in texels
-        // (a 2-texel drip draws 2 pixels wide), capped so a big gout stays a drop, and in the blood's own colour.
+        // The drip sprite's drop is only 2 of its 8 texels across, so the quad is sized for the drop itself to be its
+        // own size in texels (a 2-texel drip draws 2 pixels wide); sized as if the drop filled the quad, a ceiling
+        // drip would be invisible. Capped so a big gout stays a drop.
         this.quadSize = Mth.clamp(texels / 8.0F, 0.0625F, 0.5F);
         this.setSize(0.02F, 0.02F);
         var color = type.color();

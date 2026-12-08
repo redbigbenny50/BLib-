@@ -8,10 +8,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiPredicate;
 
 /**
- * ⚠ Aug 28 — the perception registry backing the claim-awareness HUD. "Can this mob perceive this player" is a question
- * BLib cannot answer alone — avp_predator's cloak, future stealth systems — so consumers register predicates here and
- * the awareness poll asks every one of them. ALL predicates must agree the player is perceivable; a single false hides
- * them. With nothing registered, everyone is perceivable, which is vanilla behaviour.
+ * Perception registry behind the claim-awareness HUD. Whether a mob can perceive a player depends on other mods
+ * (cloaks, stealth), so they register predicates here and the awareness poll asks every one. All must agree the player
+ * is perceivable; a single false hides them. With nothing registered, everyone is perceivable.
  */
 public final class BLibPerception {
 

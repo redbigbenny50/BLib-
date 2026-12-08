@@ -72,7 +72,6 @@ public abstract class AzAbstractTexture extends SimpleTexture {
                     .setShaderState(SHADER_STATE)
                     .setTextureState(textureState)
                     .setTransparencyState(TRANSPARENCY_STATE)
-                    // Oct 14 (AzureLib port: "enable lightmap state for emissive render types")
                     .setLightmapState(RenderStateShard.LIGHTMAP)
                     .setOverlayState(new RenderStateShard.OverlayStateShard(true))
                     .setWriteMaskState(WRITE_MASK)
@@ -183,7 +182,7 @@ public abstract class AzAbstractTexture extends SimpleTexture {
         return path;
     }
 
-    /** AzureLib 3.2.10: the glow render type for {@code texture} exactly as given - no {@code _glowmask} lookup. */
+    /** The glow render type for {@code texture} exactly as given - no {@code _glowmask} lookup. */
     public static RenderType getRenderTypeForTexture(ResourceLocation texture, boolean outline) {
         return GLOWING_RENDER_TYPE.apply(texture, outline);
     }

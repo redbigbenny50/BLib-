@@ -31,7 +31,7 @@ public final class ProfilerControl {
         return session;
     }
 
-    /** Starts a session on the calling thread. Returns {@code false} if one is already running. */
+    /** Starts a render-thread session. Returns {@code false} if one is already running. */
     public static boolean start() {
         if (session != null) {
             return false;

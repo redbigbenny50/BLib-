@@ -11,29 +11,9 @@ import org.lwjgl.opengl.GL30;
 import com.blib.mod.BLib;
 
 /**
- * A PRIVATE FRAMEBUFFER THAT HOSTS THE SIX AUXILIARY ATTACHMENTS WHILE A SHADER PACK OWNS THE MAIN RENDER TARGET.
- * <p>
- * <b>Why this exists.</b> Everything the predator vision needs already works under a pack except for one thing: there
- * is nowhere to write the classification. Iris owns the main render target, and bolting our attachments onto it is
- * precisely the bug that produced a grossly overexposed screen. So we render the classification into a framebuffer of
- * our own, which Iris knows nothing about and cannot be corrupted by.
- * <p>
- * <b>What makes this cheap.</b> Three facts measured from live logs, not assumed:
- * <ol>
- * <li>BLib still patches all twelve vanilla entity shaders while a pack is loaded, so the shaders that produce the
- * classification are compiled and ready \u2014 they simply never get bound during Iris's own passes.</li>
- * <li>Iris does not intercept shader binding, on either the {@code RenderSystem} route or the raw {@code glUseProgram}
- * route: 162 samples with a pack live, every one bound the program that was asked for.</li>
- * <li>Vanilla's own depth texture still holds real scene depth under a pack, because Iris hands it to its own render
- * targets. So it can be attached here directly and entities depth-test against terrain for free.</li>
- * </ol>
- * <b>Draw buffer 0 is deliberately {@code GL_NONE}.</b> The patched entity shaders still write their ordinary colour
- * output at location 0; discarding it is what keeps this pass from ever touching the pack's image. Only attachments
- * 1-6, the classification data, are kept.
- * <p>
- * \u26a0 The six textures are NOT owned here \u2014 they belong to {@link BLibMainTargetMRT}, which allocates them
- * through {@code attachInternal} so that their formats and filtering cannot drift from the no-pack path. This class
- * owns only the framebuffer object.
+ * Private framebuffer holding the six aux attachments while a shader pack owns the main target (attaching them there
+ * breaks the pack's image). Draw buffer 0 is {@code GL_NONE}, so only the classification data is kept. Textures come
+ * from {@link BLibMainTargetMRT}; this class owns the FBO and its depth texture.
  */
 @ApiStatus.Internal
 public final class BLibIrisAuxTarget {
@@ -57,13 +37,9 @@ public final class BLibIrisAuxTarget {
     private int height;
 
     /**
-     * OUR OWN depth texture. Deliberately not the main target's.
-     * <p>
-     * ⭐⭐ BORROWING THE LIVE TEXTURE WORKS AT THE END OF THE LEVEL PASS AND FAILS BEFORE TRANSLUCENT TERRAIN. By the end
-     * Iris has finished with it; earlier it is still attached to Iris's own framebuffer, and having the same depth
-     * texture attached to two framebuffers while one of them is being drawn into is precisely where drivers stop
-     * behaving predictably. Measured at the early point: depth reads fine, bindings restore fine, the framebuffer is
-     * complete, no exception is thrown — and the pass writes ZERO pixels. A private copy removes the sharing entirely.
+     * Our own depth texture, not the main target's. Before translucent terrain the main depth texture is still attached
+     * to Iris's framebuffer, and sharing it between two framebuffers made the pass write no pixels at all on some
+     * drivers. Scene depth is blitted into this copy instead.
      */
     private int depthTextureId = -1;
 
@@ -79,12 +55,7 @@ public final class BLibIrisAuxTarget {
 
     /**
      * Creates or revalidates the framebuffer for the current main-target size, returning {@code true} if it is ready to
-     * be bound.
-     * <p>
-     * \u26a0 A resize, a pack toggle, or a resource reload can all replace the main target and its depth texture.
-     * Rather than trying to hook every one of those, this compares the size and the borrowed depth texture id each call
-     * and rebuilds when either moved \u2014 the same "re-ask the question rather than trust an event" discipline that
-     * the main-target reconcile needed.
+     * be bound. Compares the size on every call and rebuilds when it changed, rather than hooking every resize event.
      */
     public boolean ensure() {
         var mainTarget = Minecraft.getInstance().getMainRenderTarget();
@@ -115,7 +86,7 @@ public final class BLibIrisAuxTarget {
 
         GL30.glBindFramebuffer(GL_FRAMEBUFFER, frameBufferId);
 
-        // Allocates the six textures AND attaches them to whatever framebuffer is bound - ours, here.
+        // Allocates the six textures and attaches them to whatever framebuffer is bound - ours, here.
         BLibMainTargetMRT.attachInternal(frameBufferId, width, height);
 
         // A depth attachment of our own. Filled each frame by blitting the scene depth in - see copySceneDepth.
@@ -148,8 +119,8 @@ public final class BLibIrisAuxTarget {
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousReadFramebuffer);
 
         if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
-            // Reported loudly and once: an incomplete framebuffer silently discards every draw, which would look
-            // exactly like the classification pass "not running" and would be hunted in entirely the wrong place.
+            // Logged as an error: an incomplete framebuffer silently discards every draw, which would otherwise look
+            // like the classification pass not running.
             BLib.LOGGER.error(
                 "[BLib] Iris auxiliary framebuffer is INCOMPLETE (status 0x{}); classification under a shader pack"
                     + " cannot run. Own depth texture {}, size {}x{}.",
@@ -176,18 +147,10 @@ public final class BLibIrisAuxTarget {
     }
 
     /**
-     * Copies the scene depth from the main render target into our own depth attachment.
-     * <p>
-     * ⚠ Must be called with the aux framebuffer NOT bound for reading, and before any geometry is drawn for the frame.
-     * A blit is a full-resolution copy, but depth-only and nearest-filtered, and it runs once per frame while the mask
-     * is down.
-     */
-    /**
      * Copies scene depth only if the framebuffer already exists, for use from the early hook.
      * <p>
-     * ⚠ Deliberately does NOT call {@link #ensure()}. Creating the framebuffer mid-level-pass would allocate textures
-     * at a point in Iris's pipeline this class has no business touching; on the first frame the copy is simply skipped
-     * and the pass falls back to whatever the attachment already holds.
+     * Doesn't call {@link #ensure()}: creating the framebuffer mid-level-pass would allocate textures inside Iris's
+     * pipeline. On the first frame the copy is skipped and the attachment keeps whatever it holds.
      */
     public void copySceneDepthIfReady() {
         if (frameBufferId == -1) {
@@ -197,6 +160,10 @@ public final class BLibIrisAuxTarget {
         copySceneDepth();
     }
 
+    /**
+     * Blits the scene depth from the main render target into our own depth attachment (depth only, nearest). Call
+     * before any geometry is drawn into this framebuffer for the frame. Restores the previous bindings.
+     */
     public void copySceneDepth() {
         var mainTarget = Minecraft.getInstance().getMainRenderTarget();
 
@@ -218,10 +185,7 @@ public final class BLibIrisAuxTarget {
     }
 
     /**
-     * Drops the framebuffer and the textures on it.
-     * <p>
-     * \u26a0 The DEPTH texture is borrowed and must never be released here \u2014 it belongs to the main render target,
-     * and deleting it would take vanilla's depth buffer out from under Iris.
+     * Drops the framebuffer and our depth texture, and has {@link BLibMainTargetMRT} destroy the auxiliary textures.
      */
     public void invalidate() {
         if (frameBufferId != -1) {

@@ -22,9 +22,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Dec 6 - a dimension's blood, kept with the world: the last few minutes of {@link BloodRecord}s by chunk, and (in the
- * overworld's copy) the blood on weapons. Records outlive nothing they shouldn't - one is dropped once it is older than
- * a stain lasts - so the store only ever holds recent fighting, and an empty one costs nothing.
+ * A dimension's blood, kept with the world: the last few minutes of {@link BloodRecord}s by chunk, and (in the
+ * overworld's copy) the blood on weapons. A record is dropped once it is older than a stain lasts, so the store only
+ * holds recent fighting, and an empty one costs nothing.
  * <p>
  * No world queries happen here except the rain check, which only runs while it rains and only looks at loaded chunks.
  * </p>

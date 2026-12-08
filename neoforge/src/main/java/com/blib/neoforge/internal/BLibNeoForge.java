@@ -17,7 +17,7 @@ public class BLibNeoForge {
         NeoForge.EVENT_BUS.addListener(BLibNeoForgeTerritoryEvents::onEntityInteract);
         NeoForge.EVENT_BUS.addListener(BLibNeoForgeTerritoryEvents::onEntityAttack);
         NeoForge.EVENT_BUS.addListener(BLibNeoForgeTerritoryEvents::onMobGriefing);
-        // ⭐ Nov 4 - breaking a covered pipe or cable takes the facade cover off and leaves the pipe. LOWEST, and only
+        // Breaking a covered pipe or cable takes the facade cover off and leaves the pipe. LOWEST, and only
         // when nothing has cancelled the break, so claim and protection mods always decide first.
         NeoForge.EVENT_BUS.addListener(
             net.neoforged.bus.api.EventPriority.LOWEST,
@@ -36,7 +36,7 @@ public class BLibNeoForge {
                 }
             }
         );
-        // ⭐ Dec 1 - right-clicking ANOTHER mod's pipe or cable with a plastic facade puts a cover on it (and a block
+        // Right-clicking another mod's pipe or cable with a plastic facade puts a cover on it (and a block
         // disguises it). This runs before the pipe's own right-click, which would otherwise swallow the click. LOWEST,
         // and only when nothing has cancelled it, so claim and protection mods decide first.
         NeoForge.EVENT_BUS.addListener(

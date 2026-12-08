@@ -7,12 +7,8 @@ import com.google.gson.annotations.SerializedName;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Container class for the {@code polys} entry of a {@link PolyMesh}, only used in deserialization at startup.
- * <p>
- * Either an explicit polygon list or one of the {@link Type} shorthands. In the explicit form each polygon is a list of
- * three or more corners, and each corner is {@code [positionIndex, normalIndex, uvIndex]}. Polygons may have different
- * corner counts, so triangles and quads can be mixed in one mesh.
- * </p>
+ * The {@code polys} entry of a {@link PolyMesh}, used only when loading. Either explicit polygons, each a list of
+ * {@code [positionIndex, normalIndex, uvIndex]} corners (triangles and quads may mix), or a {@link Type} shorthand.
  *
  * @param union the explicit polygons ({@code union[polygon][corner][attribute]}), empty when {@code type} is set
  * @param type  the shorthand form, or null for explicit polygons

@@ -119,7 +119,7 @@ public class BLibNeoForgeClientRegistryServiceImpl implements BLibClientRegistry
         int key,
         Consumer<KeyInteractType> keyInteractTypeConsumer
     ) {
-        // Note the use of Lazy.of(...) here. This is deliberate so that the key mapping is only created once.
+        // Lazy.of so the key mapping is only created once.
         Supplier<Tuple2<KeyMapping, Consumer<KeyInteractType>>> supplier = Lazy.of(
             () -> new Tuple2<>(KeyMappingUtil.createKeyMapping(resourceLocation, category, key), keyInteractTypeConsumer)
         );

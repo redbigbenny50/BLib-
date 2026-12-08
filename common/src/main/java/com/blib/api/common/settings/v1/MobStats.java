@@ -30,21 +30,9 @@ import com.blib.api.BLibAPI;
 import com.blib.mod.BLib;
 
 /**
- * Nov 30 - MOB STATS: health, damage, armor, toughness and speed for each of a module's mobs, set on the settings
- * screen.
- * <p>
- * [stated] "build mob stats for the other modules too where applicable". Each module lists its mobs as groups (one
- * group can hold several entity types, e.g. a caste and its strain forms) and BLib does the rest: the rows, the file
- * ({@code config/<module>-mobstats.json}, holding only the values that differ from the mod's own), and the change on
- * the mobs themselves.
- * </p>
- * <p>
- * The change is an attribute MODIFIER, never the base value, so nothing a mod does with base values is touched and the
- * default (no modifier) is always exactly the mod's own number. A stat whose own value is above 0 is scaled (40 health
- * set to 60 is +50% of base); a stat that starts at 0 (armor on a facehugger) has the difference added. Changes reach
- * mobs already in the world at once, and mobs loaded later as they load. Current health keeps its share of the maximum,
- * so a half-health mob stays at half.
- * </p>
+ * Per-mob health, damage, armor, toughness and speed, set on the settings screen and saved to
+ * {@code config/<module>-mobstats.json} (only values that differ). Applied as attribute modifiers, never base values,
+ * scaling non-zero stats and adding to zero ones; live mobs update at once and keep their health fraction.
  */
 public final class MobStats {
 

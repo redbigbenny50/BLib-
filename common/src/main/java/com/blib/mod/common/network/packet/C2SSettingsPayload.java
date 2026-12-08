@@ -10,8 +10,8 @@ import org.jetbrains.annotations.NotNull;
 import com.blib.mod.BLib;
 
 /**
- * Nov 30 - client to server: change one server setting ({@code key} not empty), or ask for the values again (empty
- * {@code key}: the screen was opened from the mod list while in a world).
+ * Client to server: change one server setting ({@code key} not empty), or ask for the values again (empty {@code key}:
+ * the screen was opened from the mod list while in a world).
  */
 public record C2SSettingsPayload(
     String key,

@@ -15,10 +15,10 @@ import com.blib.internal.client.animation.primitive.AzQueuedAnimation;
 import com.blib.internal.client.animation.track.state.machine.AzAnimationTrackStateMachine;
 
 /**
- * AzureLib 3.2.7 (ported Nov 26) - applies the pose modifier weights an animation authors in its
- * {@code azurelib:pose_weights} while a track plays it: weights fade in as the animation starts, may follow a curve
- * over its length, and are handed back (faded to the modifier's default) when the next animation doesn't set them. One
- * per track; its per-animatable state lives in the animation context's attachments.
+ * Applies the pose modifier weights an animation authors in its {@code azurelib:pose_weights} while a track plays it:
+ * weights fade in as the animation starts, may follow a curve over its length, and are handed back (faded to the
+ * modifier's default) when the next animation doesn't set them. One per track; its per-animatable state lives in the
+ * animation context's attachments.
  */
 final class AzPoseWeightDriver {
 

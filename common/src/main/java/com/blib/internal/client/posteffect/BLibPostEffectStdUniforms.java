@@ -49,23 +49,16 @@ public final class BLibPostEffectStdUniforms {
         var sunAngle = level == null ? 0.0F : level.getSunAngle(partial);
         setFloat(shader, "sunAngle", sunAngle);
 
-        // World-space sun/moon directions, derived from MC's renderSky transform stack:
-        // poseStack.mulPose(YP.rotationDegrees(-90))
-        // poseStack.mulPose(XP.rotationDegrees(timeOfDay * 360))
-        // Applied to a celestial-sphere apex of (0, +100, 0) (sun) or (0, -100, 0) (moon), the resulting world
-        // direction works out to:
-        // sun = (-sin(sunAngle), cos(sunAngle), 0)
-        // moon = ( sin(sunAngle), -cos(sunAngle), 0) (i.e. -sun)
-        // Verifies: noon (sunAngle=0) → (0, 1, 0), zenith. Sunset (π/2) → (-1, 0, 0), -X = west. Sunrise (3π/2) →
-        // (1, 0, 0), +X = east. Both are unit-length so post shaders can dot against a normalized view ray.
+        // World-space sun direction from renderSky's rotations: sun = (-sin a, cos a, 0), moon = -sun.
+        // Noon points up, sunset -X (west), sunrise +X (east). Unit length.
         var sunDirX = -(float) Math.sin(sunAngle);
         var sunDirY = (float) Math.cos(sunAngle);
         setFloat3(shader, "sunDir", sunDirX, sunDirY, 0.0F);
         setFloat3(shader, "moonDir", -sunDirX, -sunDirY, 0.0F);
 
-        // Dimension ambient block-light floor in [0, 1] — drives a thermal baseline so ultra-warm dimensions
+        // Dimension ambient block-light floor in [0, 1] - drives a thermal baseline so ultra-warm dimensions
         // (Nether by default; mods can declare additional ultra-warm dims) read as green-ish ambient even where
-        // there's no actual block light. 7/15 ≈ 0.467 lands roughly on the green band of the gradient.
+        // there's no actual block light. 7/15 = ~0.467 lands roughly on the green band of the gradient.
         var ultraWarm = level != null && level.dimensionType().ultraWarm();
         setFloat(shader, "ultrawarmAmbient", ultraWarm ? 7.0F / 15.0F : 0.0F);
 
@@ -74,11 +67,8 @@ public final class BLibPostEffectStdUniforms {
         setFloat(shader, "blindness", effectStrength(player, MobEffects.BLINDNESS));
         setFloat(shader, "darkness", effectStrength(player, MobEffects.DARKNESS));
 
-        // Use the projection matrix captured at the top of the level pass, not RenderSystem.getProjectionMatrix(),
-        // which by the time the post pipeline runs has been replaced with the GUI/post-orthographic projection.
-        // Without the level-pass projection, NDC-to-view-space reconstruction (used by sky-ray reconstruction in
-        // the thermal post shader) computes ortho-frustum rays instead of perspective rays — the radial sun glow
-        // would render as a screen-space circle rather than a world-space halo around the actual sun direction.
+        // Use the level-pass projection: by now RenderSystem's projection is the GUI ortho one, which would make
+        // view-ray reconstruction (e.g. the sun halo) wrong.
         if (BLibLevelRenderState.isCaptured()) {
             setMatrix4(shader, "invProjMat", BLibLevelRenderState.projectionMatrixInverse());
             setMatrix4(shader, "gbufferModelView", BLibLevelRenderState.viewMatrix());

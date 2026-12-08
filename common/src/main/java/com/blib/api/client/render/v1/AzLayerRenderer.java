@@ -76,8 +76,8 @@ public class AzLayerRenderer<K, T> {
     }
 
     /**
-     * AzureLib 3.2.3 (ported Oct 31) - the active sorter, when this layer opts out of translucency sorting
-     * ({@link AzRenderLayer#sortsTranslucency()}); {@code null} otherwise, which is the cheap common case.
+     * The active sorter, when this layer opts out of translucency sorting ({@link AzRenderLayer#sortsTranslucency()});
+     * {@code null} otherwise, which is the cheap common case.
      */
     private static AzTranslucencySorter unsortedSorter(AzRendererPipelineContext<?, ?> context, AzRenderLayer<?, ?> layer) {
         if (!layer.sortsTranslucency() && context.multiBufferSource() instanceof AzTranslucencySorter sorter && sorter.isActive()) {

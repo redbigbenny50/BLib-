@@ -5,13 +5,9 @@ import com.blib.internal.common.molang.math.IValue;
 import com.blib.internal.common.molang.math.Operation;
 
 /**
- * {@code ==} and {@code !=} when either side may be a string, array or entity reference. The compiler only uses this
- * where an operand can produce one (a string literal, a variable, an index, a query returning objects); purely numeric
- * comparisons stay on {@link com.blib.internal.common.molang.math.Operator}.
- * <p>
- * Rules: two numbers compare like the numeric operator (within 0.00001); two strings compare exactly, case-sensitively;
- * arrays and entities compare by identity; a number never equals a non-number.
- * </p>
+ * {@code ==} and {@code !=} when either side may be a string, array or entity reference; purely numeric comparisons
+ * stay on {@link com.blib.internal.common.molang.math.Operator}. Numbers compare within 0.00001, strings exactly,
+ * arrays and entities by identity; a number never equals a non-number.
  */
 public final class MolangEquality implements IValue {
 

@@ -11,9 +11,9 @@ import com.blib.api.common.blood.v1.BloodType;
 import com.blib.mod.common.registry.init.BLibSoundEvents;
 
 /**
- * Nov 26 - walking through wet blood leaves bloody prints for a few steps: many after a pool, a couple after a splat,
- * each fainter than the last. Players and mobs alike; prints are square for anything on two legs, paws for small
- * animals and hooves for big ones. They fade within half a minute.
+ * Walking through wet blood leaves bloody prints for a few steps: many after a pool, a couple after a splat, each
+ * fainter than the last. Players and mobs alike; prints are square for anything on two legs, paws for small animals and
+ * hooves for big ones. They fade within half a minute.
  */
 final class Footprints {
 
@@ -42,7 +42,7 @@ final class Footprints {
     private static final Int2ObjectOpenHashMap<Feet> FEET = new Int2ObjectOpenHashMap<>();
 
     /**
-     * One squelch every few ticks at most, however many feet are in a pool (a crowded pen would otherwise fill every
+     * One squelch every 3 ticks at most, however many feet are in a pool (a crowded pen would otherwise fill every
      * sound channel).
      */
     private static long lastStepSound;

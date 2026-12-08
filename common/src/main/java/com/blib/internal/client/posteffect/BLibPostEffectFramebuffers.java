@@ -6,7 +6,7 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Owner of the two ping-pong color targets the pipeline reads/writes through. No depth attachment — these are
+ * Owner of the two ping-pong color targets the pipeline reads/writes through. No depth attachment - these are
  * full-screen post-process targets only. Resized in lockstep with the MainTarget by the framebuffer-resize mixin.
  */
 @ApiStatus.Internal

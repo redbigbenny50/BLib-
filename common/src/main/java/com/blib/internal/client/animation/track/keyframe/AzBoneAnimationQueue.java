@@ -18,8 +18,7 @@ import com.blib.mod.BLib;
  * A bone pseudo-stack for bone animation positions, scales, and rotations.
  * <p>
  * Backed by a flat pool of nine pre-allocated {@link AzAnimationPoint} instances (one per axis per transform type)
- * written via {@link AzAnimationPoint#set} each frame. This eliminates the per-frame queue-node and record allocations
- * that were the primary source of GC pressure in the animation pipeline.
+ * written via {@link AzAnimationPoint#set} each frame, so a frame allocates nothing.
  * </p>
  */
 @SuppressWarnings("unused")
@@ -49,7 +48,7 @@ public class AzBoneAnimationQueue {
 
     /**
      * Writes one channel's point for this frame. Slots are laid out as {@code transform * 3 + axis}, with transforms in
-     * the order rotation, position, scale and axes in the order X, Y, Z — the same layout the keyframe executors use.
+     * the order rotation, position, scale and axes in the order X, Y, Z; the same layout the keyframe executors use.
      */
     void write(int slot, AzKeyframe<?> keyframe, double tick, double length, double start, double end) {
         pool[slot].set(keyframe, tick, length, start, end);

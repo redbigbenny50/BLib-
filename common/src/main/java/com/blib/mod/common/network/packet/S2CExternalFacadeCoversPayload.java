@@ -16,9 +16,9 @@ import com.blib.api.common.block.v1.facade.FacadeCover;
 import com.blib.mod.BLib;
 
 /**
- * Dec 1 - server to client: the facade covers on other mods' pipes ({@code ExternalFacadeCovers}). Sent for a whole
- * chunk right after the chunk itself, and for one position whenever a cover goes on, changes or comes off. Only the
- * look travels (block-state ids, which the server and client share); the items a cover gives back stay on the server.
+ * Server to client: the facade covers on other mods' pipes ({@code ExternalFacadeCovers}). Sent for a whole chunk right
+ * after the chunk itself, and for one position whenever a cover goes on, changes or comes off. Only the look travels
+ * (block-state ids, which the server and client share); the items a cover gives back stay on the server.
  */
 public record S2CExternalFacadeCoversPayload(List<Entry> entries) implements CustomPacketPayload {
 

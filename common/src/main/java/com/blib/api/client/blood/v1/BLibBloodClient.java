@@ -8,7 +8,7 @@ import com.blib.api.common.blood.v1.BloodTypeRegistry;
 import com.blib.mod.client.blood.BloodClient;
 
 /**
- * Nov 26 - what other mods can ask of advanced blood on the player's side. Client only.
+ * What other mods can ask of advanced blood on the player's side. Client only.
  */
 public final class BLibBloodClient {
 

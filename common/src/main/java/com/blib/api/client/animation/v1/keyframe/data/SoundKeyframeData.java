@@ -20,4 +20,9 @@ public class SoundKeyframeData extends KeyFrameData {
     public int hashCode() {
         return Objects.hash(getStartTick(), this.sound);
     }
+
+    @Override
+    protected boolean sameContent(KeyFrameData other) {
+        return Objects.equals(this.sound, ((SoundKeyframeData) other).sound);
+    }
 }

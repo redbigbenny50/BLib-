@@ -10,8 +10,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.blib.api.common.tag.v1.BLibDamageTypeTags;
 
 /**
- * Mirrors vanilla's {@code bypasses_armor} behavior — short-circuits {@code getDamageAfterArmorAbsorb} to return the
- * incoming damage unmodified — but gates on {@link BLibDamageTypeTags#BYPASSES_ARMOR_ONLY}, a BLib-owned tag that
+ * Mirrors vanilla's {@code bypasses_armor} behavior (short-circuits {@code getDamageAfterArmorAbsorb} to return the
+ * incoming damage unmodified) but gates on {@link BLibDamageTypeTags#BYPASSES_ARMOR_ONLY}, a BLib-owned tag that
  * vanilla's {@code bypasses_shield} does NOT transitively include. Lets a damage type say "tears through armor" without
  * also gaining "passes through a raised shield."
  */

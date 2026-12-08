@@ -97,7 +97,6 @@ public abstract class AzEntityRenderer<T extends Entity> extends EntityRenderer<
 
         animateThisFrame = !guiRender && updateLod(entity, cachedEntityAnimator, azBakedModel);
 
-        // Execute the render pipeline.
         rendererPipeline.render(
             poseStack,
             azBakedModel,
@@ -137,7 +136,7 @@ public abstract class AzEntityRenderer<T extends Entity> extends EntityRenderer<
         return AzEntityNameRenderUtil.shouldShowName(entityRenderDispatcher, entity);
     }
 
-    // Proxy method override for super.getBlockLightLevel external access.
+    // Widens super.getBlockLightLevel to public for external callers.
     @Override
     public int getBlockLightLevel(@NotNull T entity, @NotNull BlockPos pos) {
         return super.getBlockLightLevel(entity, pos);

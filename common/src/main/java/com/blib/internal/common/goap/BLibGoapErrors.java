@@ -11,17 +11,8 @@ import com.blib.internal.common.perf.BLibPerfProfiler;
 import com.blib.mod.BLib;
 
 /**
- * Logs a GOAP failure ONCE per (mob type, exception type, throwing frame) and counts every repeat silently.
- * <p>
- * Oct 5 - performance programme, stage 1. The error isolation around the agent update and the finish guarantee both
- * report here. A broken sensor fails on every tick of every mob of that type, so logging each one would bury the log
- * and cost more than the bug; one full stack trace per distinct cause is what is needed to fix it.
- * </p>
- * <p>
- * ⚠ The key is capped at {@code MAX_DISTINCT_KEYS}. Past that every new cause is still counted and still reported to
- * {@code /blib perf}, it just stops logging a stack trace - a mod throwing hundreds of distinct errors needs fixing,
- * not more log.
- * </p>
+ * Logs a GOAP failure once per (mob type, where, exception type, throwing frame) and counts repeats silently. At most
+ * {@code MAX_DISTINCT_KEYS} causes are logged; later ones are only counted in {@code /blib perf}.
  */
 @ApiStatus.Internal
 public final class BLibGoapErrors {

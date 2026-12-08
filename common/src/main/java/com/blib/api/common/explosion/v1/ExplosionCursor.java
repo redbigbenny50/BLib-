@@ -6,14 +6,10 @@ import net.minecraft.core.Direction;
 /**
  * Walks the expanding wall of blocks belonging to one face of an explosion.
  * <p>
- * The positions produced are identical to the original implementation; the arithmetic behind them is not. The wall's
- * corner used to be derived with three chained {@link BlockPos#relative} calls plus an {@link BlockPos#offset},
- * allocating four immutable {@code BlockPos} objects for every position considered — the overwhelming majority of which
- * are then rejected by the sampler predicate. A large explosion considers positions in the tens of millions, so that is
- * tens of millions of allocations spent on nothing.
- * <p>
- * The direction basis and the wall's maximum depth never change for a given cursor, so both are resolved once in the
- * constructor and the position is now plain integer arithmetic with a single allocation at the end.
+ * A large explosion considers tens of millions of positions, most of which the sampler predicate rejects, so the
+ * position is plain integer arithmetic with a single allocation at the end rather than chained
+ * {@link BlockPos#relative} and {@link BlockPos#offset} calls. The direction basis and the wall's maximum depth never
+ * change for a given cursor, so both are resolved once in the constructor.
  */
 public class ExplosionCursor {
 
@@ -64,8 +60,8 @@ public class ExplosionCursor {
         this.centerY = centerPos.getY();
         this.centerZ = centerPos.getZ();
 
-        // getOrDefault rather than radius(): a direction the builder never set simply never expands,
-        // where the old code dereferenced a null Integer the first time the wall was asked to move.
+        // getOrDefault rather than radius(): a direction the builder never set simply never expands, instead of
+        // unboxing a null Integer the first time the wall is asked to move.
         this.maxDepth = explosion.config().directionToRadiusMap().getOrDefault(direction, 0);
     }
 

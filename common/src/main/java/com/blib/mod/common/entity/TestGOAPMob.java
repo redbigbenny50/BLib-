@@ -20,13 +20,8 @@ import com.blib.api.common.goap.v1.GOAPSensors;
 import com.blib.api.common.goap.v1.action.impl.WanderAction;
 
 /**
- * Reference GOAP-driven test mob — extends {@link Cow} so it gets vanilla Cow's model + texture for free, then disables
- * vanilla AI ({@code registerGoals} is overridden to a no-op) and exposes a small {@link Graph} via the
- * {@code GOAPUser} contract instead.
- * <p>
- * The graph is intentionally minimal: a handful of pre-built sensors so the {@code World State} tab in the engine's
- * GOAP details panel has visible data, and one wander action / goal pair that produces a non-empty plan list. Spawn
- * with {@code /summon blib:test_goap_mob ~ ~ ~}, then select it in the engine viewport.
+ * Reference GOAP test mob: a {@link Cow} with vanilla goals disabled and a minimal {@link Graph} (a few sensors and one
+ * wander action/goal) for the engine's GOAP panel. Spawn with {@code /summon blib:test_goap_mob ~ ~ ~}.
  */
 @ApiStatus.Internal
 public final class TestGOAPMob extends Cow {
@@ -34,7 +29,7 @@ public final class TestGOAPMob extends Cow {
     /** Derived state the wander goal wants satisfied. The wander action's effect flips it to {@code true}. */
     private static final StateKey.Derived<Boolean> HAS_WANDERED = StateKey.derived("has_wandered");
 
-    /** Graph instance shared across all test mobs — sensors / actions / goals are stateless so this is safe. */
+    /** Graph instance shared across all test mobs; sensors / actions / goals are stateless so this is safe. */
     private static final Graph<LivingEntity> GOAP_GRAPH = buildGraph();
 
     public TestGOAPMob(EntityType<? extends Cow> type, Level level) {
@@ -49,13 +44,13 @@ public final class TestGOAPMob extends Cow {
 
     @Override
     protected void registerGoals() {
-        // Intentionally empty — vanilla Cow goals would compete with GOAP for navigation control. The GOAP agent
+        // Intentionally empty: vanilla Cow goals would compete with GOAP for navigation control. The GOAP agent
         // attached by MixinLivingEntity_GOAPUser drives all behavior.
     }
 
     /**
      * Hand back our graph for the {@code GOAPUser} contract (mixed into all {@link LivingEntity} subclasses at
-     * runtime). No {@code @Override} because the mixin's method isn't visible at compile time — but the JVM dispatch
+     * runtime). No {@code @Override} because the mixin's method isn't visible at compile time, but the JVM dispatch
      * resolves to this implementation on {@code TestGOAPMob} instances. The mixin auto-ticks the agent against this
      * every server tick, so we don't need to override {@link #tick()}.
      */
@@ -65,7 +60,7 @@ public final class TestGOAPMob extends Cow {
 
     private static Graph<LivingEntity> buildGraph() {
         return Graph.<LivingEntity>builder()
-            // Sensors — populate the world-state map the GOAP debug panel reads. Mix of pre-built ones from
+            // Sensors populate the world-state map the GOAP debug panel reads. Mix of pre-built ones from
             // GOAPSensors and a couple of custom ones for visibility into the mob's own state.
             .addSensor(GOAPSensors.IS_ON_GROUND)
             .addSensor(GOAPSensors.IS_IN_LAVA)
@@ -75,7 +70,7 @@ public final class TestGOAPMob extends Cow {
             .addSensor(Sensors.map(StateKey.sensed("tick_count"), (LivingEntity e) -> e.tickCount))
             .addSensor(Sensors.map(StateKey.sensed("y_pos"), (LivingEntity e) -> e.getBlockY()))
             // Goal: keep wandering. Replanned every time it's satisfied because the agent is configured with
-            // ReplanPolicies.ifNoActivePlans() in MixinLivingEntity_GOAPUser → cycles indefinitely.
+            // ReplanPolicies.ifNoActivePlans() in MixinLivingEntity_GOAPUser, so it cycles indefinitely.
             .addGoal(
                 Goal.builder("wander_indefinitely")
                     .addDesiredCondition(HAS_WANDERED, Expressions.Boolean.isTrue())

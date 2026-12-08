@@ -10,7 +10,7 @@ import com.blib.internal.common.molang.math.functions.Function;
 import com.blib.internal.common.molang.math.functions.classic.Sin;
 
 /**
- * Replacement function for {@link Sin}, operating in degrees rather than radians
+ * Replacement function for {@link Sin}, operating in degrees rather than radians.
  */
 public class SinDegrees extends Function {
 

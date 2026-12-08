@@ -18,14 +18,9 @@ import com.blib.internal.mixin.MixinEntityRenderDispatcher_Accessor;
 import com.blib.internal.mixin.MixinLivingEntityRenderer_Accessor;
 
 /**
- * Re-runs the source mob's {@link ItemInHandLayer} at a {@link DismemberedLimbEntity}'s pose so a held item (bow,
- * sword, crossbow, etc.) follows the dismembered arm rather than vanishing or floating where the source's arm used to
- * be. Companion to {@link com.blib.internal.mixin.MixinItemInHandLayer_Dismemberment}, which suppresses the held-item
- * render on the source body once the arm is detached.
- * <p>
- * Strategy: temporarily mask the source model so only the limb's arm is visible (and zeroed for pose), then call
- * {@code itemInHandLayer.render(...)} on the limb's ghost. Vanilla's layer iterates both arms; the
- * {@code MixinItemInHandLayer_Dismemberment} skip kicks in for the hidden one, so only the limb's arm draws its item.
+ * Re-runs the source mob's {@link ItemInHandLayer} at a {@link DismemberedLimbEntity}'s pose so a held item follows the
+ * severed arm. {@link com.blib.internal.mixin.MixinItemInHandLayer_Dismemberment} hides the item on the body and skips
+ * the masked arm here.
  */
 public final class LimbHeldItemRenderer {
 

@@ -48,10 +48,9 @@ public class BLibNeoForgeModLoaderServiceImpl implements BLibModLoaderService {
 
     @Override
     public @Nullable Version getModVersion(String modId) {
-        // ModList.get() is null until NeoForge has populated the mod list, which happens after Minecraft.<init>
-        // begins. Anything queried during early boot (e.g. the MainTarget MRT mixin touching BLib.LOGGER, which
-        // triggers BLib.<clinit>) needs to fail soft here rather than NPE. Callers handle a null Version by
-        // treating it as "unknown" — see BLibMod#version which retries on subsequent calls.
+        // ModList.get() is null until NeoForge has built the mod list, after Minecraft.<init> begins. Early queries
+        // (e.g. the MainTarget MRT mixin touching BLib.LOGGER) must fail soft rather than NPE. Callers treat a null
+        // Version as unknown; BLibMod#version retries on later calls.
         var modList = ModList.get();
 
         if (modList == null) {
@@ -66,10 +65,9 @@ public class BLibNeoForgeModLoaderServiceImpl implements BLibModLoaderService {
     }
 
     /**
-     * ⚠⚠ NEVER LET A FOREIGN VERSION STRING THROW. This method's contract is "null means unknown", and every caller is
-     * written against that; a mod versioning itself in a way {@link Version} cannot read must degrade to unknown, not
-     * take the game down during mod construction. BLib 0.3.5-fork crashed on startup for everyone running Iris and
-     * Sodium together for exactly this reason.
+     * Never lets a foreign version string throw: null means unknown, and every caller is written against that. A mod
+     * versioning itself in a way {@link Version} cannot read must degrade to unknown, not crash the game during mod
+     * construction (an earlier build crashed on startup with Iris and Sodium installed for this reason).
      */
     private static @Nullable Version parseOrNull(String raw) {
         try {

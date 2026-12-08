@@ -12,7 +12,7 @@ import com.blib.mod.common.entity.TestGOAPMob;
 /**
  * Thin {@link MobRenderer} for {@link TestGOAPMob} that reuses vanilla's cow model + texture. The vanilla
  * {@code CowRenderer} class is hard-typed to {@code Cow} which means we can't register it directly against an
- * {@code EntityType<TestGOAPMob>} without an unchecked cast — this subclass with the generic {@code CowModel<T>} keeps
+ * {@code EntityType<TestGOAPMob>} without an unchecked cast; this subclass with the generic {@code CowModel<T>} keeps
  * the registration type-safe.
  */
 @ApiStatus.Internal

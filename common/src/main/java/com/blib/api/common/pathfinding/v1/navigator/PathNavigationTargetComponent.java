@@ -102,8 +102,8 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
     }
 
     /**
-     * Oct 6 - chase budget: as above, but neither the search target nor the raw target counts as moved until it has
-     * gone at least {@code sqrt(minMoveSquared)} blocks. 0 is the old behaviour exactly.
+     * Chase budget: as above, but neither the search target nor the raw target counts as moved until it has gone at
+     * least {@code sqrt(minMoveSquared)} blocks. 0 behaves exactly like the overload without a threshold.
      */
     boolean hasTargetMovedForRecalculation(double minMoveSquared) {
         var searchTarget = state.currentSearchTarget();
@@ -135,9 +135,10 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
             entityZ - centerOffset + 0.5
         );
 
-        // Nov 12 - a body pressed against a fence is in the fence's block, on one side of it. See the query.
-        // ⚠ (fourth review pass) Only for a body that fits one block: a wider one's anchor is the CORNER block of
-        // its footprint, not the block its middle is in, and the rule's arithmetic is about the middle.
+        // A body pressed against a fence is in the fence's block, on one side of it. See the query. Only for a body
+        // that fits
+        // one block: a wider one's anchor is the corner block of its footprint, and the rule's arithmetic is about the
+        // middle.
         return centerOffset == 0.5 ? spaceQuery.cellOnBodySideOfThinWall(anchor, entityX, entityY, entityZ) : anchor;
     }
 
@@ -149,15 +150,14 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
             targetZ - centerOffset + 0.5
         );
 
-        // Nov 12 - a target leaning on a railing is in the fence's own block, where nothing can stand: [log] "search to
-        // 1053, 78, 78: reached (... ends 1053,79,78 GROUND)" - a route to the TOP of the fence the marine stood
-        // behind.
-        // The goal is the block on the target's side of it.
+        // A target leaning on a railing is in the fence's own block, where nothing can stand, so the route would go to
+        // the top
+        // of the fence. The goal is the block on the target's side of it.
         if (centerOffset == 0.5) {
             anchor = spaceQuery.cellOnBodySideOfThinWall(anchor, targetX, targetY, targetZ);
         }
 
-        // Nov 11 - the exact position is only known here; isRawTargetGrounded gets the cell alone. See there.
+        // The exact position is only known here; isRawTargetGrounded gets the cell alone. See there.
         heldTargetAnchor = spaceQuery.restsOnBlockInOwnCell(targetX, targetY, targetZ) ? anchor : null;
 
         return anchor;
@@ -174,10 +174,11 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
             return rawTarget;
         }
 
-        // ⚠ Oct 23 - A TARGET IN AN UNLOADED CHUNK IS NOT PROJECTED. Projection scans down the target's column and in
-        // rings around it, and every one of those block reads loaded (or generated) the chunk - then the chunk was
-        // dropped and the next re-plan, a few ticks later, loaded it again. The search itself now treats unloaded
-        // ground as solid, so the raw target is passed on and the mob heads toward it as far as the loaded world goes.
+        // A target in an unloaded chunk is not projected: projection scans the target's column and rings around it, and
+        // each
+        // read would load (or generate) the chunk again on every re-plan. The search treats unloaded ground as solid,
+        // so the
+        // raw target is passed on and the mob heads toward it as far as the loaded world goes.
         if (!level.hasChunkAt(rawTarget)) {
             return rawTarget;
         }
@@ -314,26 +315,10 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
         var x = (int) Math.floor(center.x);
         var z = (int) Math.floor(center.z);
 
-        // 🚨 Nov 11 - STANDING ON A SLAB, A STAIR OR A CAMPFIRE IS STANDING ON SOMETHING. [tester, log + video] a
-        // marine
-        // on the roof of a little fenced gatehouse - a roof of campfires - and every xenomorph, wherever it started,
-        // went to one cell INSIDE the gatehouse three blocks below him and stayed there: "they all swarm underneath
-        // instead of trying to climb literally anywhere else". 2,960 of that session's searches were to that one cell,
-        // and it was never where the marine was. A target's cell is the block its FEET are in. Feet on a campfire
-        // (7/16 high), a bottom slab or the low half of a stair are inside that block's own cell, and "is it standing
-        // on anything?" only ever looked at the block BELOW that cell for a top flush with the cell's floor. Over a
-        // room - which is what a slab roof, a stair roof or this campfire roof is - that block is air, so the target
-        // counted as hanging in mid-air and was projected straight down to the first floor beneath it. The mob was
-        // sent UNDER its prey, arrived, could not reach it, and asked for the same route again for ever.
-        // A target whose feet rest on the top of a block inside its own cell is standing on it: it is passed to the
-        // search as it is, and the search's own goal resolution puts the goal on top of that block. The same for a
-        // ladder or a vine: prey climbing one is on it, not falling past it - it used to be met at the foot.
-        //
-        // ⚠ THE EXACT HEIGHT DECIDES IT, NOT "THE CELL HAS A BLOCK IN IT" (review, same day). Mobs are not the only
-        // things routed to: hive work routes to BLOCKS - an anchor to break, a vent in a wall - by the block's own
-        // position, and for a block mounted on a wall or a ceiling the old answer ("nothing under it: go to the floor
-        // beneath") is exactly what gets the worker to it. A block's position is the bottom or the middle of its cell;
-        // feet standing on something are level with the top of one of its collision boxes. Only the second is held.
+        // Feet resting on a slab, stair, campfire or ladder inside the target's own cell count as supported, or a
+        // target on
+        // a slab roof is projected to the floor below and the mob chases under it forever. Exact feet height decides,
+        // so block targets (at the bottom or middle of their cell) still go to the floor beneath.
         return spaceQuery.hasSupportAt(x, rawTarget.getY(), z) || rawTarget.equals(heldTargetAnchor);
     }
 

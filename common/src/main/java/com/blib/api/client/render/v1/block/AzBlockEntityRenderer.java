@@ -51,7 +51,6 @@ public abstract class AzBlockEntityRenderer<T extends BlockEntity> implements Bl
         // Point the renderer's current animator reference to the cached entity animator before rendering.
         reusedAzBlockAnimator = cachedEntityAnimator;
 
-        // Execute the render pipeline.
         rendererPipeline.render(poseStack, model, entity, source, null, null, 0, partialTick, packedLight);
     }
 

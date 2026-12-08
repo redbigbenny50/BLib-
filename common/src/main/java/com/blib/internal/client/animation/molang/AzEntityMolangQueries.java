@@ -15,13 +15,8 @@ import com.blib.internal.common.molang.MolangQueries;
 import com.blib.internal.common.molang.MolangVariableRef;
 
 /**
- * Binds the Bedrock entity queries that take no arguments. The suppliers are created once and read the entity from
- * {@link AzMolangQueryContext}, so binding them every frame allocates nothing.
- * <p>
- * Every entity query lives here (rather than in the animator) and reads the context's current entity, so they all
- * follow the arrow operator: {@code t.pig->q.health} reads the pig's health. {@link AzMolangQueryContext} re-binds them
- * whenever its entity changes, which also means items and blocks never see a value memoized for the last entity.
- * </p>
+ * Binds the argument-free Bedrock entity queries. Suppliers are created once and read the entity from
+ * {@link AzMolangQueryContext}, so binding allocates nothing and the arrow operator ({@code t.pig->q.health}) works.
  */
 public final class AzEntityMolangQueries {
 

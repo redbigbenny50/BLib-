@@ -9,7 +9,7 @@ import com.blib.api.common.block.v1.facade.ExternalFacadeCovers;
 import com.blib.internal.mixin.MixinRenderChunkRegion_Accessor;
 import com.blib.mod.common.network.packet.S2CExternalFacadeCoversPayload;
 
-/** Dec 1 - the client half of {@link ExternalFacadeCovers}: storing what the server sends and re-drawing it. */
+/** The client half of {@link ExternalFacadeCovers}: storing what the server sends and re-drawing it. */
 @ApiStatus.Internal
 public final class ExternalFacadeCoversClient {
 
@@ -28,7 +28,7 @@ public final class ExternalFacadeCoversClient {
         }
 
         installed = true;
-        // Dec 6 - cover light is only kept for the real client world, not a contraption's or a preview's stand-in.
+        // Cover light is only kept for the real client world, not a contraption's or a preview's stand-in.
         com.blib.internal.facade.FacadeCoverLights.setRealClientLevel(
             level -> level instanceof net.minecraft.client.multiplayer.ClientLevel
         );

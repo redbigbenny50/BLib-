@@ -9,23 +9,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.blib.internal.client.posteffect.BLibGbufferUniforms;
 
 /**
- * Keeps blending OFF for the auxiliary attachments no matter what vanilla does to the global blend state.
- * <p>
- * ⚠⚠⚠ THIS IS THE OTHER HALF OF THE HORIZON-BAND FIX, AND WITHOUT IT THE FIRST HALF ONLY GETS PART OF THE WAY.
- * {@code BLibGbufferUniforms} disables blending per draw buffer at every shader BIND, but vanilla enables blending
- * AFTER binding: {@code setShader(position_tex)}, then {@code enableBlend}, then draw the sun. And a plain
- * {@code glEnable(GL_BLEND)} sets the state for ALL draw buffers, silently wiping an indexed disable — so the sun was
- * still blending into the classification byte.
- * <p>
- * ⭐ MEASURED: bind-time disabling alone took the bad-byte rate from 23% to 8%. The remainder is exactly this window
- * between the bind and the draw.
- * <p>
- * Every route vanilla takes to change blend state is covered, because each of them can re-enable blending for the
- * auxiliary buffers: enabling it outright, and the func/equation setters, which are non-indexed and therefore apply to
- * every draw buffer including ours.
- * <p>
- * ⚠ Cheap: six {@code glDisablei} calls, and only when something actually touches blend state. It is a no-op unless the
- * MRT is attached.
+ * Keeps blending off for the auxiliary attachments. Vanilla's non-indexed blend enable/func/equation calls apply to
+ * every draw buffer and would undo the per-buffer disable from {@code BLibGbufferUniforms} (e.g. the sun blending into
+ * the classification byte). Does nothing unless the MRT is attached or the Iris classification pass runs.
  */
 @Mixin(GlStateManager.class)
 public abstract class MixinGlStateManager_AuxBlend {

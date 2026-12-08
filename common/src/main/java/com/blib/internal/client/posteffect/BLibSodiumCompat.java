@@ -6,18 +6,8 @@ import com.blib.internal.client.service.BLibInternalClientServices;
 import com.blib.mod.BLib;
 
 /**
- * Loader-agnostic facade for "is Sodium loaded?".
- * <p>
- * Sodium replaces terrain rendering wholesale: it ships its own chunk shaders and compiles them through its own loader,
- * never touching {@code com.mojang.blaze3d.shaders.Program}. {@link BLibEntityShaderPatcher} hooks that vanilla compile
- * path and selects targets by shader name, so with Sodium installed the six vanilla terrain shaders are never compiled
- * and terrain fragments never write the auxiliary attachments. Entities are unaffected, because Sodium does not replace
- * entity rendering — which is why the symptom is "mobs read correctly, the world does not".
- * <p>
- * Unlike Iris, this is not a reason to shut the pipeline down; everything except terrain still works. See
- * {@link BLibTerrainMaskFixup} for what is done about the terrain half.
- * <p>
- * The result is cached after the first call so hot-path checks don't re-resolve the loader's mod list per frame.
+ * Whether Sodium is loaded. Sodium compiles its own terrain shaders, so terrain never gets BLib's aux outputs while
+ * entities still do; {@link BLibTerrainMaskFixup} repairs terrain. Cached after the first call.
  */
 @ApiStatus.Internal
 public final class BLibSodiumCompat {

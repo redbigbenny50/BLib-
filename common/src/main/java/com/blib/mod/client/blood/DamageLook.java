@@ -11,19 +11,9 @@ import com.blib.api.common.blood.v1.BloodType;
 import com.blib.api.common.blood.v1.BloodTypeRegistry;
 
 /**
- * Nov 30 - a hurt mob looks hurt. Flesh gets blood splatter; xenomorphs, insects, spiders and anything with a shell get
- * cracks with their blood showing through (the blood type's {@code damage_look}). It follows the mob's health in four
- * steps and clears again as it heals:
- *
- * <pre>
- * health lost   20%   40%   60%   80%+
- * blood         15%   30%   45%   60% of the body
- * cracks        a quarter, half, three quarters, then all of the crack pattern
- * </pre>
- *
- * It costs the server nothing and sends nothing: every player already knows each mob's health. Drawing a mob at full
- * health, or with advanced blood off, is a handful of field reads. Only from 20% health lost does a mob get one extra
- * pass over its model, and that pass skips every part of the model the overlay doesn't touch.
+ * A hurt mob looks hurt: blood splatter on flesh, cracks on shelled mobs (the blood type's {@code damage_look}), in
+ * four steps from 20% health lost, clearing as it heals. Nothing on the server or network; below 20% lost it costs a
+ * few field reads, above it one extra model pass.
  */
 public final class DamageLook {
 

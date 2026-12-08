@@ -21,12 +21,12 @@ public class BLibCommands {
             .then(BLibReputationCommands.build())
             .then(BLibPropertyCommands.build())
             .then(BLibPerfCommands.build())
-            // Nov 10 - /blib debug climbing on|off.
+            // /blib debug climbing on|off
             .then(com.blib.mod.common.command.BLibDebugCommands.build());
 
         REGISTRY.register(root);
         REGISTRY.register(BLibPlayerClaimCommands.build());
-        // Nov 30 - /avp <module> settings, open to everyone (non-ops can look, not change).
+        // /avp <module> settings, open to everyone (non-ops can look, not change).
         REGISTRY.register(com.blib.mod.common.settings.BLibSettingsServer.command());
     }
 }

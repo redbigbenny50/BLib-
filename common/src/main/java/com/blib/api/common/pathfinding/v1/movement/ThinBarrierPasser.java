@@ -9,34 +9,11 @@ import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import com.blib.mod.BLib;
 
 /**
- * A mob that fences and fence gates do not stop.
+ * A mob that fences and fence gates do not stop: they have no collision for it, and its planner should use
+ * {@code TerrainEvaluatorConfig.withCanWalkOverFences(true)}. Panes, bars and walls still block it.
  * <p>
- * Nov 12 - [stated] "Praetorians queens and the larger castes should be able to just go right over the fence shouldnt
- * they? If not then they also should be able to pass through them. NO XENO SHOULD GET STUCK ON A FENCE". A creature
- * four or six blocks tall steps over a railing a block and a half high; the game has no "step over", only "collide", so
- * for a mob that answers true here those two kinds of block simply have no collision - for that mob alone, on the
- * ground, on a wall, in any direction. Its route planner is told the same thing through
- * {@code TerrainEvaluatorConfig.withCanWalkOverFences(true)}, so it plans straight across them.
- * </p>
- * <p>
- * How (read from the game's code, 1.21.1): every entity's collision asks
- * {@code BlockState.getCollisionShape(level, pos, context)}, which calls straight through to the block's own
- * {@code getCollisionShape} with nothing cached in between; for an entity the context is an
- * {@code EntityCollisionContext} that carries it. The two block classes that give these blocks their shape -
- * {@code CrossCollisionBlock} (fences) and {@code FenceGateBlock} - each ask {@link #passes} first (the two
- * {@code Mixin..._ThinBarrierPass} classes). No other block's collision is touched.
- * </p>
- * <p>
- * Glass panes, iron bars and WALLS are NOT included: a window and the bars of a cage still hold it, and the wall block
- * is what the human mod's plastic, concrete and glass "walls" are - a base's wall is not a fence.
- * </p>
- * <p>
- * 🚨 (review pass) THE TWO MIXINS CAN FAIL TO APPLY WITHOUT A WORD. They are {@code require = 0} so that another mod
- * replacing the same method cannot stop the game starting - but then nothing says so, and a mob whose routes are
- * planned straight across fences would walk into one and stand there for good. So nothing may be assumed: an
- * implementation answers true from {@link #blib$passesThinBarriers()} only where {@link #live()} is true, which ASKS a
- * fence and a gate for their shape as a passing mob would and sees whether the answer came back empty. Where it did
- * not, such a mob is treated like any other: it collides, and its routes go over, round or through by digging.
+ * The two mixins are {@code require = 0} and can fail silently, so answer true from {@code blib$passesThinBarriers()}
+ * only where {@link #live()} confirms a fence really has no collision.
  * </p>
  */
 public interface ThinBarrierPasser {
@@ -85,8 +62,9 @@ public interface ThinBarrierPasser {
             Probe.thread = Thread.currentThread();
 
             try {
-                // The three-argument form on the state: read from the game's code, it calls the block every time and
-                // caches nothing, so asking here leaves nothing behind for a real collision to pick up.
+                // The three-argument form on the state calls the block every time and caches nothing, so asking here
+                // leaves nothing
+                // behind for a real collision to pick up.
                 result = Blocks.OAK_FENCE.defaultBlockState()
                     .getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty())
                     .isEmpty()

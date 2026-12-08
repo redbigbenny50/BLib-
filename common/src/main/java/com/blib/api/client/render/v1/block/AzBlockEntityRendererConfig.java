@@ -233,7 +233,7 @@ public class AzBlockEntityRendererConfig<T extends BlockEntity> extends AzRender
                 baseConfig::boneRenderTypeOverrideProvider,
                 baseConfig.boneVisibilityFilter()
             );
-            // AzureLib 3.2.3 - carry base-only options such as translucency sorting over.
+            // Carry base-only options such as translucency sorting over.
             config.copyBaseOptions(baseConfig);
             return config;
         }

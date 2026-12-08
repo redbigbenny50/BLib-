@@ -8,15 +8,10 @@ import java.util.WeakHashMap;
 import com.blib.api.common.pathfinding.v1.navigator.PathNavigatorApi;
 
 /**
- * Carries out a leap the pathfinder planned (see PathLeapConfig): when the mob reaches the take-off of a leap step, it
- * is launched with exactly the impulse that lands it on the planned cell.
- * <h2>The impulse is simulated, not guessed</h2> Minecraft flight per tick is {@code y += vy; vy = (vy - 0.08) * 0.98}
- * and, horizontally in the air, {@code x += vx; vx *= 0.91}. The upward impulse is fixed (it clears a one-block-higher
- * landing with room to spare); the flight is run forward until the body comes back down to the landing height, and the
- * horizontal impulse is whatever covers the remaining distance over exactly that many ticks.
- * <h2>Launched once</h2> Only from the ground, level with the take-off and lined up with the landing, and the same leap
- * step never twice within {@link #RELAUNCH_TICKS} - so a mob that falls short into the gap does not leap again from the
- * pit floor (the level check alone already stops that), while a second leap right after the first launches at once.
+ * Carries out a leap the pathfinder planned (see PathLeapConfig), launching the mob with the impulse that lands it on
+ * the planned cell. The upward impulse is fixed; the horizontal one comes from simulating vanilla air physics until the
+ * body falls back to landing height. A step relaunches only after {@code RELAUNCH_TICKS} (40 ticks), so a short leap
+ * into a pit does not repeat from the pit floor.
  */
 public final class PathLeap {
 
@@ -41,9 +36,8 @@ public final class PathLeap {
     private static final double TAKEOFF_LATERAL = 0.6;
 
     /**
-     * How long the SAME leap step may not be launched again. ⚠⚠ Per step, not per mob: two gaps in a row are an
-     * ordinary route, and a mob-wide cooldown refused the second take-off a second after the first landing - so it
-     * walked straight off the edge. A different leap launches at once.
+     * How long the same leap step may not be launched again. Per step, not per mob: two gaps in a row are an ordinary
+     * route, and a mob-wide cooldown would refuse the second take-off and walk the mob off the edge.
      */
     private static final int RELAUNCH_TICKS = 40;
 
@@ -52,7 +46,7 @@ public final class PathLeap {
         int tick
     ) {}
 
-    /** ⚠ Weak keys: a mob that dies or unloads mid-leap is forgotten, never kept alive by this map. */
+    /** Weak keys: a mob that dies or unloads mid-leap is forgotten, never kept alive by this map. */
     private static final Map<PathfinderMob, Launch> LAST_LAUNCH = new WeakHashMap<>();
 
     private PathLeap() {

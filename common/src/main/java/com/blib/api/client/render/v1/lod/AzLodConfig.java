@@ -1,18 +1,9 @@
 package com.blib.api.client.render.v1.lod;
 
 /**
- * Configures distance-based LOD thresholds for AzureLib entity rendering.
- * <p>
- * Two independent LOD systems are controlled here:
- * </p>
- * <ul>
- * <li><b>Bone LOD</b> — hides bones beyond a depth threshold past a given distance. Depth 0 = root bones, depth 1 =
- * their children, etc. Bones deeper than {@code boneLodDepth} are hidden when the entity is further than
- * {@code boneLodDistance} blocks from the camera.</li>
- * <li><b>Animation LOD</b> — reduces animation update frequency past a distance. Beyond {@code animLodDistance},
- * animations update once every {@code animLodTickInterval} ticks instead of every frame; frames in between reuse the
- * last pose.</li>
- * </ul>
+ * Distance-based LOD settings for Az entity rendering. Bone LOD hides bones deeper than {@code boneLodDepth} past
+ * {@code boneLodDistance} blocks (depth 0 = root bones). Animation LOD updates animations only every
+ * {@code animLodTickInterval} ticks past {@code animLodDistance}.
  */
 public final class AzLodConfig {
 
@@ -24,13 +15,8 @@ public final class AzLodConfig {
     );
 
     /**
-     * A built-in LOD preset: past 40 blocks, bones deeper than depth 3 are hidden; past 48 blocks, animations update
-     * once every 2 ticks.
-     * <p>
-     * Not applied automatically. Renderers use {@link #DISABLED} unless you opt in with
-     * {@code AzEntityRendererConfig.Builder#withLodConfig(AzLodConfig.DEFAULT)}, or with your own config from
-     * {@link #builder()}.
-     * </p>
+     * Built-in preset: past 40 blocks hide bones deeper than depth 3; past 48 blocks animate every 2 ticks. Not applied
+     * automatically; opt in with {@code AzEntityRendererConfig.Builder#withLodConfig}.
      */
     public static final AzLodConfig DEFAULT = builder()
         .boneLod(40, 3)
@@ -90,12 +76,7 @@ public final class AzLodConfig {
         private Builder() {}
 
         /**
-         * Beyond {@code distance} blocks, hide bones deeper than {@code maxDepth} in the hierarchy.
-         * <p>
-         * Example: {@code boneLod(24, 2)} — past 24 blocks, only render the top 3 levels of bones (depths 0, 1, 2).
-         * Tail chains, finger bones, and other fine-detail subtrees deeper than depth 2 become invisible without any
-         * model changes.
-         * </p>
+         * Beyond {@code distance} blocks, hide bones deeper than {@code maxDepth} in the hierarchy (tails, fingers).
          *
          * @param distance Distance in blocks at which bone LOD activates
          * @param maxDepth Max bone hierarchy depth to keep visible (0-indexed; 0 = root only)
@@ -107,13 +88,8 @@ public final class AzLodConfig {
         }
 
         /**
-         * Beyond {@code distance} blocks, reduce animation updates to once every {@code tickInterval} ticks.
-         * <p>
-         * Example: {@code animLod(32, 3)} — past 32 blocks, animate at ~7 fps (20/3) instead of per-frame. The entity
-         * still moves smoothly, but its pose only updates every 3 ticks and holds in between, saving most of the
-         * per-bone CPU work. Animation time keeps advancing, so each update lands on the correct point of the
-         * animation.
-         * </p>
+         * Past {@code distance} blocks, update the pose only every {@code tickInterval} ticks and hold it in between.
+         * Animation time keeps advancing, so each update lands on the right frame.
          *
          * @param distance     Distance in blocks at which animation LOD activates
          * @param tickInterval Update every N ticks (minimum 1)

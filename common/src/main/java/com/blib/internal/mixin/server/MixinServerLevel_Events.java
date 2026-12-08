@@ -35,7 +35,7 @@ public abstract class MixinServerLevel_Events {
 
     @Inject(at = @At("TAIL"), method = "unload")
     public void blib$onUnload(LevelChunk chunk, CallbackInfo ci) {
-        // Sep 28 - diagnostic kill switch (-Dblib.chunkEvents=false); see BLibDiagnosticSwitches. Default: on.
+        // Diagnostic kill switch (-Dblib.chunkEvents=false), on by default; see BLibDiagnosticSwitches.
         if (!BLibDiagnosticSwitches.CHUNK_EVENTS_ENABLED) {
             return;
         }

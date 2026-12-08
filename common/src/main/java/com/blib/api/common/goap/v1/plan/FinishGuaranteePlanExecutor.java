@@ -15,35 +15,10 @@ import com.blib.internal.common.goap.BLibGoapErrors;
 import com.blib.mod.common.registry.init.BLibGameRules;
 
 /**
- * Wraps a {@link ConcurrentPlanExecutor} so that every action that STARTED also FINISHES.
- * <p>
- * Oct 5 - performance programme, stage 1. Read from the just-goap 0.4.1 bytecode: {@code Plan.update} calls an action's
- * {@code onFinish} when its effects are met (including the last action, which completes the plan) and when its runtime
- * preconditions fail (INVALID). It does NOT call it on three other paths, and all three remove the plan:
- * </p>
- * <ul>
- * <li><b>ABORT</b> - {@code perform} returned {@code Signal.ABORT}; the plan returns ABORTED and the executor drops
- * it.</li>
- * <li><b>Displaced</b> - the plan resolver answered REPLACE_ACTIVE or REJECT_BOTH and {@code supplyPlans} removed the
- * running plan. BLib's {@link ActionMaskPlanResolver} does this to every all-interruptible plan (wandering) the moment
- * real work arrives - so the most common plan in the game was the one losing its cleanup.</li>
- * <li><b>Abandoned</b> - {@code abandonAllPlans}, a plain {@code List.clear()}.</li>
- * </ul>
- * <p>
- * ⭐ HOW A STARTED ACTION IS RECOGNISED. {@code Plan} keeps {@code actionTick} for its current action: 0 until the first
- * {@code perform}, incremented after every {@code perform}, and reset to 0 when the plan moves to the next action
- * (always after that action's {@code onFinish}). So {@code getActionTick() > 0} means exactly "onStart ran and onFinish
- * has not". For a plan that vanished during {@code execute}, ABORT is told apart from INVALID by the tick counter:
- * ABORT increments it (it comes after {@code perform}), INVALID returns before {@code perform} and leaves it unchanged.
- * </p>
- * <p>
- * ⚠ Cleanup runs AFTER the plan has left the active list, so an {@code onFinish} that inspects or abandons plans cannot
- * re-enter itself. Each call is caught on its own: one bad {@code onFinish} is logged once and the rest still run.
- * </p>
- * <p>
- * Allocation-free on the normal path - the snapshot arrays are reused per agent. {@code /gamerule
- * blibGoapFinishGuarantee false} turns all of it into a straight pass-through on the next call.
- * </p>
+ * Wraps a {@link ConcurrentPlanExecutor} so every started action also gets {@code onFinish}, which just-goap 0.4.1
+ * skips when a plan aborts, is displaced (wandering replaced via {@link ActionMaskPlanResolver}) or is abandoned. A
+ * started action has {@code getActionTick() > 0}. Cleanup runs after the plan leaves the active list, each call caught
+ * on its own. {@code /gamerule blibGoapFinishGuarantee false} makes it a pass-through.
  */
 public final class FinishGuaranteePlanExecutor<T extends LivingEntity> implements PlanExecutor<T> {
 
@@ -103,7 +78,7 @@ public final class FinishGuaranteePlanExecutor<T extends LivingEntity> implement
         for (var i = 0; i < snapshotCount; i++) {
             var plan = snapshotPlans[i];
 
-            // ⚠ Gone, still on the same action, and its tick moved by exactly one: perform ran and returned ABORT.
+            // Gone, still on the same action, and its tick moved by exactly one: perform ran and returned ABORT.
             // FINISHED moves the index; INVALID leaves the tick where it was - both already called onFinish.
             if (
                 !isActive(plan)

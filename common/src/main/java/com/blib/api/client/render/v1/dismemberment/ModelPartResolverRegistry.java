@@ -9,13 +9,8 @@ import java.util.HashSet;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Maps a vanilla model class (or interface) to a {@link ModelPartResolver}. The registry's
- * {@link #resolve(EntityModel, String)} method walks the model's class hierarchy and then its implemented interfaces,
- * picking the most specific registered resolver. Lookup results are cached per concrete model class so the hot render
- * path is a single map lookup once warm.
- * <p>
- * BLib registers built-in resolvers for {@code HumanoidModel}, {@code HierarchicalModel}, and {@code HeadedModel} (the
- * head-only fallback) at client init. Mods that use custom model classes can register additional resolvers here.
+ * Maps a vanilla model class or interface to a {@link ModelPartResolver}. {@link #resolve(EntityModel, String)} picks
+ * the most specific match from the class hierarchy, then interfaces, and caches it per model class.
  */
 public final class ModelPartResolverRegistry {
 
@@ -50,18 +45,10 @@ public final class ModelPartResolverRegistry {
         @SuppressWarnings({ "unchecked", "rawtypes" })
         var typed = (ModelPartResolver) resolver;
 
-        // 🚨🚨 A MODEL WE DO NOT RECOGNISE MUST NEVER CRASH THE CLIENT. Every built-in resolver walks a hard-coded
-        // part hierarchy - model.root().getChild("root").getChild("body") and so on - and ModelPart.getChild THROWS
-        // NoSuchElementException when a part is missing. Any mod or pack that supplies its own version of a vanilla
-        // model therefore took the whole render thread down with "Can't find part root".
-        //
-        // ⚠⚠ Reported on an ALLAY HOLDING AN ITEM: ItemInHandLayer asked whether the arm was detached, the allay
-        // resolver assumed vanilla's hierarchy, and the client crashed every time one came into view. Two separate
-        // clients, with resource packs already ruled out.
-        //
-        // ⭐ FAILING TO RESOLVE A PART IS NOT AN ERROR CONDITION - it simply means this model cannot be dismembered,
-        // which is the same answer as having no resolver at all. Caught here rather than in eleven separate
-        // resolvers so nothing added later can reintroduce it.
+        // An unrecognised model must never crash the client. Built-in resolvers walk a hard-coded part hierarchy and
+        // ModelPart.getChild throws when a part is missing, which happens whenever a mod or pack replaces a vanilla
+        // model. Failing to resolve just means the model cannot be dismembered, the same as having no resolver.
+        // Caught here once so no resolver added later can reintroduce the crash.
         try {
             return typed.find(model, partName);
         } catch (RuntimeException exception) {

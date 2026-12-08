@@ -5,9 +5,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.material.FluidState;
 
 /**
- * Nov 10 - "is it swimming?", for mobs that swim in lava as well as water (the nether strains: [stated] they "should
- * treat lava the same as water"). Every BLib check that used to ask only about water asks here, with the mob's own lava
- * flag.
+ * "Is it swimming?" for mobs that swim in lava as well as water. BLib's swim checks ask here, with the mob's own lava
+ * flag, instead of asking only about water.
  */
 public final class SwimFluids {
 

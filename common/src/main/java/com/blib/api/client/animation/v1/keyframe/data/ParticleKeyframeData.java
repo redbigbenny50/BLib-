@@ -34,4 +34,12 @@ public class ParticleKeyframeData extends KeyFrameData {
     public int hashCode() {
         return Objects.hash(getStartTick(), effect, locator, script);
     }
+
+    @Override
+    protected boolean sameContent(KeyFrameData other) {
+        var particle = (ParticleKeyframeData) other;
+        return Objects.equals(effect, particle.effect)
+            && Objects.equals(locator, particle.locator)
+            && Objects.equals(script, particle.script);
+    }
 }

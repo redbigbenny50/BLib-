@@ -47,28 +47,16 @@ import com.blib.mod.BLib;
 import com.blib.mod.common.network.packet.S2CExternalFacadeCoversPayload;
 
 /**
- * ⭐ FACADE COVERS ON OTHER MODS' PIPES AND CABLES. [stated] Dec 1: "We need to up our facade game to cover other mods
- * pipes too" - plastic facades only (resin stays hive building, {@link FacadeBlock#coversOtherModsPipes}).
- * <p>
- * Our own pipes keep their cover in their block entity and declare {@link FacadeCover#COVER}. Another mod's pipe has
- * neither, so its cover is kept HERE, per position, in each level's saved data, and sent to players with the chunk. The
- * pipe stays the block in that space, so its network never notices. Everything else is the same as on our own pipes:
- * the same placing, disguising, undisguising and break-the-cover-first rules, the cover's collision added to the pipe's
- * ({@code MixinBlockStateBase_ExternalFacadeCover}), a disguised cover blocking light, and the same model drawing the
- * cover ({@code FacadeCoveredBakedModel}).
- * </p>
- * <p>
- * <b>Which blocks:</b> a built-in list of the pipes and cables of the common tech mods, plus
- * {@code config/blib-facade-pipes.txt} for any others. It is a file and not a tag because the client has to know the
- * blocks when it builds its models, before it has joined a server and been sent any tags. The server and every player
- * need the same file.
- * </p>
+ * Facade covers on other mods' pipes and cables (facades with {@link FacadeBlock#coversOtherModsPipes} true). The cover
+ * is kept per position in level saved data and synced with the chunk, so the pipe stays the block and its network never
+ * notices; otherwise it behaves like a cover on a BLib-aware pipe. Which blocks: a built-in list plus
+ * {@code config/blib-facade-pipes.txt} (a file, not a tag, because models are built before tags arrive); server and
+ * clients need the same file.
  */
 public final class ExternalFacadeCovers {
 
     /**
-     * Patterns are block ids, {@code *} matching anything; one without a namespace matches every namespace. The blocks
-     * on his server are first (Create, Pipez, Oritech, Refined Storage, Stellaris), then the usual tech mods.
+     * Patterns are block ids, {@code *} matching anything; one without a namespace matches every namespace.
      */
     private static final List<String> BUILT_IN = List.of(
         // Create - the open pipes. Encased pipes are already full blocks.
@@ -297,7 +285,7 @@ public final class ExternalFacadeCovers {
             return covers.isEmpty() ? null : covers.get(pos.asLong());
         }
 
-        /** Dec 6 - by packed position, for the lighting thread. */
+        /** By packed position, for the lighting thread. */
         public @Nullable FacadeCover get(long pos) {
             return covers.isEmpty() ? null : covers.get(pos);
         }
@@ -390,8 +378,8 @@ public final class ExternalFacadeCovers {
         }
 
         if (level instanceof ServerLevel serverLevel) {
-            // ⚠ Saved data may only be opened on the server thread. A light or worker thread that asks first just
-            // sees no covers until the server thread opens it (it does on the first chunk it sends).
+            // Saved data may only be opened on the server thread. A light or worker thread that asks first sees no
+            // covers until the server thread opens it (it does on the first chunk it sends).
             if (!serverLevel.getServer().isSameThread()) {
                 return null;
             }
@@ -401,7 +389,7 @@ public final class ExternalFacadeCovers {
             return store;
         }
 
-        // ⚠ A client level is asked from the main thread AND chunk-render threads at once; two threads each making a
+        // A client level is asked from the main thread and chunk-render threads at once; two threads each making a
         // store would lose whatever the losing one was given. One store per level, made under a lock.
         synchronized (holder) {
             store = holder.blib$getExternalFacadeCovers();
@@ -459,7 +447,7 @@ public final class ExternalFacadeCovers {
 
     private static final ThreadLocal<Boolean> RAW = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
-    /** True while asking a pipe for its OWN shape, so the mixin leaves the cover out. */
+    /** True while asking a pipe for its own shape, so the mixin leaves the cover out. */
     public static boolean isAskingRawShape() {
         return RAW.get();
     }
@@ -481,15 +469,16 @@ public final class ExternalFacadeCovers {
         return cover == null || !cover.isPresent() ? pipe : cover.unionWith(pipe);
     }
 
-    /** A disguised cover blocks light like a real wall; a bare frame lets it through. */
+    /**
+     * Whether the cover here blocks light: only a full-block cover in a solid disguise ({@link FacadeCover#isWall}).
+     */
     public static boolean blocksLight(@Nullable BlockGetter level, BlockPos pos) {
         var cover = get(level, pos);
-        // Dec 6 - only a cover that really is a wall: a full block in a solid disguise (FacadeCover.blocksLight).
         return cover != null && cover.isWall();
     }
 
     /**
-     * For vanilla's pathfinder, which decides a block's path type from its STATE alone: a covered pipe answers as its
+     * For vanilla's pathfinder, which decides a block's path type from its state alone: a covered pipe answers as its
      * facade would, so mobs path round a full cover and onto a slab one. Uncovered, the pipe answers as itself.
      */
     public static BlockState pathState(BlockState state, BlockGetter level, BlockPos pos) {
@@ -508,8 +497,8 @@ public final class ExternalFacadeCovers {
     // -----------------------------------------------------------------------------------------------------------------
 
     /**
-     * Right-click on another mod's pipe, called BEFORE the pipe's own handling. Returns null to let the click through.
-     * The same rules as our own pipes ({@link FacadeCover#tryUseItem}): a plastic facade puts a cover on; a solid block
+     * Right-click on another mod's pipe, called before the pipe's own handling. Returns null to let the click through.
+     * The same rules as BLib-aware pipes ({@link FacadeCover#tryUseItem}): a facade puts a cover on; a solid block
      * disguises it, or swaps the disguise and hands the old one back; sneak with empty hands takes the disguise back.
      * Sneaking with an item in hand passes through, so a facade can still be placed against the pipe.
      */
@@ -577,7 +566,7 @@ public final class ExternalFacadeCovers {
 
                 FacadeCover.playPlace(level, pos, facadeState, player);
 
-                // Dec 6 - a stair cover bends to the stairs around it, and they to it.
+                // A stair cover bends to the stairs around it, and they to it.
                 if (FacadeStairs.isStairs(facadeState)) {
                     FacadeStairs.refreshWithNeighbours(level, pos);
                 }
@@ -586,8 +575,8 @@ public final class ExternalFacadeCovers {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        // Dec 6 - stairs and slabs give the look of the block they are made from; a block with a front faces the
-        // player as it would when placed.
+        // Stairs and slabs give the look of the block they are made from; a block with a front faces the player as
+        // it would when placed.
         var disguise = FacadeBlock.disguiseOf(blockItem.getBlock(), stack, player, hand, hit);
 
         if (
@@ -635,7 +624,7 @@ public final class ExternalFacadeCovers {
         remove(serverLevel, pos);
         FacadeCover.playBreak(level, pos, cover.getFacade(), player);
 
-        // Dec 6 - a stair cover gone: the stairs beside it straighten.
+        // Neighbouring stairs straighten now this stair cover is gone.
         if (FacadeStairs.isStairs(cover.getFacade())) {
             FacadeStairs.refreshAround(level, pos);
         }
@@ -662,8 +651,8 @@ public final class ExternalFacadeCovers {
     }
 
     /**
-     * Dec 6 - the cover at {@code pos} with its stair facade bent another way. A stored cover is never changed in place
-     * (its shapes are cached for good), so the bent one goes in as a new cover, like any other change.
+     * Replaces the cover at {@code pos} with its stair facade bent another way. A stored cover is never changed in
+     * place (its shapes are cached for good), so the bent one goes in as a new cover.
      */
     static void reshape(ServerLevel level, BlockPos pos, FacadeCover cover, BlockState bent) {
         var next = turned(cover, bent);
@@ -707,9 +696,8 @@ public final class ExternalFacadeCovers {
         var payload = S2CExternalFacadeCoversPayload.single(pos.asLong(), cover);
         var watching = level.getChunkSource().chunkMap.getPlayers(new ChunkPos(pos), false);
 
-        // ⚠ A pipe on a Sable / Create Aeronautics ship sits in a plot chunk far from the players looking at it, which
-        // vanilla never lists as watched. With nobody watching, everyone in the dimension gets this one tiny update,
-        // so a cover put on or taken off a flying machine still shows.
+        // A pipe on a Sable / Create Aeronautics ship sits in a plot chunk far from the players looking at it, which
+        // vanilla never lists as watched. With nobody watching, everyone in the dimension gets this small update.
         if (watching.isEmpty()) {
             for (var player : level.players()) {
                 BLib.MOD.networking().sendToClient(player, payload);
@@ -774,14 +762,14 @@ public final class ExternalFacadeCovers {
                 continue;
             }
 
-            // Dec 6 - a light-block cover from before covers gave light: the saved light here is too low, so it is
-            // worked out once. A cover whose light is already saved costs one light read.
+            // Covers saved before covers gave off light have too low a saved light level; relight them once. A cover
+            // whose light is already right costs one light read.
             var light = com.blib.internal.facade.FacadeCoverLights.lightOf(cover);
 
             if (light > 0 && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, blockPos) < light) {
                 level.getChunkSource().getLightEngine().checkBlock(blockPos);
             } else if (com.blib.internal.facade.FacadeCoverLights.savedAsWall(level, blockPos, cover)) {
-                // A stair, slab or slope cover from when every disguised cover was a wall to light: saved dark inside.
+                // A stair, slab or slope cover saved when every disguised cover counted as a wall: dark inside.
                 com.blib.internal.facade.FacadeCoverLights.relight(level, blockPos);
             } else if (
                 cover.getDisguise() != null
@@ -800,12 +788,9 @@ public final class ExternalFacadeCovers {
     }
 
     // -----------------------------------------------------------------------------------------------------------------
-    // Moving pipes: pistons, Create contraptions, Sable / Create Aeronautics ships
+    // Moving pipes: pistons, Create contraptions, Sable / Create Aeronautics ships. A moved pipe keeps its cover: it is
+    // lifted before the pipe leaves, put back once it lands, and dropped as items if the pipe never lands.
     // -----------------------------------------------------------------------------------------------------------------
-    // [stated] Dec 1: a covered pipe that is moved keeps its cover, and it shows while moving. Each mover takes the
-    // cover off the old spot BEFORE the pipe leaves it (so the pipe's removal never drops it), carries it, and puts it
-    // on the new spot once the pipe has landed there. If the pipe does not land (it broke, the spot was taken), the
-    // cover's items drop where it would have landed, so nothing is ever lost.
 
     /** Takes a cover off a spot a pipe is about to be moved from, without dropping it. Null when it has none. */
     public static @Nullable FacadeCover takeForMove(Level level, BlockPos pos) {
@@ -817,9 +802,9 @@ public final class ExternalFacadeCovers {
         }
 
         if (level instanceof ServerLevel serverLevel) {
-            // ⚠ Dec 6 - nothing beside it is touched here, stair facades included: this runs in the middle of a
-            // piston push or a contraption being put together, where changing other blocks is not safe. A stair left
-            // bent towards the gap straightens at its next block update.
+            // Nothing beside it is touched here, stair facades included: this runs in the middle of a piston push or
+            // contraption assembly, where changing other blocks is not safe. A stair left bent towards the gap
+            // straightens at its next block update.
             remove(serverLevel, pos);
         } else {
             store.remove(pos.asLong());
@@ -841,9 +826,8 @@ public final class ExternalFacadeCovers {
         if (level instanceof ServerLevel serverLevel) {
             put(serverLevel, pos, cover);
 
-            // Dec 6 - a stair cover set down somewhere new bends to the stairs there. ⚠ Only the cover itself (kept
-            // beside the block, so no block changes): the blocks round it are left alone, as this runs while a
-            // piston or contraption is still setting its blocks down.
+            // A stair cover set down somewhere new bends to the stairs there. Only the cover itself changes: the
+            // blocks around it are left alone, as a piston or contraption may still be setting its blocks down.
             if (FacadeStairs.isStairs(cover.getFacade())) {
                 FacadeStairs.refresh(level, pos);
             }

@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.blib.internal.common.util.AzItemIdentity;
 
-/** Oct 29: identity items carry an animation id only while equipped - see {@link AzItemIdentity}. */
+/** Identity items carry an animation id only while equipped - see {@link AzItemIdentity}. */
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin_AzItemIdentityLifecycle {
 

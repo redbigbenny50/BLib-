@@ -25,23 +25,11 @@ import com.blib.internal.common.molang.MolangQueryContext;
 import com.blib.internal.common.molang.MolangScope;
 
 /**
- * BLib's {@link MolangQueryContext}: answers query functions for whatever animatable is currently being animated.
+ * BLib's {@link MolangQueryContext}: one shared instance, re-bound by each animator before it evaluates (see
+ * {@link AzAnimator#applyMolangQueries}). Render thread only.
  * <p>
- * There is one shared instance, re-bound by each animator right before it evaluates its animations (see
- * {@link AzAnimator#applyMolangQueries}), so binding allocates nothing. Render thread only.
- * </p>
- * <p>
- * It also carries the rest of the evaluation context Molang needs:
- * </p>
- * <ul>
- * <li>The arrow operator ({@code t.pig->q.health}) pushes another entity: queries then read that entity, and
- * {@code variable.*} reads that entity's own Molang scope if it has a BLib animator.</li>
- * <li>{@code this} is the value the bone channel being sampled currently holds, in keyframe units (degrees offset from
- * the bind rotation, position offset, scale). That is the pose the bone ended the previous frame on, so
- * {@code math.lerp(this, 45, 0.2)} eases toward 45 over successive frames. Outside keyframe sampling it is 0.</li>
- * <li>While an item renders, the entity holding it and the display context. Item animations then answer entity queries
- * for the holder, as Bedrock attachables do, and {@code query.is_first_person} reflects the item's own view.</li>
- * </ul>
+ * Also tracks the arrow-operator entity, {@code this} (the bone channel's value from last frame, 0 outside keyframe
+ * sampling) and, while an item renders, the holding entity and display context.
  */
 public final class AzMolangQueryContext implements MolangQueryContext {
 
@@ -117,9 +105,9 @@ public final class AzMolangQueryContext implements MolangQueryContext {
     }
 
     /**
-     * Oct 31 - lets go of every entity this shared context still points at. Called when an animation pass ends, so the
-     * last animated mob (and through it its whole level) is never kept in memory after it is gone - for example after
-     * leaving a world, until something else is animated.
+     * Lets go of every entity this shared context still points at. Called when an animation pass ends, so the last
+     * animated mob (and through it its whole level) is not kept in memory after it is gone, for example after leaving a
+     * world.
      */
     public void release() {
         setEntity(null);
@@ -270,8 +258,8 @@ public final class AzMolangQueryContext implements MolangQueryContext {
      * {@code ItemRenderer#renderStatic}.
      */
     public void pushItemHolder(@Nullable LivingEntity holder) {
-        // Oct 31 - a render that threw between push and pop leaves an entry behind; nesting is never this deep, so a
-        // stack this size can only be leftovers. Drop them rather than grow without end.
+        // A render that threw between push and pop leaves an entry behind; nesting is never this deep, so a stack this
+        // size can only be leftovers. Drop them rather than grow without end.
         if (itemHolderDepth >= 32) {
             java.util.Arrays.fill(itemHolders, null);
             itemHolderDepth = 0;

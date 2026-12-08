@@ -12,14 +12,8 @@ import com.blib.internal.common.molang.math.Variable;
 import com.blib.internal.common.molang.runtime.MolangSlot;
 
 /**
- * A Molang {@code variable.*} reference whose value lives in the {@link MolangScope} that is current when it is
- * evaluated, i.e. on the animatable being animated, instead of in one value shared by every entity. One instance per
- * name is shared by every parsed expression.
- * <p>
- * If the current scope has never assigned it, reads fall back to a global variable of the same name that code has
- * registered or driven on {@link MolangParser} (so {@code MolangParser.INSTANCE.setValue("variable.x", ...)} keeps
- * working), and otherwise return 0. Assignments always write to the current scope. Like temp variables it can hold
- * strings, arrays and entity references; see {@link MolangScope#setObject(int, Object)} for how entities are kept.
+ * A {@code variable.*} reference whose value lives in the current {@link MolangScope} (the animatable being animated).
+ * Unset reads fall back to a global variable on {@link MolangParser}, then 0; writes always go to the scope.
  */
 public final class MolangScopedVariable extends Variable implements MolangDefinable, MolangObjectVariable {
 

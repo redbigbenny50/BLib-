@@ -16,7 +16,7 @@ import java.util.List;
 import com.blib.api.common.dismemberment.v1.hitbox.LimbHitboxColliders;
 
 /**
- * Nov 28 - solid and platform limb hitboxes (AzureLib 3.2.10's bone-hitbox colliders, on BLib's limb hitboxes). See
+ * Solid and platform limb hitboxes (AzureLib 3.2.10's bone-hitbox colliders, on BLib's limb hitboxes). See
  * {@link LimbHitboxColliders}. Every hook is a single boolean read until a mob with such a limb exists, and
  * {@code require = 0} throughout: if another mod rewrites these methods the feature is lost, never the game.
  */

@@ -6,32 +6,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Nov 26 - one kind of blood for the advanced blood system (the {@code advancedBlood} game rule). Loaded from data
- * packs at {@code data/<namespace>/blib_blood/<name>.json}; the file's id is the type's id. Example:
- *
- * <pre>
- * {
- *   "color": "#9C9A08",          fresh colour
- *   "dried": "#3E3D0C",          what it dries (or, for acid, burns) to; defaults to a darker fresh colour
- *   "amount": 1.0,               scales how much a hit throws
- *   "bleeds": true,              false = this mob never bleeds (skeletons, golems)
- *   "flows": true,               runs down walls and drips from ceilings
- *   "glow": false,               drawn at full brightness, in the dark too
- *   "acid": false,               hisses and smokes where it lands and burns in instead of drying
- *   "particle": "avp_alien:acid",  a particle fresh stains give off now and then (optional)
- *   "dry_seconds": 0,            0 = the player's own setting
- *   "priority": 0,               when two types claim the same mob through tags, the higher one wins
- *   "damage_look": "blood",      how a hurt mob looks: "blood" (splatter), "cracks" (shell splits) or "none"
- *   "entities": ["avp_alien:drone", "#avp_alien:normal_aliens"]
- * }
- * </pre>
- *
- * A mob named by its id always beats one matched through a tag. Mobs nobody claims bleed {@code blib:red}.
- * <p>
- * Dec 4 - a type with {@code "bleeds": false} that still names a {@code "color"} is a dry body (bone): it never stains,
- * pools or drips, but effects that throw chips off a hit (avp_human's gunshots) throw them in that colour. With no
- * colour it gives off nothing of its own.
- * </p>
+ * One blood type for the advanced blood system ({@code advancedBlood} game rule), loaded from
+ * {@code data/<namespace>/blib_blood/<name>.json}. Fields: color, dried, amount, bleeds, flows, glow, acid, particle,
+ * dry_seconds (0 = player setting), priority (higher wins tag conflicts), damage_look (blood, cracks or none) and
+ * entities. A mob named by id beats a tag match; unclaimed mobs bleed {@code blib:red}. {@code "bleeds": false} with a
+ * colour is a dry body: no stains, but hit chips use that colour.
  */
 public record BloodType(
     ResourceLocation id,
@@ -50,8 +29,8 @@ public record BloodType(
 ) {
 
     /**
-     * Nov 30 - how a hurt mob of this blood type looks. The more health it has lost, the more of it is covered, in four
-     * steps; it clears again as it heals.
+     * How a hurt mob of this blood type looks. The more health it has lost, the more of it is covered, in four steps;
+     * it clears again as it heals.
      */
     public enum DamageLook {
 

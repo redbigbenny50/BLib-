@@ -12,7 +12,7 @@ import com.blib.api.client.render.v1.item.BLibItemTransforms;
 
 /**
  * Direct JSON shape of a {@code assets/<ns>/blib/item_renderers/<id>.json} file before parent-chain resolution. All
- * fields are nullable because templates legitimately omit any of them — resolution walks the chain in
+ * fields are nullable because templates legitimately omit any of them - resolution walks the chain in
  * {@link BLibItemRendererConfigLoader} and reports a missing field only after the merge has had a chance to fill it.
  */
 public record RawItemRendererConfig(
@@ -51,7 +51,7 @@ public record RawItemRendererConfig(
 
     /**
      * Inner object containing the {@code idle} and {@code blocking} transform sets. A nested record (rather than two
-     * top-level optional fields) is what lets the JSON shape stay grouped under a {@code "transforms"} key — matching
+     * top-level optional fields) is what lets the JSON shape stay grouped under a {@code "transforms"} key - matching
      * what the inspector serializer emits and what authors will read in version control.
      */
     private record TransformsBlock(

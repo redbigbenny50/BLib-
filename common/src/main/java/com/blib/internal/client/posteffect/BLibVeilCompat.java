@@ -16,22 +16,9 @@ import java.util.Set;
 import com.blib.mod.BLib;
 
 /**
- * Oct 8 - THE VISION UNDER VEIL (Sable, and anything else that turns on Veil's dynamic buffers).
- * <h2>WHAT VEIL DOES - read from Veil's own source and confirmed by the probe</h2> BLib patches the vanilla entity
- * shaders as they compile, adding the classification outputs the vision reads. When a mod switches on Veil's dynamic
- * buffers, Veil RECOMPILES every vanilla shader from the original, unpatched files (VanillaShaderCompiler ->
- * veil$recompile -> veil$applyCompile) and swaps the new program in. The tester-equivalent probe log showed exactly
- * that: the program each entity draw used was the shader's own (same=true) but had no BLib output in it
- * (maskOutInOwned=-1). Veil also writes its own extra outputs to locations 1 and up - the same slots BLib uses - and
- * some entity draws go to Veil's own framebuffer. So the patched main-pass route cannot work while Veil does this.
- * <h2>THE FIX</h2> The classification pass (built for shader packs) draws the visible entities a second time into
- * BLib's own target. While Veil has replaced the patched programs, that pass binds BLib's PRIVATE copies of the entity
- * shaders instead - ShaderInstances BLib constructs itself, which link the original patched shader objects (still
- * alive: Veil only swaps the program) and which are not in the game's shader list, so Veil never recompiles them.
- * <h2>WHEN</h2> Decided by MEASUREMENT, not by which mods are present: Veil loaded AND a vanilla entity shader's live
- * program is missing the BLib output. Iris installed with no pack, Iris with a pack, or no Iris - all covered, because
- * the check looks at what the GPU actually has. Without Veil nothing here ever runs. Off switch:
- * {@code -Dblib.veil.fix=false}.
+ * Keeps the vision working under Veil dynamic buffers, which recompile vanilla shaders unpatched. The classification
+ * pass draws entities with private ShaderInstances built from BLib's patched shader objects, which Veil never touches.
+ * Enabled when Veil is loaded and a live entity program lacks the BLib output; off with {@code -Dblib.veil.fix=false}.
  */
 @ApiStatus.Internal
 public final class BLibVeilCompat {

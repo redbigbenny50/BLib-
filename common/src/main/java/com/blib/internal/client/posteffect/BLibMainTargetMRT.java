@@ -11,15 +11,9 @@ import org.lwjgl.opengl.GL30;
 import com.blib.mod.BLib;
 
 /**
- * State + helpers for the MainTarget MRT extension. Owns six auxiliary color attachment texture IDs (entity-mask RG8 at
- * attachment 1 — R: category byte, G: background-entity flag — entity-lightmap RGBA8 at attachment 2, entity-normal
- * RGBA8 at attachment 3, entity-draw-data RGBA8 at attachment 4, entity-specular RGBA8 at attachment 5,
- * entity-material-id R8 at attachment 6) and the {@code glDrawBuffers} state needed to keep them attached.
- * <p>
- * The mixin on {@code MainTarget.createFrameBuffer} (and the resize path on {@code RenderTarget.createBuffers})
- * delegates to {@link #attach(int, int, int)} after vanilla finishes its own attachment, and to {@link #destroy()} from
- * the mixin on {@code RenderTarget.destroyBuffers}. The clear path mixin calls {@link #clearAuxiliaryAttachments()} so
- * non-entity fragments read 0 from the auxiliaries.
+ * Owns the six aux colour attachments on the main target (1 mask RG8, 2 lightmap, 3 normal, 4 draw data, 5 specular, 6
+ * material id R8) and the {@code glDrawBuffers} state that keeps them attached. Mixins call
+ * {@link #attach(int, int, int)}, {@link #destroy()} and {@link #clearAuxiliaryAttachments()}.
  */
 @ApiStatus.Internal
 public final class BLibMainTargetMRT {
@@ -73,15 +67,9 @@ public final class BLibMainTargetMRT {
     private static boolean attached;
 
     /**
-     * WHICH FRAMEBUFFER the six attachments are currently on.
-     * <p>
-     * <b>This exists because one boolean was doing the work of two, and it corrupted the screen.</b> {@code attached}
-     * has always been read as "the attachments are on the MAIN TARGET", and three call sites still depend on that
-     * reading. Once the Iris path started attaching them to a PRIVATE framebuffer instead, {@code attached} stayed true
-     * while its implied meaning had silently changed — and {@link #restoreDrawBuffers()}, which acts on whatever
-     * framebuffer is bound, began mapping seven draw buffers onto a main target that has exactly one attachment. That
-     * is the undefined-write state responsible for the grossly overexposed view, in EVERY vision mode including the one
-     * that does nothing.
+     * Whether the six attachments are on the main target rather than the private Iris framebuffer. {@code attached}
+     * alone only says they exist; code that maps draw buffers on the main target must also check this, or it maps seven
+     * draw buffers onto a target with one attachment.
      */
     private static boolean attachedToMainTarget;
 
@@ -104,12 +92,11 @@ public final class BLibMainTargetMRT {
     }
 
     /**
-     * TRUE ONLY WHEN THE ATTACHMENTS ARE ON THE MAIN RENDER TARGET, as opposed to the private Iris framebuffer.
+     * True only when the attachments are on the main render target, as opposed to the private Iris framebuffer.
      * <p>
-     * Anything that touches GLOBAL GL state on behalf of the attachments must consult this, not {@link #isAttached()}.
-     * Colour masks and blend enables are per-draw-buffer but NOT per-framebuffer: setting them for our attachments sets
-     * them for whatever else is using those same draw-buffer indices, which under a shader pack is the pack's own
-     * gbuffer and composite passes.
+     * Anything that touches global GL state on behalf of the attachments must check this, not {@link #isAttached()}.
+     * Colour masks and blend enables are per draw buffer but not per framebuffer, so under a shader pack they would
+     * also apply to the pack's own gbuffer and composite passes.
      */
     public static boolean isAttachedToMainTarget() {
         return attached && attachedToMainTarget;
@@ -148,8 +135,8 @@ public final class BLibMainTargetMRT {
     }
 
     /**
-     * Allocate the six auxiliary attachments and bind them to the currently-bound framebuffer. Caller is responsible
-     * for binding the MainTarget's FBO before calling.
+     * Allocates the six auxiliary attachments on the main target's {@code frameBufferId}, leaving it bound. Does
+     * nothing under a shader pack or when no post effect is registered.
      */
     public static void attach(int frameBufferId, int viewWidth, int viewHeight) {
         if (BLibIrisCompat.isShaderPackActive() || BLibPostEffectRegistry.ALL.isEmpty()) {
@@ -162,13 +149,10 @@ public final class BLibMainTargetMRT {
     }
 
     /**
-     * The body of {@link #attach}, WITHOUT the shader-pack guard.
+     * The body of {@link #attach}, without the shader-pack guard.
      * <p>
-     * <b>Split out so the Iris path can reuse every line of it.</b> Under a shader pack the six auxiliary attachments
-     * must not go on the main render target — that is the bug fixed by {@link #reconcileForShaderPackState()} — but
-     * they are still exactly the textures the post-effect pipeline samples, and the formats, filtering and clear
-     * semantics all have to match precisely. Re-deriving that for the Iris framebuffer would be a second copy of the
-     * fiddliest code in this class, free to drift from this one. {@link BLibIrisAuxTarget} calls this instead.
+     * Under a shader pack the attachments must not go on the main render target, but {@link BLibIrisAuxTarget} still
+     * needs exactly these textures, formats and filtering, so it calls this rather than keeping a second copy.
      */
     static void attachInternal(int frameBufferId, int viewWidth, int viewHeight) {
         RenderSystem.assertOnRenderThreadOrInit();
@@ -182,10 +166,8 @@ public final class BLibMainTargetMRT {
         width = viewWidth;
         height = viewHeight;
 
-        // entityMask uses RG8: R holds the category byte (entity / terrain / particle / sky / celestial / held-item),
-        // G holds an auxiliary background-entity flag (0 normal, 1 when the patcher's BlibBackgroundEntity uniform
-        // is set during the draw). Two-byte attachment costs negligible memory and keeps the category byte's
-        // semantics intact for existing consumers — they continue to read .r exactly as before.
+        // entityMask is RG8: R holds the category byte (entity / terrain / particle / sky / celestial / held item), G
+        // the background-entity lane flags (set from the patcher's BlibBackgroundEntity uniforms).
         entityMaskTextureId = TextureUtil.generateTextureId();
         GlStateManager._bindTexture(entityMaskTextureId);
         GlStateManager._texParameter(GL_TEXTURE_2D, 10241, 9728);
@@ -258,10 +240,9 @@ public final class BLibMainTargetMRT {
 
         attached = true;
 
-        // Force the auxiliary color masks to "writes enabled" so BLibGbufferUniforms's per-shader cache (which
-        // assumes the initial state is enabled) starts from a known state. Without this, a previous run that
-        // left a buffer disabled and then went through a re-attach (window resize, Iris toggle) would carry the
-        // disabled state into the new framebuffer's draw-buffer indices and silently drop patched-shader writes.
+        // Force the aux colour masks to "writes enabled" so BLibGbufferUniforms' cache, which assumes that, starts
+        // from a known state. Otherwise a mask left disabled before a re-attach (resize, pack toggle) would carry over
+        // and silently drop patched-shader writes.
         for (int buf = 1; buf <= 6; buf++) {
             GL30.glColorMaski(buf, true, true, true, true);
         }
@@ -271,32 +252,19 @@ public final class BLibMainTargetMRT {
     }
 
     /**
-     * Restore the {@code glDrawBuffers} state for the currently-bound framebuffer to {@code [0, 1, 2, 3, 4, 5, 6]} so
-     * vanilla entity draws populate the auxiliary attachments. Anything that touches MainTarget's FBO state via
-     * {@code glDrawBuffers} (e.g., a fullscreen-quad blit that writes only to attachment 0) MUST call this afterwards
-     * to put MainTarget back into MRT mode — otherwise subsequent frames silently drop writes to attachments 1-6 and
-     * the auxiliary entity data "freezes" at whatever was there last.
-     */
-    /**
-     * ⚠⚠ Aug 28, THE VEIL GUARD — aux draw buffers are LEVEL-PASS-ONLY. The GUI item ghosts under Veil were patched
-     * entity shaders writing the classification mask while inventory icons drew: draw buffers 1-6 stayed mapped on the
-     * main target all frame, so anything rendered with an entity shader after the vision consumed the mask still wrote
-     * it, and Veil's reordered post timing turned those late writes into visible ghosts. The mapping now lives only
-     * between the start of LevelRenderer.renderLevel and the moment the vision pipeline finishes consuming; outside
-     * that window bindWrite maps nothing, so aux outputs from GUI-era draws are simply discarded by GL. Under vanilla
-     * and Iris this changes nothing observable — those writes were wiped unread every frame anyway — it just stops them
-     * ever landing.
+     * Whether the level pass is in progress (from the start of LevelRenderer.renderLevel until the post pipeline has
+     * consumed the mask).
+     * <p>
+     * Under Veil, aux draw buffers are mapped only inside this window: patched entity shaders drawing GUI items later
+     * in the frame would otherwise write the mask, and Veil's post timing turns those writes into visible ghosts.
+     * Outside Veil the mapping stays on all frame; restricting it everywhere caused stale-mask trails on Fabric.
      */
     private static boolean levelPassActive;
 
     public static void setLevelPassActive(boolean active) {
         levelPassActive = active;
 
-        // ⚠⚠⚠ Aug 29 — GATED ON VEIL, and forgetting this here was a real regression on his Fabric install: when
-        // the window was scoped to Veil the two restore paths were gated but THIS method was not, so every install
-        // still unmapped the aux draw buffers at post-processing time and remapped them at level start. The window
-        // exists ONLY for Veil's GUI-ghost hole; on every other install the draw-buffer mapping must stay exactly
-        // as it was before it existed.
+        // Only under Veil; on every other install the draw-buffer mapping must stay on all frame.
         if (!attached || !attachedToMainTarget || !BLibIrisCompat.isVeilLoaded()) {
             return;
         }
@@ -314,16 +282,16 @@ public final class BLibMainTargetMRT {
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
     }
 
+    /**
+     * Restores the bound framebuffer's draw-buffer list to {@code [0..6]} so entity draws populate the auxiliary
+     * attachments. Anything that changes MainTarget's {@code glDrawBuffers} (a blit that writes only attachment 0, say)
+     * must call this afterwards, or later frames silently drop writes to attachments 1-6.
+     */
     public static void restoreDrawBuffers() {
-        // ⚠⚠ THE SECOND TEST IS THE WHOLE POINT. This maps draw buffers 0-6 onto WHATEVER FRAMEBUFFER IS BOUND, and
-        // MainTarget.bindWrite calls it on every bind. When the attachments live on the Iris private framebuffer the
-        // main target still has one attachment, so mapping seven onto it is undefined-write territory — which is
-        // precisely how this corrupted the view.
-        // ⚠⚠ Aug 28, SCOPED TO VEIL after a Fabric regression: with the window enforced everywhere, plain Fabric
-        // showed classification TRAILS — the stale-mask smear this class's own history documents — within hours of
-        // the change. The claim that the window "changes nothing observable" outside Veil was WRONG. The window's
-        // only purpose is the Veil GUI-ghost hole, so its restriction now applies ONLY when Veil is present;
-        // every other install keeps the always-mapped behaviour that weeks of play verified.
+        // This maps draw buffers 0-6 onto whatever framebuffer is bound, and MainTarget.bindWrite calls it on every
+        // bind. When the attachments live on the private Iris framebuffer the main target has one attachment, so
+        // mapping seven onto it would be undefined writes. Outside the level pass under Veil, the mapping stays off
+        // (see levelPassActive).
         if (!attached || !attachedToMainTarget || (!levelPassActive && BLibIrisCompat.isVeilLoaded())) {
             return;
         }
@@ -331,7 +299,7 @@ public final class BLibMainTargetMRT {
         mapAuxDrawBuffers();
     }
 
-    /** The raw 0-6 mapping — used by the level-pass window AND unconditionally by the clear, which must map to wipe. */
+    /** The raw 0-6 mapping, used by the level-pass window and unconditionally by the clear, which must map to wipe. */
     private static void mapAuxDrawBuffers() {
         GL30.glDrawBuffers(
             new int[] {
@@ -349,30 +317,18 @@ public final class BLibMainTargetMRT {
     /**
      * Clears the auxiliary attachments to 0, binding the MainTarget for itself first.
      * <p>
-     * ⚠⚠ THIS USED TO DOCUMENT "caller must have the MainTarget FBO bound" AND TRUST IT — and that assumption is how
-     * stale classification survived into the next frame. {@code glClearBufferfv} acts on the DRAW framebuffer, so if
-     * anything else is bound when this runs it clears SOMEONE ELSE'S buffers and ours keep last frame's contents.
-     * Nothing then overwrites the pixels no geometry covers, and the old classification shows through as TRAILS smeared
-     * across the view as the camera turns — worst underwater, where the full-screen overlay deliberately suppresses
-     * auxiliary writes and so covers a large region that nothing else rewrites.
-     * <p>
-     * ⭐ Third mod-interaction bug in one day from the same root: trusting a GL binding we did not set. Bind explicitly,
-     * restore explicitly.
+     * {@code glClearBufferfv} acts on the draw framebuffer, so this binds its own instead of trusting the caller; with
+     * something else bound, ours would keep last frame's contents and show through as trails where no geometry is
+     * drawn. The previous binding is restored.
      */
     public static void clearAuxiliaryAttachments() {
         if (!attached || attachedFrameBufferId == -1) {
             return;
         }
 
-        // ⚠⚠⚠ THIS CLEARS attachedFrameBufferId, WHICH UNDER A SHADER PACK IS THE PRIVATE IRIS FRAMEBUFFER — AND
-        // MixinRenderTarget_MRT CALLS IT ON EVERY MainTarget.bindWrite. Iris binds the main target for its own final
-        // pass, AFTER the level pass where the classification is drawn, so the freshly written mask was being wiped
-        // before anything could read it. Measured: 7 frames carried tens of thousands of classified pixels, 37 frames
-        // with the SAME entity counts carried none — per-frame all-or-nothing, which is the signature of a clear
-        // landing at an unpredictable point rather than a draw failing.
-        //
-        // The classification pass clears for itself at the point it actually wants a clean buffer, so outside it there
-        // is nothing here to do while the attachments live on someone else's framebuffer.
+        // Under a shader pack attachedFrameBufferId is the private Iris framebuffer, and MixinRenderTarget_MRT calls
+        // this on every MainTarget.bindWrite, including Iris's final pass after the classification is drawn. So skip it
+        // there; the classification pass clears for itself when it wants a clean buffer.
         if (!attachedToMainTarget && !BLibIrisClassificationPass.isInsidePass()) {
             return;
         }
@@ -381,9 +337,8 @@ public final class BLibMainTargetMRT {
 
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, attachedFrameBufferId);
 
-        // The clears below address DRAW BUFFERS by index, so the aux attachments must be mapped into the draw-buffer
-        // list first — folded in here so the two can never be issued against different framebuffers. Mapped RAW,
-        // not through the level-pass gate: the clear must always be able to wipe.
+        // The clears address draw buffers by index, so map the aux attachments first, on the same framebuffer. Mapped
+        // raw, not through the level-pass gate: the clear must always be able to wipe.
         mapAuxDrawBuffers();
 
         GL30.glClearBufferfv(GL30.GL_COLOR, 1, new float[] { 0.0F, 0.0F, 0.0F, 0.0F });
@@ -393,8 +348,7 @@ public final class BLibMainTargetMRT {
         GL30.glClearBufferfv(GL30.GL_COLOR, 5, new float[] { 0.0F, 0.0F, 0.0F, 0.0F });
         GL30.glClearBufferfv(GL30.GL_COLOR, 6, new float[] { 0.0F, 0.0F, 0.0F, 0.0F });
 
-        // Outside the level-pass window the mapping drops straight back to colour-0 — the clear may run at frame
-        // start, and leaving 1-6 mapped there would re-open the GUI-write hole this class exists to close.
+        // Under Veil outside the level pass, drop back to colour 0 only; see levelPassActive.
         if (!levelPassActive && BLibIrisCompat.isVeilLoaded()) {
             GL30.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
         }
@@ -403,35 +357,17 @@ public final class BLibMainTargetMRT {
     }
 
     /**
-     * RECONCILES THE AUXILIARY ATTACHMENTS WITH THE CURRENT SHADER-PACK STATE, once per level pass.
-     * <p>
-     * <b>The bug this fixes, and it is not hypothetical.</b> Whether to attach was decided in ONE place — the
-     * MainTarget's {@code createFrameBuffer} — which runs at startup and on window resize. A shader pack switched on
-     * MID-SESSION never touches either. So a player who launches without a pack and then enables one is left with six
-     * extra colour attachments bolted onto the main render target, seven entries in its draw-buffer list, and a colour
-     * mask cache frozen by {@link BLibGbufferUniforms}'s own early return — all of it invisible to Iris, which then
-     * renders its final pass into that framebuffer.
-     * <p>
-     * ⭐⭐ CONFIRMED BY A CLEAN A/B, NOT REASONED: with the pack enabled mid-session the view came out grossly
-     * overexposed the moment a post effect was requested; launching with the SAME pack already on reported
-     * {@code mrtAttached=false} and rendered correctly. Two runs, one variable.
-     * <p>
-     * ⚠ Only the TRANSITION does work. Steady state is a single boolean compare, so this is safe to call every frame.
+     * Attaches or detaches the aux attachments when the shader-pack state changes mid-session (otherwise they'd stay
+     * under Iris and overexpose the image). Cheap when nothing changed; called once per level pass.
      */
     public static void reconcileForShaderPackState() {
         var packActive = BLibIrisCompat.isShaderPackActive();
         var wanted = !BLibPostEffectRegistry.ALL.isEmpty();
 
-        // ⭐⭐⭐ NOTHING REGISTERED MEANS NOTHING ATTACHED. This is not an optimisation, it is a correctness fix.
-        // A user running BLib alongside a mod that registers NO post effect still had all six auxiliary attachments
-        // bolted onto the main render target, purely because BLib was present — and `forceAuxWritesOffForFrame` then
-        // issued glColorMaski on GLOBAL state, masking colour writes on draw buffers 1-6 for the shader pack's own
-        // gbuffer and composite passes. Result: a grossly overexposed view for someone whose installed mods could not
-        // have used those attachments for anything.
-        //
-        // ⚠ THIS CANNOT BE DECIDED IN MainTarget.createFrameBuffer, WHICH IS WHERE ATTACHING USED TO BE DECIDED:
-        // that runs at WINDOW CREATION, before mods have registered anything, so the answer there is always "no". It
-        // has to be re-asked per frame, which is exactly what this reconcile already does for the shader-pack state.
+        // Nothing registered means nothing attached. Otherwise BLib alone would put six attachments on the main target
+        // and forceAuxWritesOffForFrame would mask draw buffers 1-6 for a shader pack's own passes. This can't be
+        // decided in MainTarget.createFrameBuffer, which runs before mods register anything, so it is re-asked here
+        // each frame.
         if (!wanted) {
             if (attached) {
                 detachFromMainTarget();
@@ -443,26 +379,12 @@ public final class BLibMainTargetMRT {
             return;
         }
 
-        // ⚠⚠ COMPARE AGAINST THE ACTUAL ATTACHMENT STATE, NOT A REMEMBERED FLAG. The first version tracked only
-        // the previous pack state, so on the very first frame of a session with NO pack it still ran a full
-        // detach-and-reattach — destroying and recreating all six textures for no reason.
-        //
-        // ⚠⚠⚠ THAT CHURN GIVES THE TEXTURES NEW GL IDS, AND BLibTerrainMaskFixup BUILDS A SCRATCH FRAMEBUFFER
-        // AROUND THE OLD ONES. Recreate them underneath it and it reads and writes deleted textures, so the
-        // classification it produces is garbage — which on screen looks like every entity lighting up at once. That
-        // path runs ONLY with Sodium and no shader pack, which is exactly where the fault appeared, and it is the sole
-        // behavioural difference this work introduced into the no-pack path.
-        //
-        // Asking "is the state already what it should be" instead of "did the flag change" makes the no-pack startup a
-        // no-op again, and still catches every genuine mid-session toggle.
+        // Compare against the actual attachment state, not a remembered flag. A needless detach/reattach gives the
+        // textures new GL ids under BLibTerrainMaskFixup's scratch framebuffer, which would then use deleted textures.
         var alreadyCorrect = packActive ? !attached : (attached && attachedToMainTarget);
 
-        // Oct 10 - "ATTACHED" MUST MEAN ATTACHED TO THE MAIN TARGET THAT EXISTS NOW. [tester] launching with shaders
-        // OFF works; turning a pack on and then OFF again mid-session leaves the vision broken - mobs in the wrong
-        // categories and their outlines smeared across the screen as trails, i.e. the mask no longer cleared and
-        // written each frame where the vision reads it. Switching a pack off can rebuild the main render target after
-        // this class has re-attached to it, and the flags above then still say "attached" to a framebuffer that is no
-        // longer the one being drawn. Two integer compares per frame catch that and re-attach.
+        // Attached must mean attached to the main target that exists now: switching a pack off can rebuild the main
+        // render target after this class re-attached, leaving the flags pointing at a framebuffer no longer drawn.
         if (alreadyCorrect && !packActive && !mainTargetStillMatches()) {
             BLib.LOGGER.info(
                 "[BLib] Main render target changed under the auxiliary attachments (framebuffer {} {}x{}); re-attaching.",
@@ -489,11 +411,8 @@ public final class BLibMainTargetMRT {
 
         lastKnownShaderPackActive = packActive;
 
-        // Oct 10 - a pack switching on or off swaps which shader programs draw the entities (and Iris deletes and
-        // creates programs as it does), so every per-program uniform location BLib looked up so far is suspect.
-        // [maskProbe] after switching a pack off: entities still stamped (category 255) but the background-lane value
-        // that tells each vision mode to hide a mob stayed 0 for every mob - cows showed in EM, cold xenos in thermal.
-        // Look the locations up again from scratch on every transition; it costs one lookup per shader.
+        // A pack switching on or off swaps (and deletes and creates) the programs that draw entities, so every cached
+        // uniform location is suspect. Look them up again; it costs one lookup per shader.
         BLibGbufferUniforms.clearProgramCaches();
 
         if (packActive) {
@@ -508,10 +427,9 @@ public final class BLibMainTargetMRT {
     /**
      * Takes the auxiliary attachments back off the main target and restores a single-draw-buffer configuration.
      * <p>
-     * ⚠⚠ {@link #destroy()} ALONE IS NOT ENOUGH AND THAT IS THE WHOLE POINT. It releases the textures, but the
-     * framebuffer's draw-buffer list still names attachments 1-6 — and a draw buffer pointing at nothing is exactly the
-     * undefined-write situation that has already cost this renderer several days under Sodium. The attachment points
-     * are cleared explicitly and the draw-buffer list is put back to attachment 0 alone, before the textures go.
+     * {@link #destroy()} alone isn't enough: it releases the textures but the draw-buffer list would still name
+     * attachments 1-6, and a draw buffer pointing at nothing means undefined writes. So the attachment points are
+     * cleared and the draw-buffer list reset to attachment 0 before the textures go.
      */
     private static void detachFromMainTarget() {
         if (attachedFrameBufferId != -1) {
@@ -547,7 +465,7 @@ public final class BLibMainTargetMRT {
         BLib.LOGGER.info("[BLib] Shader pack enabled; auxiliary attachments detached from the main render target.");
     }
 
-    /** Oct 10 - {@return whether the attachments are on the CURRENT main target, at its current size} */
+    /** {@return whether the attachments are on the current main target, at its current size} */
     private static boolean mainTargetStillMatches() {
         var mainTarget = Minecraft.getInstance().getMainRenderTarget();
 
@@ -560,7 +478,7 @@ public final class BLibMainTargetMRT {
             && height == mainTarget.viewHeight;
     }
 
-    /** The mirror of {@link #detachFromMainTarget()}, for a pack being switched back OFF mid-session. */
+    /** The mirror of {@link #detachFromMainTarget()}, for a pack being switched back off mid-session. */
     private static void reattachToMainTarget() {
         var mainTarget = Minecraft.getInstance().getMainRenderTarget();
 

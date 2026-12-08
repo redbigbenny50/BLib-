@@ -9,7 +9,7 @@ import java.util.Set;
 /**
  * Process-wide registry of resolved item-renderer configs, populated by {@link BLibItemRendererConfigLoader} on every
  * client resource reload. Renderers query it per-frame via {@link #getOrNull} so reloads propagate without re-creating
- * renderer instances. The replace is atomic — readers always see a fully-resolved snapshot.
+ * renderer instances. The replace is atomic - readers always see a fully-resolved snapshot.
  */
 public final class BLibItemRendererConfigs {
 

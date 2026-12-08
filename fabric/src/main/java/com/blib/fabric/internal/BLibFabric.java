@@ -18,7 +18,7 @@ public class BLibFabric implements ModInitializer {
         FabricAzureLibMod.onInitialize();
         BLib.initialize();
 
-        // ⭐ Nov 4 - breaking a covered pipe or cable takes the facade cover off and leaves the pipe (returning false
+        // Breaking a covered pipe or cable takes the facade cover off and leaves the pipe (returning false
         // cancels the break; Fabric resends the block to the client).
         net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register(
             (level, player, pos, state, blockEntity) -> !com.blib.api.common.block.v1.facade.FacadeCover.tryBreakCover(
@@ -33,7 +33,7 @@ public class BLibFabric implements ModInitializer {
                 return InteractionResult.FAIL;
             }
 
-            // ⭐ Dec 1 - a plastic facade (or a disguise block) on ANOTHER mod's pipe or cable, before the pipe's own
+            // A plastic facade (or a disguise block) on another mod's pipe or cable, before the pipe's own
             // right-click. Spectators never build.
             if (!player.isSpectator()) {
                 var cover = com.blib.api.common.block.v1.facade.ExternalFacadeCovers.onUse(player, level, hand, hitResult);

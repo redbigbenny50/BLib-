@@ -27,7 +27,7 @@ public class BLibAction<T> extends DelegatingAction<T> {
         this.interruptible = interruptible;
     }
 
-    /** Profiler v3: this action's label in /blib perf, built once. */
+    /** This action's label in /blib perf, built once. */
     private String perfLabel;
 
     private String perfLabel() {
@@ -42,9 +42,8 @@ public class BLibAction<T> extends DelegatingAction<T> {
     }
 
     /*
-     * Oct 5 - profiler v3: each BLib action's perform/onStart/onFinish is timed and charged to its actor under the
-     * action's name, so /blib perf can say which action the AI column is spent in. Nothing is recorded, and only one
-     * static read is spent, while no session runs.
+     * Each BLib action's perform/onStart/onFinish is timed and charged to its actor under the action's name, so /blib
+     * perf can say which action the AI time is spent in. While no session runs this costs one static read.
      */
 
     @Override
@@ -119,17 +118,8 @@ public class BLibAction<T> extends DelegatingAction<T> {
     }
 
     /**
-     * Whether a plan built on this action may be thrown away so a competing plan can run.
-     * <p>
-     * <b>Why this exists.</b> {@code ActionMaskPlanResolver} refuses any incoming plan that shares a mask with the
-     * running one, with no notion of priority - and in practice EVERY movement action shares the MOVE mask. An actor
-     * that is idly wandering therefore cannot start hauling, building or fighting until its wander finishes on its own,
-     * which reads in game as workers standing around ignoring their jobs.
-     * </p>
-     * <p>
-     * Marking the idle behaviour interruptible lets real work displace it. Default is {@code false}, so nothing already
-     * written changes behaviour: an action must opt IN to being interrupted.
-     * </p>
+     * Whether a plan of this action may be dropped for real work. {@code ActionMaskPlanResolver} otherwise rejects any
+     * plan sharing a mask, and every move action shares MOVE, so idle wandering would block jobs. Default false.
      */
     public boolean isInterruptible() {
         return interruptible;
@@ -150,7 +140,7 @@ public class BLibAction<T> extends DelegatingAction<T> {
          * Marks this action as one that may be abandoned mid-plan so a competing plan can take its masks.
          * <p>
          * Reserve it for filler behaviour - idling, wandering, looking around. An action that is part-way through
-         * something with state attached (carrying an egg, mid-transition) must NOT be interruptible, or the plan can be
+         * something with state attached (carrying an egg, mid-transition) must not be interruptible, or the plan can be
          * dropped between the pick-up and the put-down.
          * </p>
          */

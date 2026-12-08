@@ -71,7 +71,6 @@ public class DataContainer implements NBTSerializable {
             }
 
             if (key.streamCodec().isSome()) {
-                //
                 dirtyKeys.add(key);
             }
         }
@@ -88,7 +87,7 @@ public class DataContainer implements NBTSerializable {
         @SuppressWarnings("unchecked")
         var dataSyncKey = (DataSyncKey<Object>) dataSyncKeyHolder.value();
 
-        // TODO: unwrap is terrible here.
+        // TODO: avoid unwrap here.
         var codec = dataSyncKey.streamCodec().unwrap();
 
         var byteBuf = Unpooled.wrappedBuffer(rawData);
@@ -96,7 +95,6 @@ public class DataContainer implements NBTSerializable {
 
         var value = codec.decode(BLibCodecs.Schema.BYTE_BUF, friendlyByteBuf);
 
-        // 5. Store the value
         set(dataSyncKey, value);
     }
 

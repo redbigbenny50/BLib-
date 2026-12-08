@@ -13,13 +13,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Client-only visual description of a detachable limb. The structural counterpart is {@link LimbDefinition} (server-
- * authoritative). The two halves are paired by {@link LimbDefinition#id()} — a typo on either side leaves the limb
- * either logically present with no visuals (renderer skips) or visually defined but never spawned (dead data).
- * <p>
- * Loaded from {@code assets/<ns>/blib_limb_visuals/<entity_path>.json} by {@code LimbVisualsLoader}. The Java
- * {@link LimbDefinition.Builder} also writes here for in-code limb registrations; JSON entries override Java entries by
- * limb id (tier-2 over tier-1) inside {@link LimbVisualsRegistry}.
+ * Client-side visuals of a detachable limb, paired with its {@link LimbDefinition} by id (a mismatch leaves the limb
+ * invisible or never spawned). Loaded from {@code assets/<ns>/blib_limb_visuals/<entity_path>.json}, overriding Java
+ * entries by limb id.
  */
 public record LimbVisuals(
     String rootBoneName,

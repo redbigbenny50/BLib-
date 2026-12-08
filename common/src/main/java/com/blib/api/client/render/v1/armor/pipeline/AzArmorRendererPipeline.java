@@ -91,13 +91,9 @@ public class AzArmorRendererPipeline extends AzRendererPipeline<UUID, ItemStack>
         scaleModelForRender(context, scaleWidth, scaleHeight, isReRender);
         scaleBoneWithModelPart(armorContext, boneContext, isReRender);
 
-        // ⚠⚠⚠ Aug 28 — THE MISSING-HELMET BUG. The old condition skipped the per-slot visibility dance for any
-        // wearer with an az animator ATTACHED — meant as "az mobs manage their own armour bones", but written as
-        // "anyone an animator ever touched". The moment anything attached an animator to a PLAYER (cloak, mask,
-        // any az item system), that player's armour choreography stopped running for good: every model copy froze
-        // in whatever bone state it last held — deterministically per stack, surviving restarts — which is exactly
-        // the "pred mask never renders while the other pieces do" report. Players ALWAYS get the humanoid slot
-        // dance; az-animated non-players keep the skip.
+        // Az-animated mobs manage their own armour bones, so they skip per-slot visibility. Players always get it,
+        // even with an animator attached (a cloak or mask item can attach one); otherwise their armour bones freeze in
+        // whatever visibility they last had and pieces go missing.
         if (
             context().currentEntity() instanceof net.minecraft.world.entity.player.Player
                 || AzAnimatorAccessor.getOrNull(context().currentEntity()) == null

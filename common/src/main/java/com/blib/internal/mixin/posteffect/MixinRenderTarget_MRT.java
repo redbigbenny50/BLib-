@@ -11,13 +11,9 @@ import com.blib.internal.client.posteffect.BLibIrisCompat;
 import com.blib.internal.client.posteffect.BLibMainTargetMRT;
 
 /**
- * Picks up the resize path: when {@link RenderTarget#createBuffers(int, int, boolean)} runs on a {@link MainTarget}
- * instance (which happens during window resize, since {@code MainTarget} doesn't override {@code createBuffers}),
- * re-allocate the MRT auxiliary attachments. {@code destroyBuffers} similarly cleans up our auxiliaries so resize
- * doesn't leak GL textures.
- * <p>
- * {@code instanceof MainTarget} guards against firing on the framework's own ping-pong targets and any other non-main
- * render targets in the JVM (entity outline, particle target, etc.).
+ * Re-allocates the MRT auxiliary attachments when a {@link MainTarget} resizes, and frees them in
+ * {@code destroyBuffers} so resizing doesn't leak textures. The {@code instanceof MainTarget} check skips every other
+ * render target.
  */
 @Mixin(RenderTarget.class)
 public abstract class MixinRenderTarget_MRT {
@@ -60,16 +56,13 @@ public abstract class MixinRenderTarget_MRT {
         var self = (RenderTarget) (Object) this;
 
         if (self instanceof MainTarget) {
-            // ⚠⚠ ORDER AND BINDING BOTH MATTER. glDrawBuffers and glClearBufferfv act on the DRAW framebuffer, and
-            // glClearBufferfv clears the Nth DRAW BUFFER — so the draw-buffer mapping has to be in place, on the
-            // right framebuffer, before the clear runs. clearAuxiliaryAttachments now binds the MainTarget itself and
-            // restores the previous binding, so this pair no longer depends on what vanilla happened to leave bound.
+            // Order and binding both matter: glDrawBuffers and glClearBufferfv act on the draw framebuffer, and
+            // glClearBufferfv clears the Nth draw buffer, so the mapping must be in place on the right framebuffer
+            // first. clearAuxiliaryAttachments binds the MainTarget itself and restores the previous binding.
             BLibMainTargetMRT.clearAuxiliaryAttachments();
 
-            // ⚠ AND AGAIN AFTERWARDS, against the framebuffer vanilla has bound right now. The call inside the clear
-            // runs while the MainTarget is bound EXPLICITLY and then restores the previous binding; this one restores
-            // the draw-buffer mapping in whatever state the rest of the frame expects. Cheap, and dropping it was a
-            // regression risk I do not want to take on a live bug.
+            // Then restore the draw-buffer mapping on whatever framebuffer vanilla has bound now, so the rest of the
+            // frame sees the state it expects. Cheap; keep it.
             BLibMainTargetMRT.restoreDrawBuffers();
         }
     }

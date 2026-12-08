@@ -11,9 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.blib.internal.facade.FacadeCoverLights;
 
 /**
- * Dec 6 - a pipe or cable wearing a cover disguised as a light block gives off that block's light. The engine reads a
- * block's light from its state alone; this adds the cover's, which lives beside the block. See
- * {@link FacadeCoverLights}. Runs on the lighting thread.
+ * A pipe or cable wearing a cover disguised as a light block gives off that block's light. The engine reads a block's
+ * light from its state alone; this adds the cover's, which lives beside the block. See {@link FacadeCoverLights}. Runs
+ * on the lighting thread.
  */
 @Mixin(BlockLightEngine.class)
 public abstract class MixinBlockLightEngine_FacadeCoverLight {

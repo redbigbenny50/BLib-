@@ -16,38 +16,10 @@ import com.blib.api.client.render.v1.item.pipeline.AzItemRendererPipeline;
 import com.blib.api.client.render.v1.item.pipeline.AzItemRendererPipelineContext;
 
 /**
- * Renders a single named bone subtree of an existing geo model as an item — designed for cases where you want to reuse
- * a mob's geo head (or arm, or some other subtree) as a held item without forking the JSON.
- * <p>
- * Configuration comes from a {@link BLibGeoBoneItemRendererConfig}. The renderer:
- * <ul>
- * <li>Loads the config's geo model and texture through the standard AzureLib item pipeline.</li>
- * <li>Walks <em>only</em> the configured target bone's subtree, via a {@link BLibGeoBoneItemModelRenderer} that
- * overrides the default top-level-bones walk. The ancestor chain (root → … → target) is never traversed, so its
- * bind-pose translations don't compose into the matrix stack — your tuned transforms become invariant to anything
- * modelers do above the target bone (waist height, chest width, neck length, etc.). Only the target bone's own bind
- * pose still flows through.</li>
- * <li>Freezes animation in every {@link net.minecraft.world.item.ItemDisplayContext} so the bone stays at bind pose —
- * there's no entity tick to drive an animator anyway.</li>
- * <li>Anchors the bone's authored {@code pivot} to the pose-stack origin. The bone walk's bind transform
- * {@code T(+pivot)·R·S·T(-pivot)} is rotation-around-pivot in BLib coords, which leaves the pivot point invariant; this
- * renderer pre-translates by {@code -pivot/16} after the user transform so the pivot lands at pose-stack origin (=
- * player's hand for {@code FIRST/THIRD_PERSON_*_HAND}, gui slot center for {@code GUI}, item-frame center for
- * {@code FIXED}, etc.) when the user transform is identity. Cubes and descendant bones render at their authored offsets
- * from that pivot, so the subtree looks identical to how it appears in the source model.</li>
- * <li>Applies the user's {@link BLibTransform} <em>before</em> the pivot anchor, so a non-zero
- * {@link BLibTransform#translation()} shifts where the bone pivot lands and a non-zero
- * {@link BLibTransform#rotation()}/{@link BLibTransform#scale()} sweeps the entire bone subtree around the pivot.
- * {@link BLibTransform#pivot()} is a manual nudge — an offset added to the bone's authored pivot when the user wants
- * the rotation center somewhere other than the bone pivot itself.</li>
- * <li>Applies the config's {@link BLibItemTransforms} (or {@link BLibGeoBoneItemRendererConfig#blockingTransforms()}
- * when {@link BLibGeoBoneItemRendererConfig#isBlocking()} returns true) before bone rendering, letting you position the
- * bone differently per render context.</li>
- * </ul>
- * <p>
- * Register one instance per shield item via the loader's normal item-renderer hook
- * ({@code BuiltinItemRendererRegistry.register} on Fabric, {@code IClientItemExtensions.getCustomRenderer} on
- * NeoForge), as you would any other {@link AzItemRenderer} subclass.
+ * Renders one named bone subtree of an existing geo model as an item, such as a mob's head as a shield. Only the target
+ * subtree is walked, so changes above it don't move the item. Animation is frozen at bind pose and the bone's pivot is
+ * anchored to the pose-stack origin, after the context's {@link BLibTransform}. Register it like any
+ * {@link AzItemRenderer}.
  */
 public class BLibGeoBoneItemRenderer extends AzItemRenderer {
 
@@ -102,7 +74,7 @@ public class BLibGeoBoneItemRenderer extends AzItemRenderer {
         if (transform == null) {
             // Cascade: blocking is treated as a per-context override layered on top of idle. Any context the
             // user didn't explicitly set on the blocking transforms falls through to idle, instead of snapping
-            // to IDENTITY (which would yank the item to model origin during a block, the previous behavior).
+            // to IDENTITY (which would yank the item to model origin during a block).
             transform = config.idleTransforms().get(displayContext);
         }
 
@@ -137,13 +109,9 @@ public class BLibGeoBoneItemRenderer extends AzItemRenderer {
         var pivot = bonePivotInPoseFrame(context.bakedModel(), config.boneName());
         var poseStack = itemContext.poseStack();
 
-        // Compose `pose = T(translation) · T(user.pivot) · R · S · T(-user.pivot) · T(-bone.pivot/16)`.
-        // The trailing `T(-bone.pivot/16)` is the anchor — combined with the bone walk's bind transform
-        // `T(+pivot) · R_bone · S_bone · T(-pivot)` the two `T(±pivot/16)` translations cancel, leaving the
-        // bone's pivot point landed at the user-transformed pose-stack origin. With identity user transform
-        // that's the hand / gui slot / item-frame center; with non-zero translation the pivot moves with it
-        // regardless of user rotation/scale (rotation/scale operates around the pivot, not the model origin,
-        // because we anchor *after* the rotation/scale on the matrix stack).
+        // pose = T(translation) T(user.pivot) R S T(-user.pivot) T(-bone.pivot/16). The last term cancels the bind
+        // transform's
+        // pivot, so the bone's pivot lands on the user-transformed origin and rotation/scale act around it.
         transform.apply(poseStack);
         poseStack.translate(-pivot.x, -pivot.y, -pivot.z);
     }

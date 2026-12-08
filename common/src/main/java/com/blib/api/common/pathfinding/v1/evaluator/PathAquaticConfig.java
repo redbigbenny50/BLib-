@@ -1,25 +1,9 @@
 package com.blib.api.common.pathfinding.v1.evaluator;
 
 /**
- * How a mob lives in water (and, for nether creatures, lava): Nov 10.
- * <p>
- * [stated] the aquamorph is "a fully aquatic species ... it can follow prey onto land and if forced walk on its arms
- * and drag its tail but it will only go so far before turning back around"; the nauticomorph "will be able to fully
- * transverse land and sea"; and the nether strains "should treat lava the same as water". BLib's ordinary water pathing
- * is built for a land mob crossing water. This config turns the water into a home:
- * </p>
- * <ul>
- * <li>{@link Mode#AQUATIC} - full 3D swimming (diagonals up and down as well as across), a preferred depth below the
- * surface and an optional preferred level, and a LAND LEASH: a route may run at most {@link #maxLandDistance} blocks
- * out of the fluid. Land should also cost it far more than water in the evaluator's terrain costs.</li>
- * <li>{@link Mode#AMPHIBIOUS} - full 3D swimming, land and water alike, no leash.</li>
- * <li>{@link Mode#NONE} - BLib's ordinary swimmer, as before.</li>
- * </ul>
- * <p>
- * {@link #swimsInLava} is separate from the mode: with it, lava is a swim fluid exactly like water for this mob - the
- * planner swims through it and the movement swims in it instead of sinking. Such a mob's navigator must also use
- * {@code TerrainClassifiers.GROUND_AND_SWIM_FLUIDS} so its start and goal in lava classify as swimming.
- * </p>
+ * How a mob lives in water: {@link Mode#AQUATIC} swims in 3D with a land leash, {@link Mode#AMPHIBIOUS} swims in 3D
+ * freely, {@link Mode#NONE} is an ordinary swimmer. With {@link #swimsInLava} the navigator must use
+ * {@code TerrainClassifiers.GROUND_AND_SWIM_FLUIDS}.
  *
  * @param mode            how much this mob belongs in the water
  * @param swimsInLava     whether lava is a swim fluid for this mob

@@ -4,13 +4,9 @@ import com.blib.internal.common.molang.MolangQueryContext;
 import com.blib.internal.common.molang.math.IValue;
 
 /**
- * {@code entity->expression}: evaluates {@code expression} as if animating the entity on the left, so its queries (and,
- * where the context supports it, its {@code variable.*} values) read that entity: {@code t.pig->q.health}.
- * <p>
- * The left side must evaluate to an entity reference the current {@link MolangQueryContext} accepts (see
- * {@link MolangQueryContext#pushEntity}). Anything else, including a stale or removed entity, gives 0 without
- * evaluating the right side, as in Bedrock.
- * </p>
+ * {@code entity->expression}: evaluates the right side as if animating the entity on the left
+ * ({@code t.pig->q.health}). If the left side is not an entity the current {@link MolangQueryContext} accepts (see
+ * {@link MolangQueryContext#pushEntity}), including a removed one, it gives 0 without evaluating the right side.
  */
 public final class MolangArrow implements MolangObjectValue {
 

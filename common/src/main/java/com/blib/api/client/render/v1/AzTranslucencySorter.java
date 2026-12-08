@@ -18,35 +18,10 @@ import java.util.function.Predicate;
 import com.blib.api.client.render.v1.layer.AzRenderLayer;
 
 /**
- * Sorts all of one animatable's translucent geometry back to front, across every pass that draws it: the model, its
- * render layers, re-renders and bones with their own render type.
- * <p>
- * Vanilla already sorts quads inside each translucent batch, but each pass is its own batch and batches are drawn in
- * the order they were submitted. So when an animatable draws translucent geometry in more than one pass (a translucent
- * shell layer over a translucent body, say), whichever pass is drawn first wins: it writes depth, and translucent
- * geometry behind it from a later pass is hidden instead of blended. This sorter sits between the pipeline and the real
- * {@link MultiBufferSource} for the duration of one render, captures the quads of every render type matching its filter
- * instead of drawing them, then replays them all at the end, farthest first, switching render type only where needed.
- * <p>
- * Render types that don't match the filter (solid and cutout geometry, glints, outlines) go straight through and draw
- * as usual, before the sorted translucent geometry.
- * <p>
- * Layers can opt out with {@link AzRenderLayer#sortsTranslucency()}: their translucent geometry is still held back, but
- * drawn in submission order after the sorted geometry, as it is today. Overlays drawn on top of the same surfaces (glow
- * masks, for example) should opt out, since sorting coplanar quads from two passes interleaves them and costs a draw
- * call per switch.
- * <p>
- * Limits:
- * <ul>
- * <li>This orders one animatable's geometry. Separate entities still draw in the order the game renders them.</li>
- * <li>Render types backed by one of the game's fixed buffers draw at the end of the frame regardless of submission
- * order, so their position in the sorted order can't be honored. Entity translucent render types use the shared
- * buffer.</li>
- * <li>Geometry written straight to a {@link VertexConsumer} handed to the pipeline (items and armor pass their own,
- * with glint) bypasses the sorter; only what is requested from the buffer source is sorted.</li>
- * </ul>
- * One instance per pipeline, reused every render; capturing allocates nothing once its buffers have grown. Render
- * thread only.
+ * Sorts one animatable's translucent geometry back to front across every pass (model, layers, re-renders), since
+ * vanilla only sorts within a batch. Captures matching render types and replays them farthest first; others pass
+ * straight through. Layers can opt out with {@link AzRenderLayer#sortsTranslucency()}. Geometry written to a handed-in
+ * {@link VertexConsumer} bypasses it. Render thread only.
  */
 public final class AzTranslucencySorter implements MultiBufferSource {
 

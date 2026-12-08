@@ -17,17 +17,9 @@ import com.blib.internal.client.animation.dispatch.command.stage.AzAnimationStag
 import com.blib.internal.client.animation.property.AzAnimationStageProperties;
 
 /**
- * A reusable chain of animations with optional timed events - ported from BLib 3.1.13 and adapted to BLib's tracks.
- * <p>
- * Stages are added with {@link #play}, {@link #loop}, {@link #hold} or {@link #then(String, AzPlayBehavior)}, chain
- * style ({@code AzSequence.create().play("a").loop("b")}) or builder style ({@code AzSequence.builder()...build()}).
- * Adding a stage after a looping, holding or freezing stage throws, because that stage could never play. Events
- * ({@link #event}) are counted in ticks from the start of the sequence and delivered by {@link AzSequencePlayer}.
- * <p>
- * Instances are immutable: every method returns a new sequence.
- * <p>
- * Note (as in BLib): event ticks are not scaled by animation speed, and the track's transition length is added before
- * each stage on the client; allow for both when lining events up with keyframes.
+ * An immutable, reusable chain of animation stages with optional timed events. Adding a stage after a looping, holding
+ * or freezing stage throws. Event ticks count from the sequence start, ignore animation speed and don't include the
+ * transition the client adds before each stage.
  */
 public final class AzSequence {
 
@@ -293,7 +285,7 @@ public final class AzSequence {
                 ensureNotAfterFinalStage(other.stages.getFirst().name());
             }
 
-            // AzureLib 3.2.2 (ported Oct 31) - anchored events move with their stage; tick events by the offset.
+            // Anchored events move with their stage; tick events by the offset.
             var stageOffset = stages.size();
             stages.addAll(other.stages);
             other.events.forEach(event -> events.add(event.shifted(stageOffset, offsetTicks)));
@@ -352,8 +344,8 @@ public final class AzSequence {
         }
 
         /**
-         * AzureLib 3.2.2 (ported Oct 31) - a stage that plays until {@code freezeTick} (animation ticks) and holds that
-         * pose. Like {@code then(name, FREEZE_ON_FRAME, p -> p.withFreezeTickOffset(freezeTick))}.
+         * A stage that plays until {@code freezeTick} (animation ticks) and holds that pose. Like
+         * {@code then(name, FREEZE_ON_FRAME, p -> p.withFreezeTickOffset(freezeTick))}.
          *
          * @param animationName the animation to play
          * @param freezeTick    the tick on the animation's own timeline to freeze on; must be above 0
@@ -368,10 +360,10 @@ public final class AzSequence {
         }
 
         /**
-         * AzureLib 3.2.2 (ported Oct 31) - an event when the LAST stage added so far reaches {@code keyframeTick} on
-         * its own animation timeline (the tick Blockbench shows). Unlike {@link #event}, it follows playback speed,
-         * start offsets, transitions, repeats and earlier stages' lengths. Needs the animation lengths: on the client
-         * the player reads them from the animation file; on the server pass them in with {@link AzSequenceTiming}.
+         * An event when the last stage added so far reaches {@code keyframeTick} on its own animation timeline (the
+         * tick Blockbench shows). Unlike {@link #event}, it follows playback speed, start offsets, transitions, repeats
+         * and earlier stages' lengths. Needs the animation lengths: on the client the player reads them from the
+         * animation file; on the server pass them in with {@link AzSequenceTiming}.
          *
          * @param name         the event name
          * @param keyframeTick the tick on the stage animation's timeline
@@ -389,8 +381,7 @@ public final class AzSequence {
         }
 
         /**
-         * AzureLib 3.2.2 (ported Oct 31) - an event when the last stage added so far starts playing (after the
-         * transition into it).
+         * An event when the last stage added so far starts playing (after the transition into it).
          *
          * @param name the event name
          * @return this builder
@@ -402,8 +393,8 @@ public final class AzSequence {
         }
 
         /**
-         * AzureLib 3.2.2 (ported Oct 31) - an event when the last stage added so far finishes: after its last repeat,
-         * at its freeze point, or at the end of the first pass for looping, ping-pong and holding stages.
+         * An event when the last stage added so far finishes: after its last repeat, at its freeze point, or at the end
+         * of the first pass for looping, ping-pong and holding stages.
          *
          * @param name the event name
          * @return this builder

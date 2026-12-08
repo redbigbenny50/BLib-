@@ -38,8 +38,8 @@ public class BLibInventory {
             return codecSchema.getList(input).andThen(consumer -> {
                 var listBuilder = new ArrayList<ItemStack>();
 
-                // Dec 6 - an item whose mod was removed cannot be read. It is left out and the rest of the inventory
-                // is kept; before, one such item failed the whole inventory (a marine lost everything it carried).
+                // An item whose mod was removed cannot be read. It is left out and the rest of the inventory is
+                // kept, so one unreadable item never fails the whole inventory.
                 consumer.accept(element -> {
                     var result = BLibCodecs.ITEM_STACK.decode(codecSchema, element);
                     if (result.isOk()) {
@@ -348,29 +348,17 @@ public class BLibInventory {
     }
 
     /**
-     * The live stack in a slot, not a copy.
-     * <p>
-     * Container menus mutate the stack they are handed, growing and shrinking it in place before handing it back, so a
-     * defensive copy of the kind {@link Entry#copyItemStack()} and {@link #getSerializedItemStacks()} return would
-     * silently swallow those edits. Anything driving this inventory through a {@code Container} needs the real one.
-     * <p>
-     * A caller that mutates the returned stack MUST follow up with {@link #setItemStack(int, ItemStack)} for the same
-     * slot so the item index can be rebuilt. See that method for why.
+     * The live stack in a slot, not a copy, because container menus edit stacks in place. After changing it, call
+     * {@link #setItemStack(int, ItemStack)} for the slot so the item index is rebuilt.
      */
     public ItemStack getItemStack(int slotIndex) {
         return getEntryInSlot(slotIndex).itemStack;
     }
 
     /**
-     * Writes a stack directly into a slot, keeping the item index consistent.
-     * <p>
-     * That index is what {@link #hasItem}, {@link #selectEntries} and {@link #filterEntriesByItem} search, and it is
-     * therefore how every consumer of this class finds anything. A slot written without maintaining it becomes
-     * invisible: the stack is in the inventory and nothing can locate it.
-     * <p>
-     * The entry is purged from every item bucket before being re-filed, rather than evicted from the one named by its
-     * current stack. That is deliberate. A caller holding the live stack may have emptied it in place, and an emptied
-     * {@link ItemStack} reports its item as air, so it can no longer name the bucket it is actually filed under.
+     * Writes a stack into a slot and re-files it in the item index used by {@link #hasItem}, {@link #selectEntries} and
+     * {@link #filterEntriesByItem}. The entry is purged from every bucket first: a stack emptied in place reports air
+     * and can't name its old bucket.
      */
     public void setItemStack(int slotIndex, ItemStack newStack) {
         var entry = getEntryInSlot(slotIndex);
@@ -400,7 +388,6 @@ public class BLibInventory {
         // Store the old item before the stack potentially becomes air.
         var oldItem = stack.getItem();
 
-        // Shrink the stack.
         stack.shrink(amount);
 
         if (stack.isEmpty()) {
@@ -415,8 +402,7 @@ public class BLibInventory {
 
         if (!currentItemStack.isEmpty()) {
             var currentItem = currentItemStack.getItem();
-            // Remove entry from underneath current item in map. We do this preemptively just in case the item changes.
-            // Even if the item didn't change, the entry gets re-added later on in this method, so no big deal.
+            // Evict up front in case the item changes; the entry is re-filed below either way.
             evictEntryForItem(entry, currentItem);
         } else {
             emptyEntries.remove(entry);

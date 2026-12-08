@@ -6,13 +6,9 @@ import com.blib.internal.common.molang.MolangArray;
 import com.blib.internal.common.molang.math.IValue;
 
 /**
- * A reusable holder for one Molang runtime value: a number, or an object (a string, a {@link MolangArray} or an entity
- * reference). Nodes that need non-numeric operands own their slots, allocated once when the expression is compiled, so
- * evaluating strings, arrays and entity references allocates nothing and never boxes a number.
- * <p>
- * A node that reads an object out of a slot must {@link #clear()} it afterwards. Compiled trees are cached for the
- * lifetime of the resource reload, so a slot left holding an entity would keep that entity, and its level, alive.
- * </p>
+ * A reusable holder for one Molang value (number or object), allocated at compile time so evaluation never allocates.
+ * Readers must {@link #clear()} it after taking an object: compiled trees are cached, so a leftover entity would leak
+ * its level.
  */
 public final class MolangSlot {
 

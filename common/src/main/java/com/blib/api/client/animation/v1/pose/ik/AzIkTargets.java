@@ -64,14 +64,9 @@ public final class AzIkTargets {
     }
 
     /**
-     * Foot placement: keeps the effector's animated height above the ground, but measured from the ground actually
-     * under it instead of from the entity's feet, so feet step onto slopes, stairs and ledges. Searches straight down
-     * from {@code maxStepUp} blocks above the animated foot to {@code maxStepDown} blocks below it, and skips solving
-     * (leaving the leg as animated) when nothing is found or the entity is not on the ground.
-     * <p>
-     * Feet can only be lowered as far as the leg reaches; lowering the body to match is up to you (for example a pose
-     * modifier that translates the root bone by the lower foot's offset).
-     * </p>
+     * Foot placement: keeps the effector's animated height above the ground actually under it, searching from
+     * {@code maxStepUp} blocks above to {@code maxStepDown} below. Skips solving when nothing is found or the entity is
+     * airborne. Lowering the body to match is up to the caller.
      */
     public static <T extends Entity> AzIkTarget<T> ground(float maxStepUp, float maxStepDown) {
         return ground(maxStepUp, maxStepDown, AzEntityModelSpace.DEFAULT);

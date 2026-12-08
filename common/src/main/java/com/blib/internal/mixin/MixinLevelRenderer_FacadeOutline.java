@@ -15,12 +15,12 @@ import com.blib.api.common.block.v1.facade.FacadeBlock;
 import com.blib.api.common.block.v1.facade.FacadeGeometry;
 
 /**
- * Nov 7 - [stated] "when you look at them the outline isnt following the edges it has weird step like shapes".
+ * A facade's selection outline is drawn from its real edges (FacadeGeometry.outlineEdges) instead of its shape. A shape
+ * is made of boxes, so vanilla would trace a slope's collision staircase.
  * <p>
- * A facade's selection outline is drawn from its real edges (FacadeGeometry.outlineEdges) instead of its shape - a
- * shape is made of boxes, so vanilla traced a slope's collision staircase. Same look as vanilla otherwise: black at 40%
- * opacity, each line's normal its own direction, as LevelRenderer.renderShape draws them. Only the outline changes;
- * collision, picking and walking are untouched. Pipes and cables carrying a cover keep their own outline.
+ * Same look as vanilla otherwise: black at 40% opacity, each line's normal its own direction, as
+ * LevelRenderer.renderShape draws them. Only the outline changes; collision, picking and walking are untouched. Pipes
+ * and cables carrying a cover keep their own outline.
  * </p>
  */
 @Mixin(LevelRenderer.class)

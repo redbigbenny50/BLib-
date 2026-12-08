@@ -9,25 +9,10 @@ import com.blib.api.client.animation.v1.command.play_behavior.AzPlayBehaviors;
 import com.blib.internal.client.animation.dispatch.command.stage.AzAnimationStage;
 
 /**
- * When each stage of an {@link AzSequence} plays and when each of its events fires, in game ticks from the moment the
- * sequence is started, worked out from an {@link AzSequenceTiming}. This mirrors how the animation controller plays a
- * sequence:
- * <ul>
- * <li>Every stage starts with a transition of {@code transitionLength / speed} ticks (the controller's transition timer
- * runs at playback speed), blending from the current pose to the stage's first pose.</li>
- * <li>The animation then plays from its start tick offset to its end at {@code speed} animation ticks per game tick. A
- * repeating stage plays {@code repeatXTimes} times back to back, without transitions in between.</li>
- * <li>Looping, ping-pong and holding stages never finish; a freezing stage stops at its freeze point. Nothing after
- * them can be reached.</li>
- * </ul>
- * Each stage uses its own speed, transition length, start offset, repeat count, freeze point and direction when it set
- * one, otherwise the timing's (controller's) value. Stages played "as authored" are timed as play-once stages, since
- * the server can't read the animation file to know better; give a stage an explicit behavior if events after it depend
- * on it repeating or freezing.
- * <p>
- * Changes made to the controller while the sequence runs (another command changing the speed, say) aren't visible here,
- * and the client only starts the sequence once the command packet arrives, so expect a tick of slack in either
- * direction.
+ * When each stage of an {@link AzSequence} plays and each event fires, in game ticks from the start, worked out from an
+ * {@link AzSequenceTiming} the same way the controller plays it. Looping, holding and freezing stages end the timeline;
+ * "as authored" stages are timed as play-once because the server can't read the animation file. Expect about a tick of
+ * slack, since the client starts only when the packet arrives.
  */
 public final class AzSequenceTimeline {
 

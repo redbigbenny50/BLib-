@@ -136,7 +136,7 @@ public abstract class BezierEasing implements AzEasingType {
 
     /**
      * Builds a {@link CubicBezierCurve} using reusable control-point {@link Vector2d} instances. The returned
-     * {@code CubicBezierCurve} is a record holding references to these fields — it must not be stored beyond the
+     * {@code CubicBezierCurve} is a record holding references to these fields, so it must not be stored beyond the
      * current {@link #apply} call.
      */
     private CubicBezierCurve buildBezierCurve(

@@ -31,22 +31,10 @@ import com.blib.mod.common.network.packet.S2CBloodWeaponPayload;
 import com.blib.mod.common.registry.init.BLibSoundEvents;
 
 /**
- * Nov 26 - the player's side of advanced blood: everything is drawn here, from the one hit packet the server sends.
- * <ul>
- * <li>A hit throws droplets ({@link BloodDropParticle}) shaped by how it was dealt.</li>
- * <li>Where they land they become stains ({@link StainStore}): round splats, streaks where they glanced, runs down
- * walls, drips from ceilings, and pools where drops keep landing.</li>
- * <li>Wounded mobs leave trails and, dying, pools ({@link Bleeding}); feet that step in blood leave prints
- * ({@link Footprints}); the weapon that struck gets bloody ({@link WeaponBlood}); a hurt player sees red at the edges
- * ({@link BloodVignette}).</li>
- * </ul>
- * All of it stops, and everything is cleared, the moment the server turns the advancedBlood game rule off.
- * <p>
- * Dec 6 - what bled arrives as a {@link BloodRecord}, the note the server also keeps. A hit seen live throws its drops
- * as before; a note for something this player missed ({@link BloodReplay}) has each drop's flight worked out at once
- * ({@link BloodTrace}) and its stain laid down at its real age - so blood is the same for everyone and is still there
- * after logging back in. Both go through the same {@link #spray} and {@link #land}.
- * </p>
+ * The client side of advanced blood: droplets, stains, trails, footprints, weapon blood and the vignette, all drawn
+ * from the server's hit packet, and all cleared when the advancedBlood game rule turns off. Missed hits arrive as
+ * {@link BloodRecord}s via {@link BloodReplay} and are laid at their real age, so blood matches for everyone. Live and
+ * replayed hits share {@link #spray} and {@link #land}.
  */
 public final class BloodClient {
 
@@ -57,8 +45,8 @@ public final class BloodClient {
     private static boolean enabled;
 
     /**
-     * The world the stains belong to. Held weakly: a plain reference kept the whole last world (its chunks and
-     * entities) in memory for as long as the player sat in the menus after leaving it.
+     * The world the stains belong to. Held weakly so the last world (its chunks and entities) is not kept in memory
+     * while the player sits in the menus after leaving it.
      */
     private static java.lang.ref.WeakReference<Level> lastLevel = new java.lang.ref.WeakReference<>(null);
 
@@ -68,7 +56,7 @@ public final class BloodClient {
     /** Whether Cruor (the blood mod this is based on) is installed alongside, checked once. */
     private static @Nullable Boolean cruorLoaded;
 
-    /** Dec 6 - whether Hematic (another blood mod) is installed alongside, checked with Cruor. */
+    /** Whether Hematic (another blood mod) is installed alongside, checked with Cruor. */
     private static boolean hematicLoaded;
 
     private static long lastSplatSound;
@@ -82,14 +70,14 @@ public final class BloodClient {
         return enabled;
     }
 
-    /** Dec 6 - whether blood is drawn for this player: the server has it on and they have not hidden it. */
+    /** Whether blood is drawn for this player: the server has it on and they have not hidden it. */
     public static boolean shows() {
         return enabled && !BloodConfig.hidden;
     }
 
     /**
-     * Dec 6 - the hide-blood key: turns all blood off, or back on, for this player only. Nothing is thrown away: what
-     * bleeds while it is hidden waits and is shown when blood comes back.
+     * The hide-blood key: turns all blood off, or back on, for this player only. Nothing is thrown away: what bleeds
+     * while it is hidden waits and is shown when blood comes back.
      */
     public static void toggleHidden() {
         BloodConfig.ensureLoaded();
@@ -113,16 +101,8 @@ public final class BloodClient {
     }
 
     /**
-     * True when another blood mod is installed too (Cruor, Hematic) and this player's config leaves hit blood to it.
-     * Each of them draws its own blood on every hit from its own packets, so with ours on as well every hit would spray
-     * twice, stain twice, coat the weapon twice and flash two vignettes. Deferring stops only BLib's hit effects; pools
-     * other mods place on purpose (avp_alien's acid puddles), which the other mods know nothing of, still show.
-     * <p>
-     * Dec 6 - Hematic added beside Cruor, each with its own switch. With both installed and both switches on BLib
-     * simply stays out of the way; whether those two then double each other is theirs to settle (each has its own
-     * settings for it). Neither clashes with BLib's code: Cruor's hooks into the game are all plain additions at the
-     * same places BLib adds its own, and Hematic adds none to the game's own classes.
-     * </p>
+     * True when Cruor or Hematic is installed and this player's config leaves hit blood to it, so hits don't bleed
+     * twice. Only BLib's hit effects stop; pools other mods place on purpose (avp_alien's acid) still show.
      */
     public static boolean deferToOther() {
         if (cruorLoaded == null) {
@@ -246,7 +226,7 @@ public final class BloodClient {
         }
     }
 
-    /** Dec 6 - blood spilled near here that this player was not there to see. */
+    /** Blood spilled near here that this player was not there to see. */
     public static void onRecords(S2CBloodRecordsPayload payload) {
         if (!enabled || Minecraft.getInstance().level == null) {
             return;
@@ -265,7 +245,7 @@ public final class BloodClient {
         BloodReplay.offer(records);
     }
 
-    /** Dec 6 - the blood already on a holder's weapon, as the server kept it. */
+    /** The blood already on a holder's weapon, as the server kept it. */
     public static void onWeapon(S2CBloodWeaponPayload payload) {
         var level = Minecraft.getInstance().level;
 
@@ -281,7 +261,7 @@ public final class BloodClient {
         }
     }
 
-    /** Dec 6 - lays down, all at once, the blood of something that happened while this player was away. */
+    /** Lays down, all at once, the blood of something that happened while this player was away. */
     static void replay(ClientLevel level, BloodRecord record) {
         var type = BloodTypeRegistry.CLIENT.byId(record.type());
 
@@ -331,8 +311,8 @@ public final class BloodClient {
     }
 
     /**
-     * Dec 6 - [stated] "add the blowup chunks too" / "heavy weapons too": a body killed by an explosion or a very heavy
-     * blow throws a few chunks. Their own random run, so switching chunks off changes nothing about the spray.
+     * A body killed by an explosion or a very heavy blow throws a few chunks. Their own random run, so switching chunks
+     * off changes nothing about the spray.
      *
      * @param marks false when another blood mod is drawing this hit's blood: the chunks then leave no stain of ours
      */
@@ -575,10 +555,8 @@ public final class BloodClient {
 
         STAINS.add(stain);
 
-        // Wet blood on a wall runs down it. Dec 1 - [tester] blood was not "running down the sides of a block": only a
-        // heavy drop (3+ texels, 60% of those) ever ran, so most wall blood just sat there. Now a mid-sized drop runs
-        // often and a heavy one nearly always - but not on top of a run already there, so a burst on one spot does
-        // not stack a dozen of them.
+        // Wet blood on a wall runs down it: a mid-sized drop often, a heavy one nearly always, but not on top of a
+        // run already there, so a burst on one spot does not stack a dozen of them.
         if (face.getAxis().isHorizontal() && type.flows() && BloodConfig.runs && texels >= 2.0F) {
             var chance = texels >= 3.0F ? 0.85F : 0.4F;
 
@@ -654,7 +632,7 @@ public final class BloodClient {
 
     /**
      * Lays a pool on the floor at or just below (x, y, z). Pools are drawn at the sprite's own size, so their texels
-     * match the blocks' - how far one has spread is its level (0..1, about 1.1 blocks out at 1), growing from
+     * match the blocks'; how far one has spread is its level (0..1, about 1.1 blocks out at 1), growing from
      * {@code from} to {@code to} over {@code ticks}.
      */
     static void placePool(
@@ -800,7 +778,7 @@ public final class BloodClient {
     // ------------------------------------------------------------------------------------------------------------
 
     /**
-     * A pool that belongs to an entity - an acid puddle under avp_alien's acid - spreading under it and fading once it
+     * A pool that belongs to an entity (an acid puddle under avp_alien's acid), spreading under it and fading once it
      * is gone. Each entity gets one. {@code radius} in blocks.
      */
     public static void poolUnder(Entity owner, BloodType type, float radius) {

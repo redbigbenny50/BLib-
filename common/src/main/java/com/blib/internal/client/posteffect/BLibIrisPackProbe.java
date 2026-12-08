@@ -7,18 +7,8 @@ import java.lang.reflect.Method;
 import com.blib.mod.BLib;
 
 /**
- * Asks Iris whether a shader pack is actually loaded right now.
- * <h2>Why reflection, when BLib avoids it elsewhere</h2> Compiling against Iris's published API would be tidier, and is
- * worth revisiting — but it needs a resolvable {@code compileOnly} coordinate on both loader modules, and the
- * loader-specific artifact names have moved around.
- * <p>
- * The reflection hazard BLib genuinely cares about is different from this: a {@code Class.forName} probe against a
- * <em>third-party</em> class triggers every other mod's mixins on that class during the load, which is how BLib once
- * took the blame for a crash that belonged to a Xaero compat mod. {@code IrisApi} is Iris's own API surface, already
- * loaded by the time anything here runs, and mods do not mix into it.
- * <p>
- * Everything is cached after the first attempt, and any failure falls back to "assume a pack is in use", which is the
- * conservative answer — BLib stands down rather than fighting a pipeline it might not own.
+ * Asks Iris (via reflection on {@code IrisApi}) whether a shader pack is loaded. Cached after the first attempt; any
+ * failure assumes a pack is in use, so BLib stands down.
  */
 @ApiStatus.Internal
 public final class BLibIrisPackProbe {

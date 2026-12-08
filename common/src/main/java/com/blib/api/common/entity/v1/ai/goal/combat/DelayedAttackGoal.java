@@ -42,15 +42,10 @@ public class DelayedAttackGoal extends MeleeAttackGoal {
         attackAnimationCooldown.tick();
 
         if (
-            // If target is not null
             mob.getTarget() != null
-                // AND we ran the attack animation.
                 && ranAttackAnimation
-                // AND the animation cooldown has finished
                 && !attackAnimationCooldown.isActive()
-                // AND target is still within melee range
                 && mob.isWithinMeleeAttackRange(mob.getTarget())
-                // AND we still have line of sight of the target
                 && mob.getSensing().hasLineOfSight(mob.getTarget())
         ) {
             resetAttackCooldown();
@@ -63,10 +58,8 @@ public class DelayedAttackGoal extends MeleeAttackGoal {
     @Override
     protected void checkAndPerformAttack(@NotNull LivingEntity target) {
         if (!ranAttackAnimation && canPerformAttack(target)) {
-            // Play the animation.
             attackAnimationRunnable.run();
             this.ranAttackAnimation = true;
-            // Reset the cooldown.
             attackAnimationCooldown.reset();
         }
     }

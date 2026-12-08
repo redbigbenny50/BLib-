@@ -90,7 +90,7 @@ public class AzKeyframeTransitioner<T> extends AzAbstractKeyframeExecutor {
             var positionKeyframes = boneAnimation.positionKeyframes();
             var scaleKeyframes = boneAnimation.scaleKeyframes();
 
-            // AzureLib 3.2.3 - Molang's `this` in the target keyframes reads this bone's channels.
+            // Molang's `this` in the target keyframes reads this bone's channels.
             this.channelBone = bone;
 
             if (!rotationKeyframes.xKeyframes().isEmpty()) {
@@ -111,7 +111,7 @@ public class AzKeyframeTransitioner<T> extends AzAbstractKeyframeExecutor {
                 );
             }
 
-            // Position transitions even without keyframes (towards 0), as it always has.
+            // Position transitions even without keyframes (towards 0).
             var positionCursor = cursorIndex(boneIndex, POSITION, 0);
             var posX = target(positionKeyframes.xChannel(), POSITION, Axis.X, positionCursor);
             var posY = target(positionKeyframes.yChannel(), POSITION, Axis.Y, positionCursor + 1);

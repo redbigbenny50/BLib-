@@ -16,14 +16,9 @@ import com.blib.api.common.dismemberment.v1.LimbPoseOption;
 import com.blib.mod.BLib;
 
 /**
- * Server → client: full snapshot of the server-authoritative {@code LimbDefinitionRegistry} tier-2 state. Fired on each
- * data-pack reload to every online player, and on player join (delayed by 20 ticks so the connection is fully
- * established).
- * <p>
- * The wire format carries resolved entity entries plus resolved template entries. The client repopulates
- * {@code LimbDefinitionRegistry}'s tier-2 with synthetic {@link com.blib.api.common.dismemberment.v1.LimbDefinition}s
- * whose {@code spawnOffsetProvider} is a no-op (clients never call it; the server computes the spawn position before
- * the limb entity is created).
+ * Server to client: full snapshot of the {@code LimbDefinitionRegistry} tier-2 state, sent on data-pack reload and 20
+ * ticks after join. The client rebuilds {@link com.blib.api.common.dismemberment.v1.LimbDefinition}s with a no-op
+ * {@code spawnOffsetProvider}, since only the server spawns limbs.
  */
 public record S2CLimbDefinitionsSyncPayload(
     List<EntityTypeLimbs> entries,

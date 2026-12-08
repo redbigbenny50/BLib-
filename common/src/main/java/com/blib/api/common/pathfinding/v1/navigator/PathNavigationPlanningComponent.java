@@ -31,11 +31,8 @@ final class PathNavigationPlanningComponent {
     private int lastStuckReplanTick = Integer.MIN_VALUE;
 
     /**
-     * Minimum ticks between stuck-triggered replans.
-     * <p>
-     * ⚠ Half a second. Long enough that a mob wedged against a wall is not charging the server a full pathfind every
-     * tick, short enough that genuinely getting unstuck still feels immediate.
-     * </p>
+     * Minimum ticks between stuck-triggered replans: half a second. Long enough that a wedged mob is not charging the
+     * server a full pathfind every tick, short enough that getting unstuck still feels immediate.
      */
     private static final int STUCK_REPLAN_COOLDOWN_TICKS = 10;
 
@@ -102,8 +99,9 @@ final class PathNavigationPlanningComponent {
         var request = state.requestContext(entityPos, rawTarget, searchTarget);
         state.enterPlanning(request, null, null, System.nanoTime(), activePath);
 
-        // ⚠ Oct 5 - the partial-path stall applies to stuck replans too: a mob that keeps getting the same partial
-        // path from the same spot is not unstuck by computing it again.
+        // The partial-path stall applies to stuck replans too: a mob that keeps getting the same partial path from the
+        // same
+        // spot is not unstuck by computing it again.
         if (
             (!stuckReplan && failureBackoff.isInFailureCooldown(state, entityPos))
                 || failureBackoff.isInPartialStall(entityPos, searchTarget)
@@ -147,7 +145,7 @@ final class PathNavigationPlanningComponent {
 
     /**
      * As {@link #executeAsync(BlockPos, BlockPos, PathfindingFeatures)}; a stuck re-plan keeps its stuck history, as
-     * the blocking one does, so the same stuck step a second time still stops instead of re-planning for ever.
+     * the blocking one does, so the same stuck step a second time still stops instead of re-planning forever.
      */
     private CompletableFuture<Result<BLibPath, PathNavigationFailure>> executeAsync(
         BlockPos entityPos,
@@ -309,13 +307,8 @@ final class PathNavigationPlanningComponent {
             return;
         }
 
-        // ⭐ Oct 6 - CHASE BUDGET. A mob chasing something that moves re-ran its whole search every time the target
-        // shifted three blocks (one block for a projected target), as often as every 5 ticks - and a search that may
-        // break blocks never goes async, so every one of those ran on the server thread. /blib perf measured a drone
-        // chase at ~9.5 ms per search and 656 us per drone per tick. Vanilla's own chase spaces its re-paths out with
-        // distance; this does the same. Within 16 blocks nothing changes. Beyond that the re-plan waits 10 ticks (20
-        // beyond 32) and the target must have moved 15% of the distance - a far target's exact block does not change
-        // the route that matters, which is the next few blocks. Off: /gamerule blibPathChaseBudget false.
+        // Chase budget: beyond 16 blocks, re-plan at most every 10 ticks (20 beyond 32) and only once the target moved
+        // 15% of the distance. Off with /gamerule blibPathChaseBudget false.
         var minMoveSquared = 0.0;
 
         if (isChaseBudgetEnabled()) {
@@ -351,8 +344,9 @@ final class PathNavigationPlanningComponent {
                 false
             );
 
-            // Advance past any nodes the entity has already reached so the new
-            // path doesn't briefly target the start node behind the entity.
+            // Advance past any nodes the entity has already reached so the new path doesn't briefly target the start
+            // node
+            // behind the entity.
             if (state.hasActivePath()) {
                 waypointFollower.advanceWaypoints(entityX, entityY, entityZ, entityWidth, entityHeight);
             }
@@ -377,17 +371,11 @@ final class PathNavigationPlanningComponent {
     }
 
     void replanAfterStuck(BlockPos entityAnchorPos) {
-        // 🚨🚨 A STUCK REPLAN IS A FULL SYNCHRONOUS A* ON THE SERVER THREAD, and it had no cooldown at all.
-        //
-        // ⚠⚠ IDLE MOBS GET STUCK CONSTANTLY - wandering into walls, resin and each other - so this fired over and
-        // over. A live profile showed PathNavigator.detectStuck at 2.87% of the entire server thread, effectively
-        // ALL of it inside executeBlocking below, for mobs that were only pottering about.
-        //
-        // ⚠ ASYNC IS NOT AN OPTION HERE: executeAsync falls back to blocking whenever block-breaking is enabled,
-        // which it is for anything that digs. Rate limiting is what actually works.
-        //
-        // ⭐ Being stuck for another few ticks costs nothing - the mob is not moving either way. Re-running the
-        // search every tick cannot make it unstuck faster, it just charges the server for the same answer.
+        // A stuck replan can be a full synchronous A* on the server thread (executeAsync falls back to blocking
+        // whenever block
+        // breaking is enabled), and idle mobs get stuck constantly on walls and each other. Rate limiting is what
+        // works: being
+        // stuck a few more ticks costs nothing, and re-running the search every tick won't unstick it faster.
         if (state.tickCount - lastStuckReplanTick < STUCK_REPLAN_COOLDOWN_TICKS) {
             return;
         }
@@ -404,14 +392,11 @@ final class PathNavigationPlanningComponent {
     }
 
     /**
-     * 🚨 Nov 10 (perf report) - A CLIMBER RE-PLANS IN THE BACKGROUND. Three re-plans - the target moving, a stuck mob,
-     * a queued re-plan (a climb permission change, a route round a blocked step) - always ran on the server thread,
-     * whatever the mob's features said. For a climber each one is a climbing search, the heaviest search there is: the
-     * perf report put server-thread searches at 7.5 ms each, and a failed one spends its whole budget. When this mob
-     * may search in the background (async on, not digging) and is allowed to climb, these now go to the background
-     * thread too. The route it is on stays active while the new one is worked out, so it keeps moving meanwhile,
-     * exactly as for any other background search. Every other mob - and any climber that is digging - re-plans as
-     * before.
+     * Re-plans, in the background for a climber. Re-plans for a moving target, a stuck mob or a queued request normally
+     * run on the server thread, and for a climber each is a climbing search, the heaviest kind. When this mob may
+     * search in the background (async on, not digging) and is allowed to climb, they go to the background thread; the
+     * current route stays active meanwhile, so the mob keeps moving. Every other mob, and any climber that is digging,
+     * re-plans on the server thread.
      */
     private void replan(
         BlockPos entityPos,
@@ -422,11 +407,12 @@ final class PathNavigationPlanningComponent {
         if (searchesInBackground()) {
             executeAsync(entityPos, rawTarget, pathfindingFeatures, stuckReplan);
 
-            // ⚠ A blocking stuck re-plan installs its new route before the stuck check runs again, which restarts the
-            // stuck clock. A background one does not land for a few ticks, and meanwhile the clock - still past its
-            // limit
-            // - would call the same step stuck AGAIN on the next tick, and the second time means STOP (cancelling the
-            // search it is waiting for). The clock restarts here instead.
+            // A blocking stuck re-plan installs its new route before the stuck check runs again, which restarts the
+            // stuck clock.
+            // A background one lands a few ticks later, and meanwhile the clock (still past its limit) would call the
+            // same step
+            // stuck again, and a second time means stop, cancelling the search it is waiting for. So the clock restarts
+            // here.
             if (stuckReplan) {
                 progressTracker.markProgress();
             }
@@ -562,7 +548,7 @@ final class PathNavigationPlanningComponent {
 
             failureBackoff.resetFailureCooldown(state);
 
-            // Oct 5 - a path that does not reach feeds the partial-path stall; one that reaches clears it.
+            // A path that does not reach feeds the partial-path stall; one that reaches clears it.
             if (path.isReached()) {
                 failureBackoff.resetPartialStall();
             } else if (path.getNodeCount() > 0) {
@@ -706,25 +692,25 @@ final class PathNavigationPlanningComponent {
     }
 
     /**
-     * ⭐ Called on BOTH the blocking and async search paths, which is why the corridor seed lives here rather than
-     * beside either search call — putting it next to {@code executeBlocking} would have left async replans churning
-     * exactly as before, and async is the path a busy server actually uses.
+     * Called on both the blocking and async search paths, which is why the corridor seed lives here rather than beside
+     * either search call.
      */
     private void preparePathFinder() {
         pathFinder.setFeatures(activePathfindingFeatures());
         pathFinder.setExcludedTerrains(runtimeConfig.getExcludedTerrains());
         pathFinder.setAvoidedCells(currentAvoidedCells());
 
-        // The route we are already on. Null on a first search, which leaves the corridor empty and the search
-        // completely unbiased — this only ever steadies a REPLAN.
+        // The route we are already on. Null on a first search, which leaves the corridor empty and the search unbiased;
+        // this
+        // only steadies a replan.
         pathFinder.setPreferredCorridor(state.getCurrentPath());
     }
 
-    /** Nov 10 - cells this mob could not get into, and the navigator tick each stops being avoided. */
+    /** Cells this mob could not get into, and the navigator tick each stops being avoided. */
     private final java.util.Map<Long, Integer> avoidedUntil = new java.util.HashMap<>();
 
     /**
-     * Nov 10 - leaves one cell out of this mob's searches for a while (see UnifiedTerrainEvaluator#setAvoidedCells).
+     * Leaves one cell out of this mob's searches for a while (see UnifiedTerrainEvaluator#setAvoidedCells).
      *
      * @param pos   the cell
      * @param ticks for how many navigator ticks

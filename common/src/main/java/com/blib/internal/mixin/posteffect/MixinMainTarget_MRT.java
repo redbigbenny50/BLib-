@@ -15,7 +15,7 @@ import com.blib.internal.client.posteffect.BLibMainTargetMRT;
  * auxiliary attachments after vanilla's color + depth setup completes. The companion mixin on {@link RenderTarget}
  * handles the resize path.
  * <p>
- * No-op when a shader mod (Iris/Oculus) is loaded — that mod owns the framebuffer in that case.
+ * No-op when a shader mod (Iris/Oculus) is loaded: that mod owns the framebuffer in that case.
  */
 @Mixin(MainTarget.class)
 public abstract class MixinMainTarget_MRT {

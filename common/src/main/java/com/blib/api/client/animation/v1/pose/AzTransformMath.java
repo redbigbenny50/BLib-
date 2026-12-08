@@ -1,15 +1,8 @@
 package com.blib.api.client.animation.v1.pose;
 
 /**
- * The per-channel blend rules shared by animation controllers and the procedural pose layer, so a weighted controller
- * and a weighted pose modifier combine a bone channel the same way.
- * <ul>
- * <li>Override: {@link #blend} moves from what is underneath toward the new value by the weight.</li>
- * <li>Additive rotation and position: {@link #additive} adds the value's offset from the bind pose, scaled by the
- * weight.</li>
- * <li>Additive scale: {@link #additiveScale} multiplies by the value's ratio to the bind scale, eased from 1 by the
- * weight.</li>
- * </ul>
+ * Per-channel blend rules shared by animation controllers and the pose layer: {@link #blend} for overrides,
+ * {@link #additive} for rotation and position offsets, {@link #additiveScale} for scale ratios.
  */
 public final class AzTransformMath {
 

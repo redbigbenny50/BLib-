@@ -17,7 +17,7 @@ public final class BLibShaders {
 
     public static final List<BLibShader> ALL = Collections.unmodifiableList(MUTABLE);
 
-    /** Nov 26 - advanced blood: stains lying on blocks (spread, drying and outline worked out per texel). */
+    /** Advanced blood: stains lying on blocks (spread, drying and outline worked out per texel). */
     public static final BLibShader BLOOD_STAIN = register(
         new BLibShader(
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("blib", "blood_stain"),

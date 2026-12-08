@@ -6,9 +6,7 @@
 package com.blib.internal.common.molang.math;
 
 /**
- * Variable class This class is responsible for providing a mutable {@link IValue} which can be modifier during runtime
- * and still getting referenced in the expressions parsed by {@link MathBuilder}. But in practice, it's simply returns
- * stored value and provides a method to modify it.
+ * A named value that code can change at runtime; expressions parsed by {@link MathBuilder} read its current value.
  */
 public class Variable implements IValue {
 

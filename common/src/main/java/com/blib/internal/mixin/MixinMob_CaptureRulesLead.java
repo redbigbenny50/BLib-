@@ -13,14 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.blib.api.common.capture.v1.CaptureRules;
 
 /**
- * Nov 30 - a lead follows {@link CaptureRules} like every other capture tool: tying one to a mob a rule refuses shows
- * the reason and does nothing. Taking a lead off is never stopped.
- * <p>
- * ⚠ At the head of {@code Mob.interact}, not {@code checkAndHandleImportantInteractions}: verified in the 1.21.1 jar,
- * the lead is tied in {@code Entity.interact}, which {@code Mob.interact} reaches through {@code super.interact}
- * whenever the earlier step does not consume the click, so a FAIL there would not have stopped it. Server only: the
- * client sends the click to the server before it decides anything itself, and only the server knows if a mob is frozen.
- * </p>
+ * Tying a lead obeys {@link CaptureRules}: a refused mob shows the reason and nothing happens. Removing a lead is never
+ * stopped. Hooks the head of {@code Mob.interact} because the lead is tied in {@code Entity.interact}, reached via
+ * {@code super}. Server only.
  */
 @Mixin(Mob.class)
 public abstract class MixinMob_CaptureRulesLead {

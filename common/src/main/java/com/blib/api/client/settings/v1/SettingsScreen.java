@@ -27,25 +27,10 @@ import com.blib.mod.common.network.packet.C2SSettingsPayload;
 import com.blib.mod.common.network.packet.S2CSettingsPayload;
 
 /**
- * Nov 30 - the settings screen: {@code /avp <module> settings}, and each module's Config button in the mod list.
- * <p>
- * Built to the approved mockup (gen_settings.py, Nov 30) at its exact positions, in the faction hub's layout with
- * [stated] "all pages the same color and style" (the grey-white). 480x240 units, one unit to one GUI pixel; only a
- * window too small for it shrinks the whole page evenly. All text is the vanilla font at its normal size and is never
- * wider than its frame: long names were reworded where the setting is defined, and the few names made at run time (list
- * entries, search results) are shortened with ".." as a last resort.
- * </p>
- * <p>
- * Added on his Nov 30 asks after the mockup: a third tab, SEARCH ([stated] "add search as a 3rd button"); the right
- * panel scrolls with the mouse wheel ([stated] "make sure the right description menu also can scroll"); and a red RESET
- * ALL TO DEFAULT under the section list ([stated] "in red under the different categories have a reset all to default"),
- * which asks for a second click before it does anything. To make room for it, the MODULES label and buttons sit 14
- * units lower than in the mockup.
- * </p>
- * <p>
- * SERVER rows show the server's values (sent by BLibSettingsServer); MY SETTINGS rows are the player's own files, read
- * and written right here. Opened from the main menu there is no server, so SERVER rows show their text but no values.
- * </p>
+ * The settings screen, opened by {@code /avp <module> settings}, the mod list Config button and the pause menu. Fixed
+ * 480x240 layout in the faction hub's palette, shrunk evenly only in small windows; text stays vanilla size and
+ * run-time names are cut with ".." as a last resort. SERVER rows show values sent by BLibSettingsServer (none from the
+ * main menu); MY SETTINGS rows are the player's own files.
  */
 public class SettingsScreen extends Screen {
 
@@ -55,7 +40,7 @@ public class SettingsScreen extends Screen {
 
     private static final FactionHubPalette P = FactionHubPalette.PROMETHEUS;
 
-    /** [stated] the reset button is red. */
+    /** Colour of the reset-all button. */
     private static final int RED = 0xFFE0473F;
 
     private static final int RED_DIM = 0xFF5C1714;
@@ -192,7 +177,7 @@ public class SettingsScreen extends Screen {
     /** The module last looked at, so the pause menu button reopens it there. */
     private static String lastModule = "alien";
 
-    /** Nov 30 - the pause menu's AVP Settings button. Escape goes back to the pause menu. */
+    /** The pause menu's AVP Settings button. Escape goes back to the pause menu. */
     public static void openFromPauseMenu(Screen pauseMenu) {
         Minecraft.getInstance().setScreen(forConfigButton(lastModule, pauseMenu));
     }
@@ -479,7 +464,7 @@ public class SettingsScreen extends Screen {
         rowTop = Math.max(0, Math.min(rowTop, Math.max(0, rows.size() - ROWS)));
     }
 
-    /** [stated] search: every module, both tabs. Names first, then the ones only their description mentions. */
+    /** Search across every module and both tabs. Name matches first, then description-only matches. */
     private void search(List<Row> out) {
         var words = query.trim().toLowerCase(Locale.ROOT);
 
@@ -776,7 +761,7 @@ public class SettingsScreen extends Screen {
     }
 
     private void drawTop() {
-        // The title at twice the font size, as in the mockup.
+        // The title is drawn at twice the font size.
         box(4, 4, 4 + tw("SETTINGS") * 2 + 12, 24, P.mid(), null);
         var pose = graphics.pose();
         pose.pushPose();
@@ -825,7 +810,7 @@ public class SettingsScreen extends Screen {
         triangleUp(126, 39, P.hi());
         triangleDown(126, 114, P.hi());
 
-        // [stated] the red reset under the sections. A second click within 4 seconds does it.
+        // The red reset under the sections. A second click within 4 seconds does it.
         if (resetShown()) {
             var armed = System.currentTimeMillis() < resetArmedUntil;
             box(4, 124, 128, 137, RED, armed ? RED_DIM : P.bg());
@@ -1081,7 +1066,7 @@ public class SettingsScreen extends Screen {
             y += 9;
         }
 
-        // [stated] the description scrolls: arrows show there is more above or below.
+        // The description scrolls: arrows show there is more above or below.
         if (panelScroll > 0) {
             triangleUp(RX1 - 4, top + 3, P.hi());
         }
@@ -1507,7 +1492,7 @@ public class SettingsScreen extends Screen {
         change(row, row.setting().defaultValue());
     }
 
-    /** [stated] "reset all to default" for the page in view: the section, or one mob's or one list's page. */
+    /** Resets everything on the page in view to default: the section, or one mob's or one list's page. */
     private void resetAll() {
         var count = 0;
 

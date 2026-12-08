@@ -28,9 +28,9 @@ public final class PathMovementController {
         Vec3 waypointCenter,
         double speedMultiplier
     ) {
-        // Nov 9 - a wall or ceiling stretch of the route (or a mantle) is driven by the climb controller instead:
-        // walking,
-        // leaping and swimming below all assume a body under gravity.
+        // A wall or ceiling stretch of the route (or a mantle) is driven by the climb controller instead: walking,
+        // leaping
+        // and swimming below all assume a body under gravity.
         if (SurfaceClimbController.follow(actor, navigator, waypointCenter, speedMultiplier)) {
             return;
         }
@@ -49,19 +49,15 @@ public final class PathMovementController {
                 resolvedSpeedMultiplier
             );
 
-        // ⚠⚠ CLIMBING IS VANILLA'S JOB; THIS ONLY PULLS THE TRIGGER. LivingEntity.travel lifts a body on a climbable
-        // by 0.2 per tick while it is jumping or pressing into the wall. A mob whose next waypoint is straight up a
-        // ladder is doing neither, so it hung on the bottom rung. Jumping is the clean trigger — no horizontal push,
-        // no custom physics — and going DOWN needs nothing at all: the same code clamps the fall to 0.15 per tick.
-        // ⚠⚠ THE BLOCK, NOT onClimbable(). Mods override onClimbable() for their own wall-climbing (the yautja does,
-        // and so does vanilla's spider), and with that as the trigger every wall climb with a waypoint above it got
-        // a jump() per tick ON TOP of its own climb physics — [tester] "they float upwards into space and then tp
-        // back down". Only a block in minecraft:climbable under the body is a ladder, vine or scaffold.
+        // Vanilla lifts a body on a climbable only while it jumps, so jump to climb; descending needs nothing.
+        // Check for a minecraft:climbable block, not onClimbable(): mods override that for their own wall climbing,
+        // and jumping on top of it launches the mob upward.
         if (inClimbableBlock(actor)) {
             if (waypointCenter.y > actor.getY() + 0.5) {
-                // ⚠ Both: the jump flag is what vanilla's travel keys the lift on, but it is only read on the tick it
-                // is set, and this runs from the AI tick — so the lift is also written directly. Vanilla's climbable
-                // clamp only bounds the fall, so a 0.2 rise survives it, and gravity takes its 0.08 as usual.
+                // Both: vanilla's travel keys the lift on the jump flag, but only on the tick it is set, and this runs
+                // from the AI
+                // tick, so the lift is also written directly. The climbable clamp only bounds the fall, so a 0.2 rise
+                // survives it.
                 actor.getJumpControl().jump();
 
                 var motion = actor.getDeltaMovement();
@@ -71,10 +67,11 @@ public final class PathMovementController {
                 }
             }
 
-            // ⚠ THE LEDGE NUDGE. At the top rung the next waypoint is beside the column, one block up. Vanilla's
-            // climbable clamp caps horizontal motion at 0.15/tick and the move control alone can leave a body hanging
-            // on the lip; a small push toward the waypoint carries it over. Off-column only: a waypoint straight up
-            // or down the shaft gets no sideways push at all.
+            // Ledge nudge: at the top rung the next waypoint is beside the column, one block up. The climbable clamp
+            // caps
+            // horizontal motion at 0.15/tick and the move control alone can leave a body hanging on the lip; a small
+            // push toward
+            // the waypoint carries it over. Off-column waypoints only.
             var dx = waypointCenter.x - actor.getX();
             var dz = waypointCenter.z - actor.getZ();
             var horizontal = Math.sqrt(dx * dx + dz * dz);
@@ -90,7 +87,7 @@ public final class PathMovementController {
             }
         }
 
-        // Oct 18: a planned leap across a gap - launched here, at the take-off. See PathLeap.
+        // A planned leap across a gap is launched here, at the take-off. See PathLeap.
         PathLeap.tryLaunch(actor, navigator);
 
         WaterPathMovementController.apply(actor, navigator, waypointCenter, resolvedSpeedMultiplier);

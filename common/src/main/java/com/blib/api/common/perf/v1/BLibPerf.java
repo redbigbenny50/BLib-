@@ -5,27 +5,9 @@ import net.minecraft.world.entity.Entity;
 import com.blib.internal.common.perf.BLibPerfProfiler;
 
 /**
- * Oct 5 - profiler v3: named laps for a mod's own tick code, shown in {@code /blib perf}'s "inside the tick" table.
- * <p>
- * Usage, between the statements of a tick method:
- * </p>
- *
- * <pre>
- * var lap = BLibPerf.start();
- * doTheFirstThing();
- * lap = BLibPerf.lap(this, "mymob.first", lap);
- * doTheSecondThing();
- * lap = BLibPerf.lap(this, "mymob.second", lap);
- * </pre>
- * <p>
- * Each lap charges the time since the previous one to its label and starts the next. With no session running,
- * {@link #start()} returns 0 and every {@link #lap} returns 0 at once - one static read, nothing recorded, nothing
- * allocated. Labels are map keys: pass constants. Server thread only; calls from any other thread are ignored.
- * </p>
- * <p>
- * ⚠ Do not wrap a call to {@code super.tick()} in a lap: vanilla's AI step, movement and base tick are already timed as
- * their own columns, and wrapping them would count that time twice.
- * </p>
+ * Named laps for a mod's own tick code, shown in {@code /blib perf}'s "inside the tick" table: call {@link #start()},
+ * then {@link #lap} after each part to charge its time to a label. Costs one static read when no session runs. Server
+ * thread only; pass constant labels; don't wrap {@code super.tick()}, which is already timed.
  */
 public final class BLibPerf {
 
@@ -34,8 +16,8 @@ public final class BLibPerf {
     }
 
     /**
-     * Oct 6 - a goal (or other timed object) that wraps another and should be reported under a more useful name than
-     * its own class - e.g. a gate around a weapon goal. Return a constant or cached string; it is a map key.
+     * A goal (or other timed object) that wraps another and should be reported under a more useful name than its own
+     * class - e.g. a gate around a weapon goal. Return a constant or cached string; it is a map key.
      */
     public interface Named {
 

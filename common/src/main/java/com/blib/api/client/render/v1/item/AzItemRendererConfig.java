@@ -311,13 +311,10 @@ public class AzItemRendererConfig extends AzRendererConfig<UUID, ItemStack> {
         }
 
         /**
-         * Gives the first-person hand contexts their own animator, separate from the one used for third person and
-         * every other context. Each animator has its own controllers, bone state and timer, so the two views can play
-         * different animations at the same time (for example an aim-down-sights fire in first person and a hip fire in
-         * third person). <br>
-         * Target a view with {@code AzCommand#dispatchForItemFirstPerson}, {@code AzCommand#dispatchForItemThirdPerson}
-         * or {@code AzCommand#dispatchForItem(Entity, T, AzItemAnimatorView)}; the plain
-         * {@code AzCommand#dispatchForItem(Entity, T)} still plays on both. (Ported from AzureLib, Oct 14.)
+         * Gives first-person hand contexts their own animator, so first and third person can play different animations.
+         * Target a view with {@code AzCommand#dispatchForItemFirstPerson} or
+         * {@code AzCommand#dispatchForItemThirdPerson}; plain {@code AzCommand#dispatchForItem(Entity, T)} plays on
+         * both.
          *
          * @return The current instance of the {@code Builder} for method chaining.
          */
@@ -371,7 +368,7 @@ public class AzItemRendererConfig extends AzRendererConfig<UUID, ItemStack> {
                 baseConfig::boneRenderTypeOverrideProvider,
                 baseConfig.boneVisibilityFilter()
             );
-            // AzureLib 3.2.3 - carry base-only options such as translucency sorting over.
+            // Carry base-only options such as translucency sorting over.
             config.copyBaseOptions(baseConfig);
             return config;
         }

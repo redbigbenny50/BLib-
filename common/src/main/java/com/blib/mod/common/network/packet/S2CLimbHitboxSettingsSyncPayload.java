@@ -19,10 +19,10 @@ import com.blib.api.common.dismemberment.v1.hitbox.LimbHitboxSettings;
 import com.blib.mod.BLib;
 
 /**
- * Nov 28 - server to client: every {@code blib_hitboxes} data file. They are data-pack files, which only the server
- * reads; a player's game needs them too, because it is the player's own game that collides the player with solid and
- * platform limbs (see LimbHitboxColliders) - and with them the F3+B overlay shows the server's real tags. Sent when a
- * player joins and after a data-pack reload. Each limb travels as the same small JSON object it has in the file.
+ * Server to client: every {@code blib_hitboxes} data file. They are data-pack files, which only the server reads; a
+ * player's game needs them too, because it is the player's own game that collides the player with solid and platform
+ * limbs (see LimbHitboxColliders) - and with them the F3+B overlay shows the server's real tags. Sent when a player
+ * joins and after a data-pack reload. Each limb travels as the same small JSON object it has in the file.
  */
 public record S2CLimbHitboxSettingsSyncPayload(List<Entry> entries) implements CustomPacketPayload {
 
@@ -79,7 +79,7 @@ public record S2CLimbHitboxSettingsSyncPayload(List<Entry> entries) implements C
                         settings -> files.computeIfAbsent(entry.model(), ignored -> new LinkedHashMap<>()).put(entry.limb(), settings)
                     );
             } catch (RuntimeException ignored) {
-                // a limb that does not read keeps the mod's own numbers
+                // A limb that does not read keeps the mod's own numbers.
             }
         }
 

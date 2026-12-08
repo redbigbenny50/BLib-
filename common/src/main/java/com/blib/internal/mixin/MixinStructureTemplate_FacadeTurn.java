@@ -17,21 +17,9 @@ import com.blib.api.common.block.v1.facade.FacadeCover;
 import com.blib.api.common.block.v1.facade.FacadeCoverHolder;
 
 /**
- * Dec 7 - facade looks turn with the structure. [stated] "each of these tanks and tubes should have a monitor and
- * screen facing under it but its like it rotated the wrong way when the structure generated".
- * <p>
- * A structure placed turned or mirrored turns every block state as it places it, then loads each block entity's saved
- * data exactly as saved (verified in the 1.21.1 StructureTemplate.placeInWorld, vanilla and NeoForge alike). A facade
- * keeps its look, and a pipe or cable keeps its cover, as saved block states in that data, so a monitor bank kept the
- * facing it was saved with while the facade around it turned. This hands the block entity a copy with those states
- * turned the same way. Only facades and cover holders are touched; any other block entity loads as before.
- * </p>
- * <p>
- * Then any {@link StructurePlacedBlockEntity} is told the structure placed it, so data kept per face or tied to the
- * world it was built in is put right the same way (pipe ends, cable flanges, breakers, a tank's controller offset).
- * </p>
- * Covers every structure that places through a template: worldgen structures and jigsaw pieces from any mod, /place and
- * structure blocks.
+ * Facade looks and pipe covers turn with a rotated or mirrored structure; their states are saved in block entity data,
+ * which placeInWorld loads unturned. Then any {@link StructurePlacedBlockEntity} is told it was placed, so its per-face
+ * data is turned too. Applies to every template placement (worldgen, jigsaw, /place, structure blocks).
  */
 @Mixin(StructureTemplate.class)
 public abstract class MixinStructureTemplate_FacadeTurn {

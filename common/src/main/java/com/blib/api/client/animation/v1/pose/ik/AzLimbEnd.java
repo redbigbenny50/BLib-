@@ -12,37 +12,10 @@ import com.blib.api.client.animation.v1.pose.AzPoseContext;
 import com.blib.api.client.model.v1.AzBone;
 
 /**
- * Nov 20 - THE END OF A PLANTED LIMB: the hand or foot bone after the limb, with its fingers, toes and claws. Made for
- * planted feet (AzPlantedFeet), with {@link AzLimbIk}.
- * <p>
- * [tester clips, Nov 20, after the limb solver went in] "the hands ... mostly phasing into the block they climb, making
- * it look like they're ascending mostly with their arms instead of appearing to grip onto the actual block". Measured
- * on the drone: the limb was planted by ONE point - the palm point, a little way down the forearm - put on the face of
- * the block. The hand hangs past that point, angled 19 degrees into the wall as the crawl clip carries it, and the
- * finger claws past the hand: their tips were 0.20 to 0.24 of a block INSIDE the wall. And the fingers and toes still
- * played the clip on a limb that was standing still - the walk clip curls two toes through 80 degrees a stride.
- * </p>
- * <p>
- * Two things this does, both from the model itself, with nothing to set per mob:
- * </p>
- * <ul>
- * <li><b>Holds the digits still.</b> Every bone below the end bone keeps the rotation the clip gives it while its limb
- * is the one on the ground ({@link #sample}), and is written back that way while the limb is planted
- * ({@link #write}).</li>
- * <li><b>Says how low the whole thing reaches.</b> {@link #lowest} runs over the real corners of every cube of the last
- * limb bone, the end bone and everything below it - as posed - and answers the lowest point along a direction. The
- * caller raises (or lowers) the limb until that point is ON the surface: the claws grip the face, and nothing is in the
- * block.</li>
- * </ul>
- * <p>
- * (later the same day) [stated, after testing that] "now it might be a bit too high can we lower it a bit more so the
- * claws dig in a bit but dont completely swallow the hand". So {@link #lowest} also keeps two answers apart: the lowest
- * point of the TIPS - the bones at the very ends, the claws ({@link #lowestOfTips}) - and of everything else
- * ({@link #lowestOfRest}). The caller lets the tips sink a set bite into the surface and holds the rest at it.
- * </p>
- * <p>
- * Cost: the drone's hand is 17 cubes, 136 corners, once a frame per planted limb.
- * </p>
+ * The hand or foot at the end of a planted limb, with its digits; used by planted feet with {@link AzLimbIk}. It holds
+ * the digits at the clip's grounded rotation ({@link #sample}, {@link #write}) and finds the lowest posed cube corner
+ * ({@link #lowest}, split into {@link #lowestOfTips} and {@link #lowestOfRest}) so the caller can seat the claws on the
+ * surface without sinking in. Costs every hand cube corner once a frame per planted limb.
  */
 public final class AzLimbEnd {
 

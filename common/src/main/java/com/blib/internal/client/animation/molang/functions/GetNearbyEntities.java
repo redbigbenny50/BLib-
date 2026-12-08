@@ -8,14 +8,9 @@ import com.blib.internal.common.molang.runtime.MolangObjectValue;
 import com.blib.internal.common.molang.runtime.MolangSlot;
 
 /**
- * {@code query.get_nearby_entities(radius[, 'entity_id'])}: an array of the living entities within {@code radius}
- * blocks, nearest first, optionally only those of one type ({@code 'minecraft:pig'}); the entity itself is included
- * when it matches. Meant for {@code for_each} and {@code query.count}. The radius is capped at
- * {@value AzMolangQueryContext#MAX_NEARBY_RADIUS}.
- * <p>
- * This scans the level each time it is evaluated. Store the result in a {@code temp.*} rather than calling it several
- * times in one expression.
- * </p>
+ * {@code query.get_nearby_entities(radius[, 'entity_id'])}: living entities within {@code radius} blocks (capped at
+ * {@value AzMolangQueryContext#MAX_NEARBY_RADIUS}), nearest first, including the entity itself. Scans the level on
+ * every call, so store the result in a {@code temp.*} instead of calling it repeatedly.
  */
 public class GetNearbyEntities extends AzQueryFunction implements MolangObjectValue {
 

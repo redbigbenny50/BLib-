@@ -1,13 +1,8 @@
 package com.blib.api.client.animation.v1.command.policy;
 
 /**
- * Resolution policy for {@link AzDispatchMode#PLAY_IF_NOT_PLAYING} when the dispatched sequence has the same animation
- * names as the active one but different per-stage properties (speed, easing, etc.).
- * <p>
- * Sequences are records with deep equality on their stages, so a property change makes the sequence "different" by
- * default. This enum lets callers opt into name-only matching when they want to retune a running animation rather than
- * reboot it.
- * </p>
+ * What {@link AzDispatchMode#PLAY_IF_NOT_PLAYING} does when the new sequence has the same animation names but different
+ * stage properties (speed, easing). Lets callers retune a running animation instead of restarting it.
  */
 public enum OnPropertiesChanged {
 

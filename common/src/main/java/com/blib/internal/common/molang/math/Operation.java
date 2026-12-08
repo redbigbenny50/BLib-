@@ -41,12 +41,12 @@ public enum Operation {
     }
 
     /**
-     * Every operator sign. Unmodifiable: adding a sign here would not make it parseable (see the class docs).
+     * Every operator sign. Unmodifiable: adding a sign here alone would not make it parseable.
      */
     public static final Set<String> OPERATORS = Set.copyOf(BY_SIGN.keySet());
 
     /**
-     * String-ified name of this operation
+     * The operator as written, e.g. {@code +}.
      */
     public final String sign;
 
@@ -73,15 +73,15 @@ public enum Operation {
     }
 
     /**
-     * Calculate the value based on given two doubles. The only implementation of each operator: {@link Operator}
-     * evaluates through here and constant folding uses it too, so the two can't drift apart.
+     * Applies this operation to two numbers. The only implementation of each operator: {@link Operator} evaluates
+     * through here and constant folding uses it too, so the two can't drift apart.
      */
     public double calculate(double a, double b) {
         return switch (this) {
             case ADD -> a + b;
             case SUB -> a - b;
             case MUL -> a * b;
-            /* To avoid any exceptions */
+            /* Dividing by zero divides by 1 instead */
             case DIV -> a / (b == 0 ? 1 : b);
             case MOD -> a % b;
             case POW -> Math.pow(a, b);

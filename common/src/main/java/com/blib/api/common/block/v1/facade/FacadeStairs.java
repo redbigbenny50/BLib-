@@ -11,20 +11,9 @@ import net.minecraft.world.level.block.state.properties.StairsShape;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Dec 6 - stair facades turning corners. [stated] "they dont bend properly next to other stairs like normal stairs do
- * when i try to place them over cables".
- * <p>
- * A Stairs facade bends exactly as a vanilla staircase does - an inside or an outside corner, left or right - by the
- * same rules, looking at the stair facades in front of and behind it. What is different is WHERE a stair facade can be:
- * standing as its own block, or lying over a pipe or cable as that block's cover (one of our own, or another mod's).
- * {@link #at} finds it in all three places, so a run of stairs bends the same whether or not there is a cable under any
- * part of it.
- * </p>
- * <p>
- * A placed facade is told about its neighbours by the game. A cover is not - it is not the block in that space, and it
- * arrives a moment after the block's own change - so every place that puts a cover on, takes one off or changes a stair
- * facade calls {@link #refreshAround} and the bend is worked out again then. Nothing here runs per tick.
- * </p>
+ * Stair facades bending into inside and outside corners by vanilla's staircase rules, whether the facade is a block or
+ * a cover on a pipe (ours or another mod's); {@link #at} finds it either way. Covers get no neighbour updates, so
+ * anything that changes a cover or stair facade calls {@link #refreshAround}. Nothing runs per tick.
  */
 public final class FacadeStairs {
 
@@ -98,7 +87,7 @@ public final class FacadeStairs {
      * it changed. Server side only; a client is told through the usual block and cover updates.
      */
     public static void refresh(Level level, BlockPos pos) {
-        // ⚠ Never reaches into a chunk that is not loaded: asking for its block would load it.
+        // Never reaches into a chunk that is not loaded: asking for its block would load it.
         if (!(level instanceof ServerLevel serverLevel) || !level.isLoaded(pos)) {
             return;
         }

@@ -9,18 +9,9 @@ import com.blib.api.common.dismemberment.v1.SpawnFunctionRegistry;
 import com.blib.mod.BLib;
 
 /**
- * Registers spawn-offset functions for BLib's built-in vanilla-mob limbs. Structural fields (id/category/fatal) and
- * visual fields (root bone / render offsets / scale / rotation) live in {@code data/minecraft/blib_limbs/*.json} and
- * {@code assets/minecraft/blib_limb_visuals/*.json} respectively; the function-typed spawn offset can't be serialized,
- * so it lives here and is keyed by limb id.
- * <p>
- * Spawn-offset variety in the original Java registrations covers exactly two patterns:
- * <ul>
- * <li>{@link #EYE_HEIGHT} — heads anchor at {@code entity.getEyeHeight()}.</li>
- * <li>{@code bbHeight × fraction} — every other body part, with fractions in {@code {0.3, 0.4, 0.5, 0.6, 0.7,
- * 0.75}}.</li>
- * </ul>
- * Called once at BLib mod init from {@code BLib.initialize()}.
+ * Spawn offsets for BLib's built-in vanilla-mob limbs, keyed by limb id (the rest of each limb lives in JSON). Heads
+ * spawn at eye height, other parts at a fraction of the bounding-box height. Called once from
+ * {@code BLib.initialize()}.
  */
 public final class BuiltInSpawnFunctions {
 

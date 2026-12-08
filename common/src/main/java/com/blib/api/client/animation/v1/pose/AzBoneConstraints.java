@@ -7,14 +7,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Ready-made {@link AzBoneConstraint}s.
- * <p>
- * Angles are in degrees, relative to the bone's bind pose, with the signs of the exported animation file: a limit of
- * {@code 0..120} on X allows exactly the rotations a keyframe of {@code [0..120, 0, 0]} in the {@code .animation.json}
- * would produce. Blockbench 5 shows X and Y keyframe rotations with the opposite sign to the exported file (Z is the
- * same), so flip X and Y when reading values off Blockbench 5. (AzureLib stores X and Y negated internally; the
- * constraints convert.)
- * </p>
+ * Ready-made {@link AzBoneConstraint}s. Angles are in degrees from the bind pose, with the signs of the exported
+ * {@code .animation.json}. Blockbench 5 shows X and Y with the opposite sign, so flip those when copying values.
  */
 public final class AzBoneConstraints {
 

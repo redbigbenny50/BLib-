@@ -17,34 +17,10 @@ import com.blib.internal.common.diagnostics.BLibDiagnosticSwitches;
 import com.blib.mod.common.registry.init.BLibDataComponents;
 
 /**
- * Client-side animators for identity items, keyed by the stack's {@code AZ_ID}.
- * <p>
- * 🚨🚨 Oct 5 - THIS LEAKED EVERY ANIMATOR IT EVER HELD. It was a {@code WeakHashMap<UUID, AzItemAnimator>}, which only
- * frees an entry once nothing else references its KEY - and the value references the key: animator → context →
- * animatable ItemStack → its AZ_ID component → that same UUID. So no entry could ever become collectable. Every
- * identity item gets a random AZ_ID per stack (all nine avp_human guns, the gauntlet, the hand caster...), and each
- * animator holds its own DEEP-COPIED baked model, so every stack ever seen in a session - picked up, dropped, crafted,
- * seen on another player or a marine - stayed in memory until the game closed. Client memory climbing near marine camps
- * was this.
- * </p>
- * <p>
- * ⭐ FIX: a plain map with a last-drawn time. Every lookup (each render of the stack) refreshes it, and entries unused
- * for {@link BLibDiagnosticSwitches#ITEM_ANIMATOR_EXPIRY_MILLIS} are dropped by a sweep that runs at most every
- * {@code SWEEP_INTERVAL_MILLIS}. A stack drawn again after that simply gets a fresh animator from AzProvider - the cost
- * is that an animation in progress on an item nobody could see restarts. Entity and block-entity animators were checked
- * and do NOT leak: they are stored on the entity / block entity and freed with it.
- * </p>
- * <p>
- * Oct 17 (AzureLib 3.1.22 port) - commands sent to a view that has no animator yet are QUEUED per stack id and view and
- * replayed when that view's animator is added ({@link #dispatchOrQueue}); before, they were dropped. Each queued
- * command lives {@link AzPendingDispatches#EXPIRY_MILLIS} and at most {@link AzPendingDispatches#MAX_QUEUED} are kept
- * per view, newest first - BLib's item sync re-sends a held item's loop every tick, and a holder who is tracked but
- * never drawn would otherwise grow the queue without limit.
- * </p>
- * <p>
- * ⚠ Synchronized because the cost is nothing uncontended and a shader mod's render thread arrangement is not ours to
- * assume. {@code -Dblib.itemAnimatorExpiry=false} restores keep-forever.
- * </p>
+ * Client-side animators for identity items, keyed by the stack's {@code AZ_ID}. Not a {@code WeakHashMap}, since the
+ * animator references its own key; entries unused for {@link BLibDiagnosticSwitches#ITEM_ANIMATOR_EXPIRY_MILLIS} are
+ * swept instead. Commands for a view without an animator yet are queued ({@link #dispatchOrQueue}) with the limits in
+ * {@link AzPendingDispatches}. {@code -Dblib.itemAnimatorExpiry=false} keeps entries forever.
  */
 public class AzIdentifiableItemStackAnimatorCache {
 
@@ -53,8 +29,7 @@ public class AzIdentifiableItemStackAnimatorCache {
     private static final AzIdentifiableItemStackAnimatorCache INSTANCE = new AzIdentifiableItemStackAnimatorCache();
 
     /**
-     * Oct 14 (AzureLib port: separate first-person item animators) - one map per {@link AzItemAnimatorView}, so a stack
-     * can have a first-person animator alongside its default one.
+     * One map per {@link AzItemAnimatorView}, so a stack can have a first-person animator alongside its default one.
      */
     private final Map<AzItemAnimatorView, Map<UUID, Entry>> animatorsByView = new java.util.EnumMap<>(AzItemAnimatorView.class);
 
@@ -85,7 +60,7 @@ public class AzIdentifiableItemStackAnimatorCache {
     }
 
     /**
-     * Oct 29: stores the animator under an explicit key - the stack's own id, or the per-item shared key that
+     * Stores the animator under an explicit key: the stack's own id, or the per-item shared key that
      * ItemStackMixin_AzItemAnimatorCache uses for a stack that has no id (an item not in use).
      */
     public synchronized void add(@Nullable UUID uuid, ItemStack itemStack, AzItemAnimatorView view, AzItemAnimator animator) {
@@ -97,12 +72,10 @@ public class AzIdentifiableItemStackAnimatorCache {
         var animators = animatorsByView.get(view);
         var existing = animators.get(uuid);
 
-        // ⚠⚠ Oct 17: REPLACE a different animator, do not keep the old one. AzProvider only calls this when the stack
-        // has no animator OR its model changed (every resource reload, F3+T included, re-bakes each model with a new
-        // random id). computeIfAbsent kept the STALE animator, so the provider saw the old model id again next frame
-        // and rebuilt: after any reload, every animated item built a fresh animator, deep-copied model and track set on
-        // every frame it was drawn, threw it away, and kept drawing the stale bones. Being drawn refreshed the stale
-        // entry's expiry, so it never aged out. AzureLib's putIfAbsent has the same hole.
+        // Replace a stale animator rather than keeping it (as computeIfAbsent / AzureLib's putIfAbsent would).
+        // AzProvider
+        // calls this when the stack has no animator or its model changed; every resource reload re-bakes models with a
+        // new id, and keeping the old animator would make the provider rebuild a throwaway one every frame.
         var generation = AzBakedModelCache.getInstance().generation();
 
         if (existing != null && existing.animator == animator) {
@@ -110,12 +83,9 @@ public class AzIdentifiableItemStackAnimatorCache {
             return;
         }
 
-        // ⚠⚠ ...BUT ONLY A STALE ONE. The same stack can be drawn by TWO renderers with different models in one frame:
-        // a worn piece with an AzArmorRenderer body model AND an AzItemRenderer icon in the inventory screen share
-        // this one per-stack slot. Each sees the other's model id and rebuilds; replacing on every rebuild would make
-        // them overwrite each other twice a frame and reset BOTH animations to their first frame. So an animator made
-        // since the last reload is kept (the second renderer's throwaway rebuild is what BLib always did there), and
-        // only one from before a reload is replaced.
+        // Only replace one from before the last reload. The same stack can be drawn by two renderers with different
+        // models in one frame (an AzArmorRenderer body and an AzItemRenderer icon share this slot); replacing on every
+        // rebuild would make them overwrite each other and reset both animations every frame.
         if (existing != null && existing.modelGeneration == generation) {
             existing.lastUsedMillis = now;
             return;
@@ -160,11 +130,9 @@ public class AzIdentifiableItemStackAnimatorCache {
     }
 
     /**
-     * AzureLib 3.1.22 (ported Oct 17) - runs {@code action} on the animator for {@code view} (every view when
-     * {@code view} is null), and QUEUES it for each targeted view that has no animator yet, to run the moment that
-     * view's animator is {@link #add added}. Like AzureLib, a null view queues separately for each view without an
-     * animator; a view the renderer never uses (FIRST_PERSON without {@code useSeparateFirstPersonAnimator()}) simply
-     * lets its copy expire.
+     * Runs {@code action} on the animator for {@code view} (every view when {@code view} is null), and queues it for a
+     * view that has no animator yet, to run when that view's animator is {@link #add added}. A null view queues only
+     * while the stack has no animator in any view.
      */
     public void dispatchOrQueue(
         @Nullable UUID uuid,
@@ -180,11 +148,9 @@ public class AzIdentifiableItemStackAnimatorCache {
             return;
         }
 
-        // ⚠ Null view: queue only for a stack that has NO animator in any view yet - the never-drawn case this exists
-        // for. AzureLib queues for every view without one, but FIRST_PERSON has no animator on any item that does not
-        // use useSeparateFirstPersonAnimator() (most of ours), so every null-view dispatch to an item that IS drawn
-        // would park a copy for FIRST_PERSON that nothing ever claims. BLib's item sync re-sends held loops every
-        // tick, so that was a steady trickle of garbage per visible holder.
+        // Null view: queue only for a stack with no animator in any view yet. Unlike AzureLib, which queues for every
+        // view without one: most items never get a FIRST_PERSON animator, so a drawn item would park copies nothing
+        // claims, and item sync re-sends held loops every tick.
         var queueMissing = !hasAnyAnimator(uuid);
 
         for (var each : AzItemAnimatorView.values()) {

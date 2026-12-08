@@ -28,9 +28,8 @@ public class BLibReloadListeners {
         REGISTRY.register("blib_limbs", new LimbDefinitionDataLoader(), PackType.SERVER_DATA);
         REGISTRY.register("blib_hitboxes", new LimbHitboxSettingsLoader(), PackType.SERVER_DATA);
         REGISTRY.register("blib_blood", new com.blib.mod.common.blood.BloodTypeLoader(), PackType.SERVER_DATA);
-        // Client-side visuals reload listener is only relevant in client environments — the registry it populates has
-        // no server-side counterpart. Guarding the registration avoids referencing client-only classes on a dedicated
-        // server when the listener constructor is invoked at mod init.
+        // Client only: the visuals registry has no server counterpart, and registering it on a dedicated server would
+        // load client-only classes at mod init.
         if (BLibAPI.getDistributionType() == DistributionEnvironmentType.CLIENT) {
             REGISTRY.register("blib_limb_visuals", new LimbVisualsLoader(), PackType.CLIENT_RESOURCES);
             REGISTRY.register("blib_item_renderers", new BLibItemRendererConfigLoader(), PackType.CLIENT_RESOURCES);

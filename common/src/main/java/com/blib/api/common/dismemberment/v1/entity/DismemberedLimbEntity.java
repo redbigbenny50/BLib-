@@ -27,19 +27,9 @@ import com.blib.api.common.dismemberment.v1.LimbVisuals;
 import com.blib.api.common.dismemberment.v1.LimbVisualsRegistry;
 
 /**
- * Generic, concrete entity representing a dismembered limb.
- * <p>
- * Carries a snapshot of the source entity's NBT (taken at dismemberment time) plus the source's {@link EntityType}, so
- * the renderer can reconstruct a transient "ghost" copy of the source mob and pull its texture/model directly from the
- * source's renderer. This means variant-specific textures, custom skins, and any other state encoded in the source
- * entity's data carry over to the limb fragment without each consumer maintaining a parallel mapping.
- * <p>
- * Visual fields (root bone, render offset / rotation / scale, companion bones) are <em>not</em> stored on the entity —
- * they live in {@link LimbVisualsRegistry} on the client, keyed by {@code (sourceEntityType, limbId)}. The client
- * resolves them at render time via {@link #resolveVisuals()}.
- * <p>
- * Lifetime, physics, and any side effects (e.g. acid bleeds) are intentionally minimal here — projects that need extra
- * behavior should compose this entity with their own systems rather than subclass it.
+ * A dismembered limb. Carries the source entity's type and NBT so the client can rebuild a ghost of it and reuse its
+ * renderer's texture and model, variants included. Visuals come from {@link LimbVisualsRegistry} via
+ * {@link #resolveVisuals()}; add behaviour by composing, not subclassing.
  */
 public class DismemberedLimbEntity extends Entity {
 
@@ -227,9 +217,8 @@ public class DismemberedLimbEntity extends Entity {
     }
 
     /**
-     * Nov 26 - the limb's own name, e.g. "Severed Drone Left Arm". It had none, so anything that shows an entity's name
-     * (Jade and the like) printed the raw key entity.blib.dismembered_limb. Built from the mob it came off and the part
-     * read from the limb id; a part this cannot read is just "Limb".
+     * The limb's own name, e.g. "Severed Drone Left Arm", for anything that shows an entity's name (Jade and the like).
+     * Built from the mob it came off and the part read from the limb id; a part this cannot read is just "Limb".
      */
     @Override
     protected @NotNull net.minecraft.network.chat.Component getTypeName() {

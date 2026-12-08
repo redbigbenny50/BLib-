@@ -18,17 +18,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * World Interactions pages from a block-conversion table in the AVP format - avp_human's nuke conversions and
- * avp_predator's plasma conversions:
- *
- * <pre>
- * { "conversions": [ { "from": "minecraft:stone" | "#tag" | [ ... ],
- *                      "to": "minecraft:cobblestone" | [ { "block": "...", "weight": 3 }, ... ] } ] }
- * </pre>
- *
- * Read from the mod's own jar, one page per rule: the blocks it matches (a tag expanded through this client's synced
- * tags) on the left, what they become on the right with each result's share. Blocks from mods that are not installed
- * are skipped, as the game skips them.
+ * World Interactions pages from an AVP-format block-conversion JSON (avp_human's nuke and avp_predator's plasma
+ * conversions), read from the mod's own jar: one page per rule, matched blocks (tags expanded) on the left, results
+ * with their share on the right. Blocks from mods that are not installed are skipped.
  */
 public final class ConversionViewerPages {
 

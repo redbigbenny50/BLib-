@@ -28,7 +28,7 @@ public record BLibOreData(
     List<PlacementModifier> modifiers
 ) {
 
-    // WARNING: THIS ORDER MATTERS. DO NOT CHANGE IT OR I WILL FIND YOU.
+    // The order matters: placement modifiers must apply in this sequence.
     private static final Comparator<PlacementModifier> MODIFIER_COMPARATOR = Comparator.comparingInt(mod -> switch (mod) {
         case RepeatingPlacement $ -> 1;
         case InSquarePlacement $ -> 2;
@@ -78,7 +78,7 @@ public record BLibOreData(
         }
 
         /*
-         * CONFIGURED FEATURE DATA
+         * Configured feature data
          */
 
         public Builder normalizedAirDiscardChance(float normalizedAirDiscardChance) {
@@ -97,7 +97,7 @@ public record BLibOreData(
         }
 
         /*
-         * PLACED FEATURE DATA
+         * Placed feature data
          */
 
         public Builder biomeFilter(BiomeFilter biomeFilter) {

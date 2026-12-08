@@ -10,9 +10,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Mutable animation state holder used to describe the state of an animation at a given point. Previously a record;
- * converted to a mutable class so instances can be pooled inside {@link AzBoneAnimationQueue} and reused every frame
- * without heap allocation.
+ * Mutable animation state at a given point. Mutable so instances can be pooled inside {@link AzBoneAnimationQueue} and
+ * reused every frame without allocation.
  * <p>
  * All fields are package-accessible for pool writes; external code uses the getters.
  * </p>

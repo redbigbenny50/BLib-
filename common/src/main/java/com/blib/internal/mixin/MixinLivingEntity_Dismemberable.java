@@ -16,8 +16,8 @@ import com.blib.api.common.dismemberment.v1.DismembermentManager;
 
 /**
  * Gives every {@link LivingEntity} an implicit {@link DismembermentManager} so the dismemberment system can be applied
- * uniformly to vanilla mobs without each entity class wiring it up by hand. Subclasses that previously declared
- * {@code Dismemberable} explicitly should drop that declaration and the duplicated field/save logic.
+ * uniformly to vanilla mobs without each entity class wiring it up by hand. Entity classes should not declare
+ * {@code Dismemberable} or their own manager field and save logic.
  */
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity_Dismemberable extends Entity implements Dismemberable {

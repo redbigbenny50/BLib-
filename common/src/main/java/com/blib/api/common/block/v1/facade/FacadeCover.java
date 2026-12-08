@@ -31,29 +31,17 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * ⭐ A FACADE COVER ON A PIPE OR CABLE. [stated] Nov 3: "Any shape can hold a pipe or cable ... hidden wherever the
- * shape covers it, and left in place when the facade is broken." Pipe networks find each other BY BLOCK, so the pipe
- * stays the block in that space and carries the facade as a cover.
- * <p>
- * <b>Wiring a block in</b> ({@link FacadeCoverable}): declare {@link #COVER} in its state definition, create a block
- * entity implementing {@link FacadeCoverHolder} whenever {@code COVER} is not {@code NONE}, and route these calls:
- * </p>
- * <ul>
- * <li>{@code useItemOn}: {@link #tryUseItem} first (adds a cover, or disguises one).</li>
- * <li>{@code useWithoutItem}: {@link #tryUndisguise} first (sneak + empty hands takes the disguise back).</li>
- * <li>{@code getShape} / {@code getCollisionShape}: union with {@link #coverShape}.</li>
- * <li>{@code getLightBlock} / {@code propagatesSkylightDown}: {@link #blocksLight}.</li>
- * <li>{@code onRemove} (block gone): {@link #dropContents}.</li>
- * <li>Block entity save, load and update tag: {@link #save}, {@link #load}, {@link #writeClient}.</li>
- * </ul>
- * Breaking a covered block takes off the cover first and leaves the block (BLib's break hook on each loader, after
- * claim and game-mode checks). Rendering is BLib's too: covered block states get a model that adds the cover.
+ * A facade cover on a pipe or cable: the pipe stays the block (networks find pipes by block) and carries the facade as
+ * a cover. To support it ({@link FacadeCoverable}): declare {@link #COVER}, add a {@link FacadeCoverHolder} block
+ * entity while covered, and route {@link #tryUseItem}, {@link #tryUndisguise}, {@link #coverShape},
+ * {@link #blocksLight}, {@link #dropContents}, {@link #save}, {@link #load} and {@link #writeClient} from the matching
+ * block methods.
  */
 public final class FacadeCover {
 
     /**
-     * [stated] Nov 4: a disguised cover blocks light like a real wall, so the state knows all three. Lighting and mob
-     * pathfinding only ever see the block state, never the block entity.
+     * Cover state kept in the block state, because lighting and mob pathfinding only ever see the block state, never
+     * the block entity.
      */
     public enum State implements StringRepresentable {
 
@@ -123,8 +111,8 @@ public final class FacadeCover {
     }
 
     /**
-     * Dec 6 - the same cover with its stair facade bent another way ({@link FacadeStairs}). Only for a cover held by a
-     * block entity; a cover on another mod's pipe is replaced instead (ExternalFacadeCovers.reshape).
+     * Swaps in the same stair facade bent another way ({@link FacadeStairs}). Only for a cover held by a block entity;
+     * a cover on another mod's pipe is replaced instead (ExternalFacadeCovers.reshape).
      */
     void reshape(BlockState bent) {
         if (facade != null && bent.getBlock() == facade.getBlock()) {
@@ -134,8 +122,8 @@ public final class FacadeCover {
     }
 
     /**
-     * Turns the cover with its block (a ship landing rotated). Dec 7 - the look turns too, so a monitor bank or a
-     * console on the cover keeps facing the same way relative to the pipe.
+     * Turns the cover with its block (e.g. a structure placed rotated). The disguise turns too, so a block with a front
+     * keeps facing the same way relative to the pipe.
      */
     public void rotate(Rotation rotation) {
         if (facade != null) {
@@ -150,9 +138,9 @@ public final class FacadeCover {
     }
 
     /**
-     * Dec 7 - the saved data of a block a structure is placing, with its cover's facade and look mirrored and turned
-     * the same way the structure is (see {@link FacadeBlockEntity#turnSaved}). Returns the tag itself when nothing
-     * changes, otherwise a changed copy.
+     * The saved data of a block a structure is placing, with its cover's facade and disguise mirrored and turned the
+     * same way as the structure (see {@link FacadeBlockEntity#turnSaved}). Returns the tag itself when nothing changes,
+     * otherwise a changed copy.
      */
     public static CompoundTag turnSaved(CompoundTag tag, Mirror mirror, Rotation rotation) {
         if (
@@ -283,10 +271,10 @@ public final class FacadeCover {
         return disguiseItem;
     }
 
-    // ---- caches for covers on other mods' pipes, which ask for their shape on every collision and render check.
-    // A cover is never changed once it is in ExternalFacadeCovers (a change puts a new one), so these never go stale.
+    // Caches for covers on other mods' pipes, which ask for their shape on every collision and render check. A cover
+    // in ExternalFacadeCovers is never changed in place (a change puts a new one), so these never go stale.
 
-    // Each cache is ONE object written in one go, so a render thread and the server thread can never pair one pipe
+    // Each cache is one object written in one go, so a render thread and the server thread can never pair one pipe
     // shape with another's answer.
 
     private volatile @Nullable VoxelShape cachedCoverShape;
@@ -325,8 +313,8 @@ public final class FacadeCover {
     }
 
     /**
-     * Dec 1 - the cover state at a position, for our own pipes (their COVER property) AND other mods' pipes (whose
-     * cover is kept by {@link ExternalFacadeCovers}, since their blocks have no COVER property).
+     * The cover state at a position, for BLib-aware pipes (their COVER property) and other mods' pipes (whose cover is
+     * kept by {@link ExternalFacadeCovers}, since their blocks have no COVER property).
      */
     public static State state(@Nullable BlockGetter level, BlockPos pos, BlockState state) {
         if (state.hasProperty(COVER)) {
@@ -347,15 +335,15 @@ public final class FacadeCover {
             return holder.getFacadeCover();
         }
 
-        // Dec 1 - a piston-moved pipe being drawn in flight carries its cover with it.
+        // A piston-moved pipe being drawn in flight carries its cover with it.
         var moving = ExternalFacadeCovers.drawingMoved();
 
         if (moving != null) {
             return moving;
         }
 
-        // Dec 1 - a cover on another mod's pipe or cable. Only where such a pipe stands, so a cover left behind by a
-        // vanished pipe can never be mistaken for another block's.
+        // A cover on another mod's pipe or cable. Only where such a pipe stands, so a cover left behind by a vanished
+        // pipe can never be mistaken for another block's.
         if (level == null || !ExternalFacadeCovers.isCoverable(level.getBlockState(pos).getBlock())) {
             return null;
         }
@@ -366,7 +354,7 @@ public final class FacadeCover {
     /**
      * The cover's collision for a covered block. With no world to look in (vanilla works out each state's "solid" flag
      * once, against an empty world) a covered state answers a full block, so mob pathfinding treats every covered pipe
-     * as floor, like any facade (every shape counts as solid, the Nov 5 vertical pieces included).
+     * as floor, like any facade (every shape counts as solid).
      */
     public static VoxelShape coverShape(BlockState state, @Nullable BlockGetter level, BlockPos pos) {
         if (state(state) == State.NONE) {
@@ -417,9 +405,8 @@ public final class FacadeCover {
     }
 
     /**
-     * [stated] Dec 1: another mod's pipe hidden inside a DISGUISED cover is not drawn, but a large pipe that pokes out
-     * past the cover's shape still shows - unless it pokes out by a pixel or less, which is hidden like a full block
-     * would hide it. A bare frame is see-through, so the pipe always shows through it.
+     * Whether a disguised cover hides another mod's pipe. A pipe that pokes out past the cover's shape still shows,
+     * unless it pokes out by a pixel or less. A bare frame is see-through, so the pipe always shows through it.
      */
     boolean hides(VoxelShape pipe) {
         if (disguise == null) {
@@ -444,11 +431,10 @@ public final class FacadeCover {
     }
 
     /**
-     * A disguised cover blocks light like a real wall; a bare frame lets it through. ⚠ This form knows only the block
-     * state, so it says "wall" for a disguised cover of ANY shape - which is what a pipe's own {@code getLightBlock}
-     * and {@code propagatesSkylightDown} should go on saying: the game works those out ONCE per block state and keeps
-     * the answer, so they cannot know the cover's shape. BLib steps in ahead of that kept answer for a disguised cover
-     * that is not a wall (MixinBlockStateBase_ExternalFacadeCover), using
+     * A disguised cover blocks light like a real wall; a bare frame lets it through. This form knows only the block
+     * state, so it says "wall" for a disguised cover of any shape. That is what a pipe's own {@code getLightBlock} and
+     * {@code propagatesSkylightDown} should return: the game caches those once per block state. BLib overrides the
+     * cached answer for a disguised cover that is not a wall (MixinBlockStateBase_ExternalFacadeCover), using
      * {@link #blocksLight(BlockState, BlockGetter, BlockPos)}.
      */
     public static boolean blocksLight(BlockState state) {
@@ -456,17 +442,9 @@ public final class FacadeCover {
     }
 
     /**
-     * Dec 6 - [stated] a stair facade disguised as grey industrial concrete over a pipe "looks different from the
-     * normal one ... its colored oddly". Every disguised cover made its whole space a solid wall to light, whatever its
-     * shape. A real staircase lets light into the open part of its block, and its tread and riser are lit by it; the
-     * cover's were lit by nothing, so they drew dark. Only a cover that really is a wall blocks light now: a full block
-     * in a solid disguise ({@link #isWall}). A stair, slab or slope cover, or one disguised as glass, lets light
-     * through as the bare pipe does.
-     * <p>
-     * ⚠ Asked on the lighting thread, which may not touch block entities: the answer is read from the per-level note
-     * kept by FacadeCoverLights. Where there is no note (a place not loaded yet, or no world to ask) a disguised cover
-     * is still taken for a wall, as before.
-     * </p>
+     * Whether the cover here blocks light: only a full block with a solid disguise does. Runs on the lighting thread,
+     * so it reads FacadeCoverLights' per-level record instead of the block entity; with no record a disguised cover
+     * counts as a wall.
      */
     public static boolean blocksLight(BlockState state, @Nullable BlockGetter level, BlockPos pos) {
         if (state(state) != State.DISGUISED) {
@@ -519,7 +497,7 @@ public final class FacadeCover {
                         stack.shrink(1);
                     }
 
-                    // Dec 6 - a stair cover bends to the stairs around it, and they to it.
+                    // A stair cover bends to the stairs around it, and they to it.
                     if (FacadeStairs.isStairs(facadeState)) {
                         FacadeStairs.refreshWithNeighbours(level, pos);
                     }
@@ -531,7 +509,7 @@ public final class FacadeCover {
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        // Dec 6 - stairs and slabs give the look of the block they are made from (FacadeBlock.disguiseOf).
+        // Stairs and slabs give the look of the block they are made from (FacadeBlock.disguiseOf).
         var held = FacadeBlock.disguiseOf(blockItem.getBlock(), stack, player, hand, hit);
 
         if (current == State.FRAME && FacadeBlock.canDisguiseCoverAs(held)) {
@@ -556,9 +534,8 @@ public final class FacadeCover {
             return ItemInteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        // Nov 5 - [stated] a disguised cover takes a DIFFERENT block as its new disguise and hands the old one back,
-        // like a
-        // facade block. The same block passes through (build against it as usual).
+        // A disguised cover takes a different block as its new disguise and hands the old one back, like a facade
+        // block. The same block passes through so it can be built against.
         if (current == State.DISGUISED && FacadeBlock.canDisguiseCoverAs(held)) {
             var cover = of(level, pos);
             var disguiseState = held;
@@ -624,7 +601,7 @@ public final class FacadeCover {
      * loader, after claim protection and game-mode checks. Returns true when the break was used up removing a cover.
      */
     public static boolean tryBreakCover(Level level, BlockPos pos, BlockState state, @Nullable Player player) {
-        // Dec 1 - another mod's pipe or cable keeps its cover in ExternalFacadeCovers.
+        // Another mod's pipe or cable keeps its cover in ExternalFacadeCovers.
         if (!state.hasProperty(COVER) && ExternalFacadeCovers.isCoverable(state.getBlock())) {
             return ExternalFacadeCovers.tryBreak(level, pos, player);
         }
@@ -645,7 +622,7 @@ public final class FacadeCover {
         markUpdated(level, pos);
         playBreak(level, pos, facadeState, player);
 
-        // Dec 6 - a stair cover gone: the stairs beside it straighten.
+        // Neighbouring stairs straighten now this stair cover is gone.
         if (FacadeStairs.isStairs(facadeState)) {
             FacadeStairs.refreshAround(level, pos);
         }
@@ -666,7 +643,7 @@ public final class FacadeCover {
             dropItems(level, pos, cover);
             cover.clear();
 
-            // Dec 6 - the stairs beside it straighten.
+            // Neighbouring stairs straighten.
             if (wasStairs) {
                 FacadeStairs.refreshAround(level, pos);
             }
@@ -690,7 +667,7 @@ public final class FacadeCover {
             entity.setChanged();
             level.sendBlockUpdated(pos, entity.getBlockState(), entity.getBlockState(), Block.UPDATE_CLIENTS);
 
-            // Dec 6 - a cover disguised as a light block gives off its light (FacadeCoverLights).
+            // A cover disguised as a light block gives off its light (FacadeCoverLights).
             if (entity instanceof FacadeCoverHolder holder) {
                 com.blib.internal.facade.FacadeCoverLights.changed(level, pos, entity, holder.getFacadeCover());
             }

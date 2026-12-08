@@ -17,19 +17,9 @@ import org.jetbrains.annotations.Nullable;
 import com.blib.internal.mixin.MixinQuadrupedModel_Accessor;
 
 /**
- * Registers {@link ModelPartResolver}s for the vanilla model base classes BLib supports out of the box. Called once at
- * client init.
- * <p>
- * The base-class resolvers handle whole model families ({@code HumanoidModel}, {@code QuadrupedModel}, etc.); a few
- * specific subclasses have part hierarchies that need bespoke navigation:
- * <ul>
- * <li>{@code WardenModel} / {@code AllayModel} — head/body/limbs nested deeper than direct children of root.</li>
- * <li>{@code WolfModel} / {@code HorseModel} / {@code FoxModel} / {@code ChickenModel} / {@code RabbitModel} — custom
- * skeletons with named parts kept in private fields. The fields are exposed through BLib's access widener / access
- * transformer so the resolvers below read them directly.</li>
- * </ul>
- * The resolver registry's class-hierarchy lookup means subclasses inherit registered resolvers — registering against
- * {@code HorseModel} also covers {@code ChestedHorseModel} (donkey/mule) and {@code UndeadHorseModel}.
+ * Registers the built-in {@link ModelPartResolver}s for vanilla model classes at client init. Most cover whole
+ * families; a few mobs (warden, allay, wolf, horse, fox, chicken, rabbit) need custom navigation or widened private
+ * fields. Resolvers are inherited by subclasses, so {@code HorseModel} also covers donkeys, mules and undead horses.
  */
 public final class BuiltInModelPartResolvers {
 

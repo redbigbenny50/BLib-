@@ -21,15 +21,9 @@ import java.util.Map;
 import com.blib.api.client.render.v1.item.BLibItemTransforms;
 
 /**
- * Loads {@code assets/<ns>/blib/item_renderers/<id>.json} files into {@link BLibItemRendererConfigs}. Two phases:
- * <ol>
- * <li>Parse every JSON file into a {@link RawItemRendererConfig}, indexed by resource id.</li>
- * <li>For each raw entry, walk its parent chain (cycle-detected) and deep-merge field-by-field. Per-perspective merging
- * for the idle/blocking transform maps so a child can override a single context without losing the rest of the parent's
- * authored perspectives. Entries that end up structurally incomplete (missing
- * {@code model}/{@code texture}/{@code bone} after resolution) are silently template-only — skipped from the resolved
- * snapshot rather than treated as errors.</li>
- * </ol>
+ * Loads {@code assets/<ns>/blib/item_renderers/<id>.json} into {@link BLibItemRendererConfigs}: parse each file into a
+ * {@link RawItemRendererConfig}, then deep-merge each parent chain. Entries still missing model, texture or bone are
+ * treated as templates and skipped.
  */
 public final class BLibItemRendererConfigLoader extends SimpleJsonResourceReloadListener {
 
@@ -65,9 +59,7 @@ public final class BLibItemRendererConfigLoader extends SimpleJsonResourceReload
             }
 
             if (merged.model() == null || merged.texture() == null || merged.bone() == null) {
-                // Template-only: a config can legitimately omit these fields if it's meant to be inherited via `parent`
-                // rather than bound to an item. Don't warn — that would noise up the log for every intentional
-                // template.
+                // Template-only: meant to be inherited via `parent`, not bound to an item. Not worth a warning.
                 continue;
             }
 
@@ -151,8 +143,8 @@ public final class BLibItemRendererConfigLoader extends SimpleJsonResourceReload
     }
 
     /**
-     * Per-perspective merge — child wins on each present context key, parent fills the rest. Empty objects in the child
-     * are NOT a way to "clear" a perspective: the codec only emits keys with content, so a missing context just means
+     * Per-perspective merge - child wins on each present context key, parent fills the rest. Empty objects in the child
+     * are not a way to "clear" a perspective: the codec only emits keys with content, so a missing context just means
      * "inherit" rather than "override to identity." If an author needs identity, they can set explicit zero/one values
      * on that perspective.
      */

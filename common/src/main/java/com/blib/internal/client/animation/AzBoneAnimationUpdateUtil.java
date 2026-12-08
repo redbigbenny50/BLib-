@@ -8,17 +8,9 @@ import com.blib.internal.client.animation.track.keyframe.AzBoneAnimationQueue;
 import com.blib.internal.client.model.AzBoneSnapshot;
 
 /**
- * Applies a track's animation values for this frame to its bones.
- * <p>
- * Tracks are applied in registration order. Each one combines its pose with the bone's current value: whatever an
- * earlier track wrote to that channel this frame, or the bind pose if none did.
- * <ul>
- * <li>{@link AzBlendMode#OVERRIDE}: blends toward the pose by the track's weight. At weight 1 the pose is written
- * as-is, so the last track to animate a channel wins, exactly as before blending existed.</li>
- * <li>{@link AzBlendMode#ADDITIVE}: adds the pose's offset from the bind pose (scale: multiplies by its ratio to the
- * bind scale), scaled by the weight.</li>
- * </ul>
- * At weight 0 the track leaves the bone untouched.
+ * Applies a track's animation values for this frame to its bones, in registration order. {@link AzBlendMode#OVERRIDE}
+ * blends toward the pose by the track's weight (last track at weight 1 wins); {@link AzBlendMode#ADDITIVE} adds the
+ * pose's offset from the bind pose, scaled by the weight.
  */
 public class AzBoneAnimationUpdateUtil {
 

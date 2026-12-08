@@ -285,7 +285,7 @@ public class AzEntityRendererConfig<T extends Entity> extends AzRendererConfig<U
         @Override
         public AzEntityRendererConfig<T> build() {
             var baseConfig = super.build();
-            // Nov 30 - every BLib entity renderer draws the advanced blood damage look; it does nothing while that
+            // Every BLib entity renderer draws the advanced blood damage look; it does nothing while that
             // game rule is off or the mob is unhurt.
             var layers = new java.util.ArrayList<>(baseConfig.renderLayers());
             layers.add(new com.blib.mod.client.blood.AzDamageLookLayer<>());
@@ -311,7 +311,7 @@ public class AzEntityRendererConfig<T extends Entity> extends AzRendererConfig<U
                 baseConfig.boneVisibilityFilter(),
                 lodConfig
             );
-            // AzureLib 3.2.3 - carry base-only options such as translucency sorting over.
+            // Carry base-only options such as translucency sorting over.
             config.copyBaseOptions(baseConfig);
             return config;
         }

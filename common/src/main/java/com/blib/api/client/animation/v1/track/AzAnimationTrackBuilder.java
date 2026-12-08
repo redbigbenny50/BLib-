@@ -52,7 +52,7 @@ public class AzAnimationTrackBuilder<T> {
         return this;
     }
 
-    // AzureLib 3.1.13 layering options, applied after the track is built.
+    // Layering options, applied after the track is built.
     private double weight = 1;
 
     private AzBlendMode blendMode = AzBlendMode.OVERRIDE;

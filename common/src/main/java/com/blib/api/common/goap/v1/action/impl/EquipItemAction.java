@@ -17,18 +17,14 @@ public class EquipItemAction {
     ) {
         var targetSlotItemStack = livingEntityWithInventory.getItemBySlot(equipmentSlot);
 
-        // Remove the item from the entity's inventory.
         var itemStack = livingEntityWithInventory.getInventory().removeItemStack(entry);
 
         if (itemStack.isEmpty()) {
             return Action.Signal.ABORT;
         }
 
-        // Put target slot item in inventory.
         livingEntityWithInventory.getInventory().addItemStack(targetSlotItemStack);
-        // Remove previously equipped item from slot.
         livingEntityWithInventory.setItemSlot(equipmentSlot, ItemStack.EMPTY);
-        // Equip item.
         livingEntityWithInventory.setItemSlot(equipmentSlot, itemStack);
 
         return Action.Signal.CONTINUE;

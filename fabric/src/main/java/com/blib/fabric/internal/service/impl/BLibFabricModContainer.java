@@ -326,8 +326,7 @@ public class BLibFabricModContainer {
                 var registry = holder.getBackingRegistry();
 
                 if (object instanceof PoiType poiType) {
-                    // We have to do special handling for PoiType registration on the Fabric side, since Fabric wants
-                    // Poi registrations to go through their "PointOfInterestHelper" type.
+                    // Fabric wants PoiType registrations to go through its PointOfInterestHelper.
                     registerPoiType(resourceLocation, poiType);
                 }
 
@@ -405,29 +404,21 @@ public class BLibFabricModContainer {
     }
 
     /* package-private */ void finalizeRegistrations() {
-        // Variables are present here for source of truth concerns.
         var orderedRegistries = BLibRegistrationUtil.VANILLA_REGISTRATION_ORDER;
         var orderSensitiveRegistrySet = Set.copyOf(orderedRegistries);
 
-        // Run order-sensitive registries, first.
+        // Order-sensitive registries first, then the rest, then everything that needs them registered.
         orderedRegistries.forEach(this::runRegistrationsFor);
-        // Run all other registries after order-sensitive registries.
         deferredRegistrations.keySet()
             .stream()
             .filter(registry -> !orderSensitiveRegistrySet.contains(registry))
             .forEach(this::runRegistrationsFor);
-        // Run brewing recipe registrations after primary registries are ran.
         deferredBrewingRecipeRegistrations.forEach(Runnable::run);
-        // Run compostable registrations after primary registries are ran.
         deferredCompostableRegistrations.forEach(Runnable::run);
-        // Run furnace fuel registrations after primary registries are ran.
         deferredFurnaceFuelRegistrations.forEach(Runnable::run);
 
-        // Run entity attribute registrations after primary registries are ran.
         deferredEntityAttributeRegistrations.forEach(Runnable::run);
-        // Run entity spawn data registrations after primary registries registrations.
         deferredEntitySpawnDataRegistrations.forEach(Runnable::run);
-        // Run villager trade registrations after primary registries are ran.
         deferredVillagerTradeRegistrations.forEach(Runnable::run);
 
         CommandRegistrationCallback.EVENT.register(
@@ -453,8 +444,7 @@ public class BLibFabricModContainer {
 
     private void registerPoiType(ResourceLocation resourceLocation, PoiType poiType) {
         PointOfInterestHelper.register(resourceLocation, poiType.maxTickets(), poiType.validRange(), poiType.matchingStates());
-        // Immediately get the holder or throw. This should be safe to do since we registered the PoiType in the last
-        // line. This is necessary because PointOfInterestHelper doesn't return back a holder after registration.
+        // PointOfInterestHelper returns no holder, so look up the one just registered.
         BuiltInRegistries.POINT_OF_INTEREST_TYPE.getHolder(resourceLocation).orElseThrow();
     }
 }

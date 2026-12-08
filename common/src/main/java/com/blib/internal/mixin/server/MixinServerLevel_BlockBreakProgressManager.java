@@ -15,8 +15,8 @@ public abstract class MixinServerLevel_BlockBreakProgressManager {
 
     @Inject(at = @At("HEAD"), method = "onBlockStateChange")
     public void blib$onBlockStateChange(BlockPos pos, BlockState blockState, BlockState newState, CallbackInfo callbackInfo) {
-        // Sep 28 - this runs for EVERY block change, so it must not send anything unless BLib was tracking break
-        // progress at this exact position. See BlockBreakProgressManager.clearProgressIfTracked for the full story.
+        // Runs for every block change, so it sends nothing unless BLib was tracking break progress at this exact
+        // position. See BlockBreakProgressManager.clearProgressIfTracked.
         var serverLevel = ServerLevel.class.cast(this);
         BlockBreakProgressManager.clearProgressIfTracked(serverLevel, pos);
     }

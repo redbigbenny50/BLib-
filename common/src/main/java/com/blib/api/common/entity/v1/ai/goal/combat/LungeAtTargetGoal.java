@@ -52,25 +52,17 @@ public class LungeAtTargetGoal extends Goal {
 
         var canUse = !isOnCooldown() && mob.getRandom().nextFloat() < normalizedChance;
 
-        // Target is not null (duh).
         return mob.getTarget() != null
-            // AND on solid ground, we can't lunge off of nothing.
             && mob.onGround()
-            // AND is within range to lunge at the target.
             && isInRange()
-            // AND cooldown has passed.
             && canUse
-            // AND has line of sight, we need to see what we want to lunge at.
             && mob.getSensing().hasLineOfSight(mob.getTarget());
     }
 
     @Override
     public boolean canContinueToUse() {
-        // Target is not null (duh).
         return mob.getTarget() != null
-            // AND on solid ground, we can't lunge off of nothing.
             && mob.onGround()
-            // AND has line of sight, we need to see what we're lunging at.
             && mob.getSensing().hasLineOfSight(mob.getTarget());
     }
 
@@ -173,7 +165,6 @@ public class LungeAtTargetGoal extends Goal {
             return false;
         }
 
-        // Compute squared horizontal distance (ignore Y-axis).
         var dx = mob.getX() - target.getX();
         var dz = mob.getZ() - target.getZ();
         var horizontalDistanceSqr = dx * dx + dz * dz;
@@ -182,14 +173,12 @@ public class LungeAtTargetGoal extends Goal {
         var minimumRangeSquared = minLungeRange * minLungeRange;
         var maximumRangeSquared = maxLungeRange * maxLungeRange;
 
-        // Always reject targets too far horizontally.
         var isTargetTooFarAwayHorizontally = horizontalDistanceSqr > maximumRangeSquared;
 
         if (isTargetTooFarAwayHorizontally) {
             return false;
         }
 
-        // Vertical distance (Y only).
         var dy = Math.abs(mob.getY() - target.getY());
         var verticalDistanceSqr = dy * dy;
 

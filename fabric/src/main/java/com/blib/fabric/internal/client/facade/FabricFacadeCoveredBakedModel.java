@@ -55,7 +55,7 @@ public final class FabricFacadeCoveredBakedModel extends FacadeCoveredBakedModel
     ) {
         var cover = FacadeCover.of(blockView, pos);
 
-        // Dec 1 - another mod's pipe hidden inside its disguised cover is not drawn.
+        // Another mod's pipe hidden inside its disguised cover is not drawn.
         if (cover == null || cover.getFacade() == null || !hidesPipe(cover, state, blockView, pos)) {
             ((FabricBakedModel) base).emitBlockQuads(blockView, state, pos, randomSupplier, context);
         }

@@ -27,6 +27,6 @@ public enum AzProfileStage {
     CUSTOM_ANIMATIONS,
     /** Entity LOD evaluation. Subject: the entity. */
     LOD_UPDATE,
-    /** AzureLib 3.2.3 (ported Oct 31) - the procedural pose modifier pass. Subject: the animatable. */
+    /** The procedural pose modifier pass. Subject: the animatable. */
     POSE_MODIFIERS
 }

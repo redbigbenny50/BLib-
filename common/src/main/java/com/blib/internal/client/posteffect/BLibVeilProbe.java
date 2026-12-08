@@ -11,23 +11,9 @@ import java.util.Set;
 import com.blib.mod.BLib;
 
 /**
- * Oct 7 - ONE MEASUREMENT BEFORE THE VEIL ENTITY FIX: WHICH PROGRAM IS REALLY DRAWING THE ENTITIES?
- * <p>
- * Under Veil (Sable) predator vision shows terrain but no entities. The Aug 29 conclusion was that Veil's shader
- * wrapping means the programs BLib patched (the ones with the extra entity outputs) are not the programs that actually
- * draw - but that was inferred from the symptom, never measured. The fix depends on the answer:
- * <ul>
- * <li>if the bound program is NOT BLib's patched one, entities must be classified with a dedicated BLib shader of our
- * own, which Veil has no reason to touch;</li>
- * <li>if it IS the patched program, the outputs are there and something else (draw buffers, write masks, the target
- * bound) is discarding them, which is a much smaller fix.</li>
- * </ul>
- * For each entity shader, the first time it draws, this logs: the program the ShaderInstance owns, the program GL
- * actually has bound, whether each one contains BLib's entity-mask output, the framebuffer being drawn into, and
- * whether draw buffer 1 is writable. One line per shader name, capped, then silent.
- * <p>
- * {@code -Dblib.veil.probe=true} only. Off by default: one boolean read per draw call. Any failure logs once and turns
- * the probe off. Changes nothing it measures.
+ * Diagnostic ({@code -Dblib.veil.probe=true}) for entity classification under Veil: logs, once per entity shader, which
+ * GL program actually draws, whether it has BLib's mask output, and the draw framebuffer state. Stops after
+ * {@code MAX_REPORTS}; any failure turns it off.
  */
 @ApiStatus.Internal
 public final class BLibVeilProbe {

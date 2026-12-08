@@ -5,7 +5,7 @@ import org.jetbrains.annotations.ApiStatus;
 
 import java.util.function.Consumer;
 
-/** Nov 26 - en_us strings for advanced blood (its game rule and sound subtitles) and for severed limb names. */
+/** en_us strings for advanced blood (its game rule and sound subtitles) and for severed limb names. */
 @ApiStatus.Internal
 public final class EnUsBloodProvider {
 
@@ -19,7 +19,6 @@ public final class EnUsBloodProvider {
         builder.add("subtitles.blib.blood.drip", "Blood drips");
         builder.add("subtitles.blib.blood.step", "Bloody footsteps squelch");
 
-        // Nov 26 - severed limbs had no name at all.
         builder.add("entity.blib.dismembered_limb", "Severed Limb");
         builder.add("entity.blib.dismembered_limb.of", "Severed %1$s %2$s");
         builder.add("limb.blib.limb", "Limb");
@@ -31,7 +30,7 @@ public final class EnUsBloodProvider {
         builder.add("limb.blib.leg", "Leg");
         builder.add("limb.blib.left_leg", "Left Leg");
         builder.add("limb.blib.right_leg", "Right Leg");
-        // Nov 26 - game rules and a test mob that had no name and showed as raw keys.
+        // Game rules and the test mob.
         builder.add("entity.blib.test_goap_mob", "Test GOAP Mob");
         builder.add("gamerule.blibTerritoryBuildProtection", "Territory build protection");
         builder.add(

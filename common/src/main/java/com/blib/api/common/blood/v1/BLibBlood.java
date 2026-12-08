@@ -5,7 +5,7 @@ import net.minecraft.world.level.Level;
 import com.blib.mod.common.registry.init.BLibGameRules;
 
 /**
- * Nov 26 - advanced blood, server side. The blood types themselves are data: see {@link BloodType}.
+ * Advanced blood, server side. The blood types themselves are data: see {@link BloodType}.
  */
 public final class BLibBlood {
 

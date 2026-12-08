@@ -14,8 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.blib.mod.client.blood.WeaponBlood;
 
 /**
- * Nov 26 - advanced blood: blood on a held weapon, drawn right after the item's own quads while its transforms are
- * still on the pose stack. Items drawn by BLib models get theirs from the BLib render pipeline instead.
+ * Advanced blood: blood on a held weapon, drawn right after the item's own quads while its transforms are still on the
+ * pose stack. Items drawn by BLib models get theirs from the BLib render pipeline instead.
  */
 @Mixin(ItemRenderer.class)
 public abstract class MixinItemRenderer_WeaponBlood {

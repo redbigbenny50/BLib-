@@ -23,24 +23,15 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * ⭐ WHAT A DISGUISED FACADE IS DISGUISED AS. [stated] Nov 3: "right-click with a solid full block to copy its look,
- * stored inside. Sneak + right-click with an empty hand takes it back out."
- * <p>
- * Only disguised facades have one: {@link FacadeBlock#newBlockEntity} returns null while {@code DISGUISED} is false,
- * and vanilla's {@code LevelChunk.setBlockState} creates the block entity the moment the state flips to disguised
- * (verified in the 1.21.1 bytecode). Big undisguised frames therefore cost no more than plain blocks.
- * </p>
- * <p>
- * Holds the look ({@link #getDisguise()}) and the one block item that was used up ({@link #getReturnItem()}): given
- * back on removal, dropped if the facade is broken. In creative nothing is used up, so nothing is stored to give back.
- * The look is sent to clients in the block-update packet; the client re-meshes its section when it changes.
- * </p>
+ * What a disguised facade looks like, plus the one block used up to disguise it (returned on removal; none in
+ * creative). Only exists while {@code DISGUISED} is true, so undisguised frames cost no more than plain blocks. The
+ * look syncs in the block-update packet.
  */
 public class FacadeBlockEntity extends BlockEntity {
 
     private static final String DISGUISE_KEY = "Disguise";
 
-    /** Dec 7 - the facade's facing the look was last put right for. */
+    /** Save key for {@code disguiseFacing}. */
     private static final String DISGUISE_FACING_KEY = "DisguiseFacing";
 
     private static final String RETURN_ITEM_KEY = "DisguiseItem";
@@ -50,10 +41,9 @@ public class FacadeBlockEntity extends BlockEntity {
     private ItemStack returnItem = ItemStack.EMPTY;
 
     /**
-     * Dec 7 - the facade's facing that the look was last put right for. Saved with the look, so whatever turns a facade
-     * - a structure, a ship landing, WorldEdit, Create, another mod moving blocks - the look turns with it the next
-     * time this block entity sees its state, by the same quarter-turns. [stated] "world edit rotating structure placing
-     * other mods moving them etc".
+     * The facade's facing that the look was last oriented for. Saved with the look, so whatever turns a facade (a
+     * structure, WorldEdit, Create, another mod moving blocks) the look turns with it by the same quarter-turns the
+     * next time this block entity sees its state.
      */
     private @Nullable Direction disguiseFacing;
 
@@ -77,8 +67,8 @@ public class FacadeBlockEntity extends BlockEntity {
     }
 
     /**
-     * Dec 7 - the facade's state changed in place (a mod turning it, a wrench). Server only: a client gets the look the
-     * server worked out in the block-update packet, so turning it here as well would turn it twice.
+     * The facade's state changed in place (a mod turning it, a wrench). Server only: a client gets the look the server
+     * worked out in the block-update packet, so turning it here as well would turn it twice.
      */
     @Override
     public void setBlockState(BlockState state) {
@@ -99,8 +89,8 @@ public class FacadeBlockEntity extends BlockEntity {
     }
 
     /**
-     * [stated] "each of these tanks and tubes should have a monitor and screen facing under it but its like it rotated
-     * the wrong way": turns the look by however many quarter-turns the facade turned since the look was last put right.
+     * Turns the look by however many quarter-turns the facade turned since the look was last oriented, so a disguise
+     * with a front keeps facing the right way.
      */
     private void followFacing(BlockState state) {
         var now = facingOf(state);
@@ -122,10 +112,10 @@ public class FacadeBlockEntity extends BlockEntity {
     }
 
     /**
-     * Dec 7 - the saved data of a facade a structure is placing, with its look mirrored and turned the same way the
-     * structure is. Vanilla turns the facade's block state as it places it but loads the saved data as it is, so a look
-     * with a facing (a monitor bank, a console) faced the way it was saved. Returns the tag itself when nothing
-     * changes, otherwise a changed copy, so the template's own data is never touched.
+     * The saved data of a facade a structure is placing, with its look mirrored and turned the same way as the
+     * structure. Vanilla turns the facade's block state as it places it but loads the saved data unchanged, so a look
+     * with a facing would keep its saved direction. Returns the tag itself when nothing changes, otherwise a changed
+     * copy, so the template's own data is never touched.
      */
     public static CompoundTag turnSaved(CompoundTag tag, Mirror mirror, Rotation rotation) {
         // A look saved with its facade's facing turns itself as it loads (followFacing); only older saves need this.
@@ -210,8 +200,8 @@ public class FacadeBlockEntity extends BlockEntity {
             disguise = null;
         }
 
-        // The look turns with the facade if the facade was turned since it was saved; a save from before this has no
-        // facing, so the look is taken as right for the facing the facade has now.
+        // The look turns with the facade if the facade was turned since it was saved; an older save with no facing
+        // takes the look as right for the facade's current facing.
         var savedFacing = tag.contains(DISGUISE_FACING_KEY, Tag.TAG_STRING)
             ? Direction.byName(tag.getString(DISGUISE_FACING_KEY))
             : null;
@@ -227,7 +217,7 @@ public class FacadeBlockEntity extends BlockEntity {
             ? ItemStack.parse(registries, tag.get(RETURN_ITEM_KEY)).orElse(ItemStack.EMPTY)
             : ItemStack.EMPTY;
 
-        // Client: the look arrived in a block-update packet. Re-mesh this section so it shows (flag 8 = rerender only).
+        // Client: the look arrived in a block-update packet. Re-mesh this section so it shows (UPDATE_IMMEDIATE).
         if (level != null && level.isClientSide && !Objects.equals(previous, disguise)) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_IMMEDIATE);
         }

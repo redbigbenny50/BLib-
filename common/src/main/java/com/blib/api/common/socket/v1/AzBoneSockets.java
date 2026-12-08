@@ -10,11 +10,8 @@ import org.joml.Vector3f;
 /**
  * Turns {@link AzBoneSocket}s into world positions and orientations.
  * <p>
- * On the client a socket follows its bone's pose from the last rendered frame (bones start tracking their matrices the
- * first time a socket asks, so the very first call returns {@code false}). Off-screen entities are not posed, so their
- * sockets hold their last on-screen pose. On the server, and on the client before the bone has been posed, a socket
- * resolves through {@link GeoServerPoses}: the mob's own geo and animation files, posed on the server.
- * </p>
+ * On the client a socket follows its bone's last rendered pose (the very first call returns {@code false}). On the
+ * server, or before the bone is posed, it resolves through {@link GeoServerPoses}.
  */
 public final class AzBoneSockets {
 
@@ -60,8 +57,8 @@ public final class AzBoneSockets {
     }
 
     /**
-     * Oct 31 - BLib's server path (Azure's needs its synced hitboxes, which BLib does not use): pose the mob's own geo
-     * and animation files on the server ({@link GeoServerPoses}) and read the bone or locator from there.
+     * BLib's server path (Azure's needs its synced hitboxes, which BLib does not use): pose the mob's own geo and
+     * animation files on the server ({@link GeoServerPoses}) and read the bone or locator from there.
      */
     private static boolean resolveThroughServerPose(Entity entity, AzBoneSocket socket, AzSocketTransform dest) {
         var entry = GeoServerPoses.find(entity);

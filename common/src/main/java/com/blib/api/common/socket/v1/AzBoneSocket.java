@@ -5,17 +5,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Objects;
 
 /**
- * A named attachment point that follows an animated bone: a bone plus an offset and rotation in that bone's space, or a
- * Blockbench locator. Use it to find where a muzzle, hand or mount point is in the world
- * ({@link AzBoneSockets#resolve}) or to render something there ({@code AzAttachmentLayer}).
- * <p>
- * Offsets are in Blockbench pixels from the bone's pivot and rotations in Blockbench degrees, the same conventions as
- * hitbox offsets and keyframes.
- * </p>
- * <p>
- * On the server (e.g. to spawn a projectile at a muzzle) a socket resolves through {@link GeoServerPoses}: BLib poses
- * the mob's own geo and animation files there, the same evaluator as its server-side limb hitboxes. Nothing is synced.
- * </p>
+ * A named attachment point that follows an animated bone (offset in Blockbench pixels, rotation in degrees) or a
+ * Blockbench locator. Resolve it in the world with {@link AzBoneSockets#resolve} or render there with
+ * {@code AzAttachmentLayer}; on the server it is posed through {@link GeoServerPoses}.
  */
 public final class AzBoneSocket {
 

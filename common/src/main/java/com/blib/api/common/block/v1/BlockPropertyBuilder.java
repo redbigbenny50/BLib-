@@ -14,10 +14,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.ToIntFunction;
 
 /**
- * This class exists to allow modifying block properties safely and immutably. Because Mojang made the horrible decision
- * to use mutations for properties, properties that are reused and modified on-the-fly can lead to unintentional,
- * hard-to-debug block property issues of which the source of the bug isn't immediately obvious. This builder enforces
- * that property changes on-the-fly are done so immutably, eliminating mutation bugs altogether.
+ * Builds block properties immutably. Vanilla's {@code Properties} are mutable, so properties reused and modified on the
+ * fly lead to hard-to-trace bugs; this builder never mutates a shared instance.
  */
 public class BlockPropertyBuilder {
 

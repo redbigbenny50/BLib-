@@ -16,8 +16,8 @@ import com.blib.internal.client.animation.molang.AzMolangQueryContext;
  * @param <T> The type of entity this animator is designed to manage.
  */
 /*
- * AzureLib 3.2.3 (ported Oct 31) - the entity queries moved into AzEntityMolangQueries, which reads the entity bound to
- * AzMolangQueryContext, so the arrow operator (t.pig->q.health) can point them at another entity.
+ * The entity queries live in AzEntityMolangQueries, which reads the entity bound to AzMolangQueryContext, so the arrow
+ * operator (t.pig->q.health) can point them at another entity.
  */
 @SuppressWarnings("unused")
 public abstract class AzEntityAnimator<T extends Entity> extends AzAnimator<UUID, T> {

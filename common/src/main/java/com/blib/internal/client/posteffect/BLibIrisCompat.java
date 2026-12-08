@@ -6,13 +6,11 @@ import com.blib.internal.client.service.BLibInternalClientServices;
 import com.blib.mod.BLib;
 
 /**
- * Loader-agnostic facade for "is a shader pack mod (Iris on Fabric / Oculus on NeoForge) loaded?" When the answer is
- * yes, BLib's post-effect pipeline disables itself entirely — the MRT-augmented main framebuffer is not created,
- * vanilla entity shaders are not patched, and the per-frame pipeline runs as a no-op. Iris owns the render pipeline at
- * that point and any further mucking on our side fights it.
+ * Loader-agnostic checks for shader-pack mods (Iris on Fabric, Oculus on NeoForge) and Veil. BLib's post effects stand
+ * down while a shader pack is in use, since the pack owns the render pipeline.
  * <p>
- * The result is cached after the first call so that hot-path checks (mixin gates, per-frame pipeline) don't re-resolve
- * the loader's mod list on every frame.
+ * Whether the mod is installed is cached after the first answer so hot-path checks don't re-resolve the mod list every
+ * frame; whether a pack is in use is not cached.
  */
 @ApiStatus.Internal
 public final class BLibIrisCompat {
@@ -34,9 +32,8 @@ public final class BLibIrisCompat {
 
         var service = BLibInternalClientServices.IRIS_COMPAT;
 
-        // ⚠⚠ Only latch an answer the loader can actually give. The first caller is the main render target's
-        // construction, which on NeoForge runs before the mod list exists — caching that "no" meant Iris went
-        // undetected for the entire session and BLib fought it for the framebuffer.
+        // Only cache an answer the loader can actually give. The first caller is main render target construction,
+        // which on NeoForge runs before the mod list exists; caching "no" then would miss Iris for the session.
         if (!service.isDetectionReady()) {
             return false;
         }
@@ -51,23 +48,8 @@ public final class BLibIrisCompat {
         return shaderModActive;
     }
 
-    /**
-     * Whether a shader pack is loaded RIGHT NOW. This is the gate everything should use.
-     * <p>
-     * ⚠ Deliberately NOT cached — packs are switched on and off mid-session and the answer has to follow.
-     */
-    /**
-     * ⚠ Aug 28 — VEIL STAND-DOWN. Veil (shipped jar-in-jar by packs like Sable) is a full rendering pipeline like Iris,
-     * and running the MRT vision machinery entangled with it produced thermal-looking worlds without the hotkey and
-     * stuck GUI item ghosts. Until a measured Veil integration exists (the Iris playbook), Veil present = foreign
-     * pipeline = the same stand-down Iris got before stage 1: vision and scene capture treat the pipeline as active and
-     * step aside.
-     */
-    // ⚠⚠ NOT a static final — this class first loads from the MRT mixin DURING MainTarget construction, inside
-    // Minecraft's constructor, BEFORE NeoForge's ModList exists. An eager isModLoaded there NPE'd and killed every
-    // NeoForge boot (caught by his Sable test, 28 Aug). Lazy and window-safe instead: answer false while the
-    // loader is not ready, resolve once it is, and never cache a failure so the first post-ready call gets the
-    // real answer.
+    // Not a static final: this class first loads during MainTarget construction, before NeoForge's ModList exists, and
+    // an eager isModLoaded there crashes the boot. Answer false until the loader is ready and never cache a failure.
     private static Boolean veilLoaded;
 
     /** Public for the MRT write-window, which must scope its restrictions to Veil-present installs only. */
@@ -83,15 +65,17 @@ public final class BLibIrisCompat {
         return veilLoaded;
     }
 
+    /**
+     * Whether a shader pack is in use right now. This is the gate everything should use. Not cached, because packs are
+     * switched on and off mid-session.
+     */
     public static boolean isShaderPackActive() {
         if (!isShaderModActive()) {
             return false;
         }
 
-        // ⚠⚠ Aug 28, VEIL NATIVE ENABLE — the probe measured Veil (Sable 2.0.5) leaving vanilla's main target in
-        // place, depth live, no active post pipelines: the frame situation is vanilla, so the NATIVE vision path
-        // runs, protected by the level-pass aux-write window in BLibMainTargetMRT. The stand-down remains one JVM
-        // arg away: -Dblib.veil.native=false restores it if the field disagrees with the lab.
+        // Veil leaves vanilla's main target in place, so the normal vision path runs under it, protected by the
+        // level-pass aux-write window in BLibMainTargetMRT. -Dblib.veil.native=false makes BLib stand down instead.
         if (isVeilLoaded() && "false".equals(System.getProperty("blib.veil.native"))) {
             return true;
         }

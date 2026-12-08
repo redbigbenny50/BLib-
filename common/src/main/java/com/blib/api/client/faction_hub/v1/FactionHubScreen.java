@@ -20,16 +20,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Nov 29 - the faction hub screen, built to the approved mockup (gen.py, Nov 28) at its exact positions.
- * <p>
- * [stated] built GUIs "look as close to the example as possible if not exactly": the page is the mockup's 480x240 hub
- * units, every box, line and string at the mockup's coordinates, in the vanilla font at its normal size. The page is
- * drawn one hub unit to one GUI pixel; only a window too small to hold 480x240 shrinks the whole page evenly. [stated]
- * "Text should never be larger than its frames": every string here was fitted in the mockup.
- * </p>
- * <p>
- * Rectangle and line coordinates are inclusive, as in the mockup (PIL), so a box from 4 to 24 covers 21 pixels.
- * </p>
+ * The faction hub screen, drawn at the mockup's exact 480x240 positions in the vanilla font, one hub unit per GUI pixel
+ * (shrunk evenly only if the window is too small). Rectangle and line coordinates are inclusive, so 4 to 24 covers 21
+ * pixels. Keep new text inside its frame.
  */
 public class FactionHubScreen extends Screen {
 
@@ -76,7 +69,7 @@ public class FactionHubScreen extends Screen {
 
     private int cardFirst;
 
-    /** Dec 1 - the first line of an {@link FactionHubView.Article} in view, and the last value it can take. */
+    /** The first line of an {@link FactionHubView.Article} in view, and the last value it can take. */
     private int articleTop;
 
     private int articleMaxTop;
@@ -114,8 +107,7 @@ public class FactionHubScreen extends Screen {
     }
 
     /**
-     * [stated] "make it a game rule but have a message show at the bottom of the faction screen": one line under the
-     * page, for every module (the rule turns reputation chat off for all of them).
+     * One line under the page, for every module: how to turn reputation chat off (the game rule covers all modules).
      */
     private static final String FOOTER = "Reputation messages in chat: /gamerule repnotice false turns them off";
 
@@ -265,7 +257,7 @@ public class FactionHubScreen extends Screen {
             var col = item.dim() ? p.mid() : p.hi();
 
             if (shop.columns() == 3) {
-                // [stated] text never wider than its frame: a long name wraps onto a second line instead.
+                // Text is never wider than its frame: a long name wraps onto a second line instead.
                 var lines = g.wrap(item.name(), cw - 6);
 
                 for (var l = 0; l < lines.size() && l < 2; l++) {
@@ -524,7 +516,7 @@ public class FactionHubScreen extends Screen {
         }
     }
 
-    // Dec 1 - the article page: the overview's frame, a column of text and a scroll bar like the list's.
+    // The article page: the overview's frame, a column of text and a scroll bar like the list's.
     private static final int ARTICLE_X0 = 138;
 
     private static final int ARTICLE_X1 = 338;
@@ -616,7 +608,7 @@ public class FactionHubScreen extends Screen {
         articleTop = Math.max(0, Math.min(articleTop, articleMaxTop));
         var right = ARTICLE_BAR_X0 - 3;
 
-        // ⚠ Whole lines only: a line that would cross the bottom edge is not drawn, so no text spills past the frame.
+        // Whole lines only: a line that would cross the bottom edge is not drawn, so no text spills past the frame.
         if (!lines.isEmpty()) {
             var base = lines.get(articleTop).top();
 
@@ -954,7 +946,7 @@ public class FactionHubScreen extends Screen {
             return true;
         }
 
-        // Dec 1 - the wheel over the middle scrolls an article three lines at a time.
+        // The wheel over the middle scrolls an article three lines at a time.
         if (module != null && x >= 134 && x <= 342 && module.view(tab, entry, button) instanceof FactionHubView.Article) {
             scrollArticle(scrollY > 0 ? -3 : 3);
             return true;

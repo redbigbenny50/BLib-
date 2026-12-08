@@ -14,11 +14,9 @@ public class BLibFabricClientNetworkingServiceImpl implements BLibClientNetworki
 
     @Override
     public Result<Void, BLibSendError> sendToServer(CustomPacketPayload payload) {
-        // Drop with NotConnected when no active server connection. The engine workspace can be opened from the
-        // TitleScreen (menu-overlay mode), at which point panels may try to send fetch / state-sync packets in
-        // their onShown / render hooks before any world is loaded. ClientPlayNetworking.send throws
-        // IllegalStateException in that case. Surfacing this as Result.err(NotConnected) lets callers that care
-        // (e.g. retry-on-world-load logic) react, while existing callers that discard the result remain unchanged.
+        // No connection yet: the engine workspace can be opened from the title screen, where panels may send packets
+        // before any world loads, and ClientPlayNetworking.send would throw. Callers that care can react to
+        // NotConnected; callers that ignore the result are unaffected.
         if (Minecraft.getInstance().getConnection() == null) {
             return Result.err(BLibSendError.NotConnected.INSTANCE);
         }

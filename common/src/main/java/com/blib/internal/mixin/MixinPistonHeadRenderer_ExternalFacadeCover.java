@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.blib.api.common.block.v1.facade.ExternalFacadeCovers;
 import com.blib.internal.facade.ExternalFacadeCoverCarrier;
 
-/** Dec 1 - while a piston draws a moving covered pipe, the pipe's model can find the cover it carries. */
+/** While a piston draws a moving covered pipe, the pipe's model can find the cover it carries. */
 @Mixin(PistonHeadRenderer.class)
 public abstract class MixinPistonHeadRenderer_ExternalFacadeCover {
 

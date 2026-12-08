@@ -8,21 +8,10 @@ import java.util.List;
 import com.blib.mod.BLib;
 
 /**
- * A baked, immutable view of a single axis of keyframes (e.g. the X rotation keyframes of one bone).
+ * A baked, immutable snapshot of one axis of keyframes (e.g. one bone's X rotation).
  * <p>
- * Keyframes only store their own {@link AzKeyframe#length() length}, so finding the keyframe for a given tick used to
- * mean summing lengths from the start of the list every frame. A channel does that once: it copies the keyframes into
- * an array and precomputes the time each keyframe ends at, so a lookup is either a cached-index check
- * ({@link #locate(double, int)}) or a binary search ({@link #search(double)}), with no allocation in either case.
- * </p>
- * <p>
- * Each keyframe's easing curve is also resolved here when it can be known ahead of time (see
- * {@link com.blib.internal.client.animation.easing.AzEasingType#resolveTransformer}), so playback doesn't have to look
- * it up.
- * </p>
- * <p>
- * A channel is a snapshot of the keyframes it was built from. Changing that list afterward does not change the channel.
- * </p>
+ * Precomputes each keyframe's end time and, where possible, its easing curve, so lookups are a hint check
+ * ({@link #locate(double, int)}) or a binary search ({@link #search(double)}) with no allocation.
  */
 @SuppressWarnings("unused")
 public final class AzKeyframeChannel {
@@ -72,7 +61,7 @@ public final class AzKeyframeChannel {
         try {
             return easingType.resolveTransformer(frame);
         } catch (RuntimeException e) {
-            // Leave it to playback, which reports the problem the same way it always has.
+            // Leave it to playback, which reports the problem.
             BLib.LOGGER.debug("Couldn't bake easing curve for {}, resolving it at playback", easingType.name(), e);
             return null;
         }
@@ -124,14 +113,8 @@ public final class AzKeyframeChannel {
     }
 
     /**
-     * Finds the keyframe for {@code tick}, starting from {@code hint} (usually the index this channel returned last
-     * frame). Animations sample nearby ticks frame to frame, so the hint is almost always already correct or one
-     * keyframe away, in either direction, which makes forward, reversed and ping-pong playback effectively O(1). If the
-     * hint is further off than a few keyframes, this falls back to {@link #search(double)}.
-     * <p>
-     * The result is the first keyframe that ends after {@code tick}, or the last keyframe if none do — the same rule
-     * {@link #search(double)} uses, so the hint never changes which keyframe is returned.
-     * </p>
+     * Finds the keyframe for {@code tick}, starting from {@code hint} (usually last frame's index), falling back to
+     * {@link #search(double)} when the hint is far off. Returns the same keyframe {@link #search(double)} would.
      *
      * @param tick the tick being sampled
      * @param hint any index; out-of-range values are clamped

@@ -28,20 +28,10 @@ import java.util.List;
 import com.blib.internal.client.shader.BLibShaders;
 
 /**
- * Nov 26 - every stain in the player's world, kept per 16x16x16 section. Each section's stains are meshed into one GPU
- * buffer, rebuilt only when a stain is added or removed and then every two seconds (blood darkens as it dries, and the
- * light on it changes), so a still scene costs one draw per section and no CPU work. Spreading (pools, runs) is
- * animated in the shader from the time since the build, so it needs no rebuilds either.
- * <p>
- * Nothing is saved here: the server keeps a note of what bled and sends it again to a player who comes back (see
- * {@link BloodReplay}), and the stains are laid down afresh from that.
- * <p>
- * Dec 6 - two ways of drawing. BLib's own stain shader (wet shine, pools that grow texel by texel) is used on its own;
- * with a shader pack on it would be drawn without the pack's lighting or shadows, so there the stains go through the
- * game's ordinary cutout material instead, which every pack lights like any block or mob. That material is solid or
- * nothing, so a pool grows and a stain thins in sixteen steps there, and fresh blood has no shine. Switching packs on
- * or off mid-game simply re-meshes the stains the other way.
- * </p>
+ * Every stain in the player's world, meshed into one GPU buffer per 16x16x16 section and rebuilt only on change and
+ * every two seconds (drying, light); spreading animates in the shader. Nothing is saved; {@link BloodReplay} restores
+ * stains. With a shader pack on, stains use the game's cutout material instead of BLib's shader so the pack lights
+ * them.
  */
 final class StainStore {
 
@@ -62,13 +52,13 @@ final class StainStore {
      */
     private static final int MIN_REBUILD_GAP = 2;
 
-    /** Dec 1 - stain re-meshing a frame may take, beyond its first rebuild: 1.5 ms. */
+    /** Stain re-meshing a frame may take, beyond its first rebuild: 1.5 ms. */
     private static final long REBUILD_BUDGET_NANOS = 1_500_000L;
 
     /** How long a stain takes to fade out when its time is up or its surface goes. */
     private static final int FADE_TICKS = 60;
 
-    /** Dec 6 - with the ordinary material a growing or thinning stain is never re-meshed more often than this. */
+    /** With the ordinary material a growing or thinning stain is never re-meshed more often than this. */
     private static final int MIN_STEP_TICKS = 3;
 
     /** Whether the section meshes were last built for the ordinary material. */
@@ -260,8 +250,8 @@ final class StainStore {
     }
 
     /**
-     * Dec 1 - whether a run hangs from within reach of (x, y, z) on this wall. Measured to the TOP of the run, where it
-     * hangs from: its centre is half its length further down. Only the one section is looked at, like {@link #near}.
+     * Whether a run hangs from within reach of (x, y, z) on this wall. Measured to the top of the run, where it hangs
+     * from: its centre is half its length further down. Only the one section is looked at, like {@link #near}.
      */
     boolean hasRunFrom(Direction face, double x, double y, double z, double reach) {
         var section = sections.get(
@@ -480,11 +470,9 @@ final class StainStore {
                 continue;
             }
 
-            // Dec 1 - and within a time budget: [tester] stutters "whenever im shooting a gun". A burst into a crowd
-            // lands blood on several sections at once, each up to 256 stains to re-mesh against the blocks under them.
-            // The first rebuild a frame always runs; after that only while the frame's budget lasts, and the rest wait
-            // a frame. A stain's spread and drying run in the shader, so a late rebuild only delays a new stain a
-            // frame.
+            // And within a time budget: a burst into a crowd lands blood on several sections at once, each up to 256
+            // stains to re-mesh. The first rebuild a frame always runs; after that only while the budget lasts, and
+            // the rest wait a frame. Spread and drying run in the shader, so a late rebuild only delays a new stain.
             var overBudget = rebuilds > 0 && System.nanoTime() - frameStart > REBUILD_BUDGET_NANOS;
 
             if (
@@ -519,11 +507,8 @@ final class StainStore {
         RenderSystem.enablePolygonOffset();
         RenderSystem.polygonOffset(-1.0F, -10.0F);
         shader.safeGetUniform("Spread").set(BloodSprites.spread());
-        // Nov 30 - under a shader pack the frame is drawn into the pack's own framebuffer, with several colour targets
-        // (normals, material and so on). The stain shader only writes the first, so for its draws the others are
-        // switched off and then put back exactly as the pack had them - otherwise they'd take whatever the GPU left
-        // there and the pack would light those pixels wrongly. Nothing is kept between frames, so switching a pack on
-        // or off mid-game needs nothing reset.
+        // Under a shader pack, switch off the pack's extra colour targets for the stain draws and restore them after,
+        // or those pixels get garbage and are lit wrongly.
         var savedDrawBuffers = com.blib.internal.client.posteffect.BLibIrisCompat.isShaderPackActive()
             ? onlyFirstDrawBuffer()
             : null;
@@ -567,9 +552,9 @@ final class StainStore {
     }
 
     /**
-     * Dec 6 - the stains through the game's ordinary cutout material. Under a shader pack that material is the pack's
-     * own, so the stains are lit, shadowed and fogged as the pack does everything else. The render type sets up the
-     * texture, light map and shader; only the decal's depth offset is added here.
+     * The stains through the game's ordinary cutout material. Under a shader pack that material is the pack's own, so
+     * the stains are lit, shadowed and fogged as the pack does everything else. The render type sets up the texture,
+     * light map and shader; only the decal's depth offset is added here.
      */
     private void drawStandard(Matrix4f view, Matrix4f projection, net.minecraft.world.phys.Vec3 camera, double maxDistanceSq) {
         var texture = BloodSprites.plainTexture();
@@ -593,7 +578,7 @@ final class StainStore {
             }
 
             // A pack swaps the game's shader for its own (a subclass), which writes every colour target the pack uses.
-            // If for any reason the game's plain shader is still the one in hand, it only writes the first - so the
+            // If for any reason the game's plain shader is still the one in hand, it only writes the first, so the
             // others are switched off for these draws, as they are for BLib's own shader, and nothing is corrupted.
             if (shader.getClass() == net.minecraft.client.renderer.ShaderInstance.class) {
                 savedDrawBuffers = onlyFirstDrawBuffer();
@@ -633,8 +618,8 @@ final class StainStore {
     }
 
     /**
-     * Nov 30 - limits drawing to the bound framebuffer's first colour target and returns what was set before, or null
-     * when the framebuffer only had one (nothing to change, nothing to put back).
+     * Limits drawing to the bound framebuffer's first colour target and returns what was set before, or null when the
+     * framebuffer only had one (nothing to change, nothing to put back).
      */
     private static int @Nullable [] onlyFirstDrawBuffer() {
         var max = Math.min(8, org.lwjgl.opengl.GL30.glGetInteger(org.lwjgl.opengl.GL30.GL_MAX_DRAW_BUFFERS));
@@ -786,9 +771,9 @@ final class StainStore {
     }
 
     /**
-     * Dec 6 - one stain for the ordinary material: how much of it shows (how far it has spread, thinned by its fading
-     * and its faintness) picks the frame of the plain sheet. The sheet's grey is the blood's own colour at 0.625, as in
-     * BLib's shader, so the colour is lifted to match.
+     * One stain for the ordinary material: how much of it shows (how far it has spread, thinned by its fading and its
+     * faintness) picks the frame of the plain sheet. The sheet's grey is the blood's own colour at 0.625, as in BLib's
+     * shader, so the colour is lifted to match.
      */
     private boolean emitStandard(
         ClientLevel level,

@@ -8,23 +8,10 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * ⭐ THE RECORD OF EVERY BLOCK CHANGE A PATH CACHE NEEDS TO HEAR ABOUT.
- * <p>
- * Oct 6: the path evaluator keeps its fifteen lookup caches from one search to the next, and asks this log before
- * reusing them whether any block changed inside the area those caches cover since its last search.
- * <p>
- * ⚠ Oct 7 - THE FIRST VERSION WAS A GLOBAL RING OF THE LAST 8192 CHANGES IN THE WHOLE LEVEL, and a tester's /blib perf
- * showed only 1 search in 26 reusing its caches. On a busy world - fluids settling, crops, farms, leaves, redstone,
- * acid and resin far away - 8192 changes pass in seconds, and every overflow had to answer "something changed" even
- * when nothing changed anywhere near the mob. The answer depended on the rest of the world, not on the area searched.
- * <p>
- * Now the log is SPATIAL: per chunk section (16x16x16) it remembers the game tick of the last change inside it. A
- * search asks only about the sections its own area touches, so a farm a thousand blocks away can no longer wipe a
- * xenomorph's caches. Entries older than {@link #KEEP_TICKS} are pruned; that is safe because the evaluator rejects
- * caches older than 600 ticks on age alone, so it never asks about a time that long ago.
- * <p>
- * Section granularity is deliberately coarse: a change anywhere in a section counts for the whole section. A false
- * "changed" only costs a rebuild - today's cost - never a wrong path.
+ * Per chunk section, the game tick of the last block change, so path caches can tell whether their area changed since
+ * the last search. Spatial, so busy areas far away don't wipe a mob's caches; a change anywhere in a section counts for
+ * all of it (a false hit only costs a rebuild). Entries older than {@link #KEEP_TICKS} are pruned, which is safe
+ * because the evaluator drops caches older than 600 ticks anyway.
  */
 public final class BlockChangeLog {
 
@@ -100,8 +87,8 @@ public final class BlockChangeLog {
     }
 
     /**
-     * Oct 7 (#14) - the sections inside the box that changed at or after {@code sinceSequence}, so a caller can throw
-     * away only what sits near them instead of everything.
+     * The sections inside the box that changed at or after {@code sinceSequence}, so a caller can throw away only what
+     * sits near them instead of everything.
      *
      * @return the changed sections as {@code SectionPos.asLong} values (empty when nothing changed), or {@code null}
      *         when the box is too large to check or the stamp cannot be trusted - treat {@code null} as "everything

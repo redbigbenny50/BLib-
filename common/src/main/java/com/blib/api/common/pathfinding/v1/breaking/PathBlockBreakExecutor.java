@@ -22,9 +22,8 @@ import com.blib.api.common.pathfinding.v1.node.PathBlockBreakPlan;
 public final class PathBlockBreakExecutor {
 
     /**
-     * Nov 26 - what each digging mob is doing, for the path debug view. Was keyed by UUID and never emptied, so every
-     * mob that ever dug stayed listed for the life of the server. Now keyed weakly by the mob itself (gone when the mob
-     * is) and an idle mob has no entry at all (IDLE is the default anyway). Server thread only.
+     * What each digging mob is doing, for the path debug view. Weakly keyed by the mob itself so entries go with the
+     * mob; an idle mob has no entry at all (IDLE is the default). Server thread only.
      */
     private static final Map<Entity, DebugState> DEBUG_STATES = new java.util.WeakHashMap<>();
 

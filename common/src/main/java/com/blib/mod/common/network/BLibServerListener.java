@@ -31,6 +31,13 @@ public final class BLibServerListener {
             return;
         }
 
+        // GOAP debug tracking costs server time, so only people who may use /blib (ops, level 2, or the single-player
+        // host) may turn it on. Anyone else is refused quietly; stopping tracking
+        // (the empty list above) is always allowed.
+        if (!serverPlayer.hasPermissions(2) && !serverPlayer.server.isSingleplayerOwner(serverPlayer.getGameProfile())) {
+            return;
+        }
+
         var tracked = new ArrayList<UUID>();
         var trackedEntities = new ArrayList<LivingEntity>();
         for (var entityId : payload.entityIds()) {

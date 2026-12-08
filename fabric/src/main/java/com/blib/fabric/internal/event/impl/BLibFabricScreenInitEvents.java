@@ -25,9 +25,7 @@ public final class BLibFabricScreenInitEvents {
     public static final Function<BLibMod, BLibEventHandle<BLibScreenInitEvent>> POST_FACTORY = mod -> new BLibEventHandle<>(mod) {
 
         private final BLibScreenInitEvent dispatcher = ctx -> {
-            // Fabric fires ScreenEvents.AFTER_INIT itself — there's no need (or way) to synthesize one. The dispatcher
-            // is only meaningful for events that BLib mods might want to fire themselves; for screen init that's
-            // not a supported use case.
+            // Fabric fires ScreenEvents.AFTER_INIT itself; firing screen init from BLib mods is not supported.
         };
 
         @Override

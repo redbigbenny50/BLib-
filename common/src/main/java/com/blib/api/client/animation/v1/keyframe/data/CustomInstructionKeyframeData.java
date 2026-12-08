@@ -20,4 +20,9 @@ public class CustomInstructionKeyframeData extends KeyFrameData {
     public int hashCode() {
         return Objects.hash(getStartTick(), instructions);
     }
+
+    @Override
+    protected boolean sameContent(KeyFrameData other) {
+        return Objects.equals(instructions, ((CustomInstructionKeyframeData) other).instructions);
+    }
 }

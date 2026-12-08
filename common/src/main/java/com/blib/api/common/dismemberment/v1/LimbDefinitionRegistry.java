@@ -16,18 +16,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.blib.api.common.registry.v1.BLibHolder;
 
 /**
- * Static registry binding entity types to the limbs they expose for dismemberment.
- * <p>
- * Two-tier storage:
- * <ul>
- * <li><b>Tier 1</b> — Java-registered defaults via {@link #register}. Populated at mod init.</li>
- * <li><b>Tier 2</b> — JSON-loaded entries via {@link #replaceTier2}. Populated by {@code LimbDefinitionDataLoader} on
- * server data-pack reload, and by {@code S2CLimbDefinitionsSyncPayload} on the client.</li>
- * </ul>
- * Lookups merge both tiers, with tier 2 winning on collision by {@link LimbDefinition#id()}. Registration is keyed by
- * the {@link ResourceLocation} of the entity type so that callers can register before holders are bound (mod init
- * time). Lookups by live {@link EntityType} resolve the type's registry id at query time, by which point the registry
- * is fully populated.
+ * Which limbs each entity type can lose. Tier 1 is registered in Java at mod init ({@link #register}); tier 2 comes
+ * from data packs ({@link #replaceTier2}) and wins by limb id. Keyed by entity type id so registration works before
+ * holders are bound.
  */
 public final class LimbDefinitionRegistry {
 

@@ -122,8 +122,8 @@ public record AzCommand<T>(List<AzAction<T>> actions) {
     }
 
     /**
-     * Oct 14 (AzureLib port) - dispatches to the animator for one view only, or to every animator the stack has when
-     * {@code view} is null. {@code FIRST_PERSON} only has an effect when the item's renderer was built with
+     * Dispatches to the animator for one view only, or to every animator the stack has when {@code view} is null.
+     * {@code FIRST_PERSON} only has an effect when the item's renderer was built with
      * {@code useSeparateFirstPersonAnimator()}; {@code DEFAULT} is third person and every other context.
      */
     @SuppressWarnings("unchecked")
@@ -143,7 +143,7 @@ public record AzCommand<T>(List<AzAction<T>> actions) {
 
         var uuid = stack.get(com.blib.mod.common.registry.init.BLibDataComponents.AZ_ID.get());
 
-        // AzureLib 3.1.22 (ported Oct 17): dispatchOrQueue, not forEach - a view with no animator yet (a stack that has
+        // dispatchOrQueue, not forEach: a view with no animator yet (a stack that has
         // not been drawn) keeps the command and gets it the moment its animator is created, instead of losing it.
         com.blib.internal.client.animation.cache.AzIdentifiableItemStackAnimatorCache.getInstance()
             .dispatchOrQueue(
@@ -181,12 +181,12 @@ public record AzCommand<T>(List<AzAction<T>> actions) {
 
         if (animator != null) {
             actions.forEach(action -> action.handle(animator));
-            // AzureLib 3.2.3 (ported Oct 31) - animated overlay layers follow every command their base animator gets.
+            // Animated overlay layers follow every command their base animator gets.
             animator.forEachLinkedAnimator(linked -> actions.forEach(action -> action.handle((AzAnimator<?, T>) linked)));
             return;
         }
 
-        // AzureLib 3.1.22 (ported Oct 17): no animator yet - the animatable has not been rendered. Hold the command and
+        // No animator yet: the animatable has not been rendered. Hold the command and
         // replay it when AzProvider creates the animator, so the first rendered frame already has its animation
         // instead of the bind pose. See AzPendingDispatches for the cap and expiry BLib adds.
         AzPendingDispatches.enqueue(
@@ -199,11 +199,9 @@ public record AzCommand<T>(List<AzAction<T>> actions) {
      * @return {@code true} on the client. On the server it warns (throws in a dev environment) and returns
      *         {@code false}, and the caller stops there.
      *         <p>
-     *         ⚠ Oct 17: stopping is new, and needed now that a missing animator QUEUES the command. Server-side objects
-     *         never get an animator, so a server dispatch used to fall through harmlessly; with the queue it would park
-     *         entries in the client-side pending maps from the SERVER thread - and in singleplayer a server ItemStack
-     *         carries the same AZ_ID as its client copy, so its queued command would then play on the client, from a
-     *         call that is supposed to do nothing.
+     *         The caller must stop because a missing animator queues the command: a server dispatch would park entries
+     *         in the client-side pending maps from the server thread, and in singleplayer a server ItemStack shares its
+     *         AZ_ID with its client copy, so the command would then play on the client.
      *         </p>
      */
     private boolean validateClientSide(Level level, String type, Object animatable) {

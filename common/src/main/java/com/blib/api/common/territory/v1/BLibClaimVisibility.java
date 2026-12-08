@@ -9,17 +9,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiPredicate;
 
 /**
- * Nov 9 - whether a faction's claims are shown to players: on the map overlay and in the claim HUD messages.
- * <p>
- * Consumers register predicates; ALL must agree a claim is visible, and a single false hides it. With nothing
- * registered every claim shows, which is the old behaviour. A hidden claim is DORMANT: it is not drawn on the map, the
- * claim HUD does not announce it, and a contest involving it does not progress (its power is not compared). The claim
- * itself, and everything else that reads territory server-side, is untouched.
- * <p>
- * The first user is avp_alien, which hides hive claims while the world is on peaceful ([stated] "the claims disappear
- * from the map so they are hidden but once difficulty is updated to not peaceful they reappear"). BLib redraws the map
- * by itself when the world's difficulty changes; a consumer whose condition changes for any other reason calls
- * {@link #invalidate()}.
+ * Whether a faction's claims show on the map overlay and claim HUD. Every registered predicate must agree; a hidden
+ * claim is not drawn or announced and its contests pause, but stays in place server-side. Difficulty changes redraw
+ * automatically; call {@link #invalidate()} for any other change.
  */
 public final class BLibClaimVisibility {
 

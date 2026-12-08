@@ -41,10 +41,9 @@ public class BLibFabricModLoaderServiceImpl implements BLibModLoaderService {
     }
 
     /**
-     * ⚠⚠ NEVER LET A FOREIGN VERSION STRING THROW. This method's contract is "null means unknown", and every caller is
-     * written against that; a mod versioning itself in a way {@link Version} cannot read must degrade to unknown, not
-     * take the game down during mod construction. BLib 0.3.5-fork crashed on startup for everyone running Iris and
-     * Sodium together for exactly this reason.
+     * Never lets a foreign version string throw: null means unknown, and every caller is written against that. A mod
+     * versioning itself in a way {@link Version} cannot read must degrade to unknown, not crash the game during mod
+     * construction (an earlier build crashed on startup with Iris and Sodium installed for this reason).
      */
     private static @Nullable Version parseOrNull(String raw) {
         try {

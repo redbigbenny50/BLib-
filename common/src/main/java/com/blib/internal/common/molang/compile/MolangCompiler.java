@@ -39,34 +39,12 @@ import com.blib.internal.common.molang.runtime.MolangString;
 import com.blib.internal.common.molang.runtime.MolangThis;
 
 /**
- * Compiles a Molang expression into an {@link IValue} tree. A recursive-descent (precedence climbing) parser over
- * {@link MolangLexer} tokens, supporting:
- * <ul>
- * <li>Arithmetic {@code + - * / % ^}, comparison {@code < <= > >= == !=}, short-circuiting {@code && ||}, unary
- * {@code - ! +}, parentheses, numbers and {@code true}/{@code false}.</li>
- * <li>Conditionals: {@code a ? b : c}, and the binary form {@code a ? b} (0 when {@code a} is false). Branches may be
- * blocks: {@code q.is_on_ground ? { v.air_time = 0; } : { v.air_time = v.air_time + 1; }}.</li>
- * <li>Null coalescing {@code v.x ?? 1}: the right side when the variable on the left has no value yet.</li>
- * <li>Assignment {@code name = value} anywhere an expression is allowed; it evaluates to the assigned value.</li>
- * <li>Multiple statements separated by {@code ;}, {@code {}} blocks, {@code return}, {@code loop(count, body)},
- * {@code for_each(variable, array, body)}, {@code break} and {@code continue}.</li>
- * <li>Strings in single quotes, {@code 'minecraft:zombie'}, which keep their case and support only {@code ==} and
- * {@code !=}. Using a string literal with any other operator is a compile error.</li>
- * <li>Arrays: {@code array.*} names, query results such as {@code q.get_nearby_entities(8)}, and indexing with
- * {@code [index]} (Bedrock rules: floored, negative reads 0, past-the-end wraps). Arrays are read-only references.</li>
- * <li>The arrow operator {@code entity->expression}, which evaluates the right side against another entity.</li>
- * <li>{@code this}: the current value of what the expression computes, supplied by the evaluation context (in an
- * animation keyframe, the bone channel's current value).</li>
- * <li>Variables: {@code variable.*}/{@code v.*} are stored per animatable (see
- * {@link com.blib.internal.common.molang.MolangScope}); {@code temp.*}/{@code t.*} live for one evaluation of the
- * expression; both can hold numbers, strings, arrays or entity references. {@code query.*}/{@code q.*},
- * {@code context.*}/{@code c.*}, {@code math.*} and {@code array.*} are read-only.</li>
- * <li>Every function and constant registered on {@link MolangParser}.</li>
- * </ul>
- * Names are case-insensitive; string contents are not.
+ * Compiles a Molang expression into an {@link IValue} tree with a precedence-climbing parser over {@link MolangLexer}
+ * tokens. Supports Bedrock operators, conditionals, {@code ??}, assignment, statements, loops, strings, arrays, the
+ * arrow operator, {@code this}, per-animatable {@code v.*} and per-evaluation {@code t.*} variables. Names are
+ * case-insensitive; string contents are not.
  * <p>
- * Each compiled expression gets its own control-flow frame and expression-scoped variables, so a tree can be shared by
- * every animatable that plays the animation, but must only be evaluated by one thread at a time.
+ * Trees can be shared between animatables but must be evaluated by one thread at a time.
  */
 public final class MolangCompiler {
 

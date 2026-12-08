@@ -184,8 +184,8 @@ public final class TerrainEvaluatorConfig {
     }
 
     /**
-     * {@return whether a blocked one-block step UP may be dug} Off unless the mob asks: a mob that breaks blocks has
-     * only ever dug level moves, and turning this on for every breaker would have it carving steps into hillsides.
+     * {@return whether a blocked one-block step up may be dug} Off unless the mob asks, so a block breaker doesn't
+     * carve steps into hillsides by default.
      */
     public boolean isStepUpBlockBreaking() {
         return stepUpBlockBreaking;
@@ -329,11 +329,6 @@ public final class TerrainEvaluatorConfig {
             return this;
         }
 
-        /**
-         * Sets the soft per-side cost for standing ground nodes directly beside a two-high solid wall. Defaults to
-         * {@value #DEFAULT_WALL_ADJACENCY_MALUS}; pass 0 to disable the center-of-walkway bias entirely. Negative
-         * values are clamped to 0.
-         */
         /** Lets the pathfinder plan leaps across gaps. See {@link PathLeapConfig}. */
         public Builder withLeapConfig(PathLeapConfig leapConfig) {
             this.leapConfig = leapConfig != null ? leapConfig : PathLeapConfig.DISABLED;
@@ -341,7 +336,7 @@ public final class TerrainEvaluatorConfig {
         }
 
         /**
-         * Nov 10 - how this mob lives in water and lava. See {@link PathAquaticConfig}.
+         * Sets how this mob lives in water and lava. See {@link PathAquaticConfig}.
          *
          * @param aquaticConfig the aquatic rules, or null for an ordinary swimmer
          * @return this builder
@@ -363,14 +358,18 @@ public final class TerrainEvaluatorConfig {
         }
 
         /**
-         * Lets a mob that breaks blocks DIG a blocked one-block step up - its body's space at the higher cell plus the
-         * headroom it rises through - so it can tunnel a staircase. Needs block breaking enabled to do anything.
+         * Lets a mob that breaks blocks dig a blocked one-block step up (its body's space at the higher cell plus the
+         * headroom it rises through), so it can tunnel a staircase. Needs block breaking enabled to do anything.
          */
         public Builder withStepUpBlockBreaking(boolean stepUpBlockBreaking) {
             this.stepUpBlockBreaking = stepUpBlockBreaking;
             return this;
         }
 
+        /**
+         * Sets the soft per-side cost for standing ground nodes directly beside a two-high solid wall. Defaults to 0.5;
+         * pass 0 to disable the center-of-walkway bias. Negative values are clamped to 0.
+         */
         public Builder withWallAdjacencyMalus(float wallAdjacencyMalus) {
             this.wallAdjacencyMalus = wallAdjacencyMalus;
             return this;

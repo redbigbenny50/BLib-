@@ -7,13 +7,8 @@ import org.jetbrains.annotations.Nullable;
 import com.blib.api.common.pathfinding.v1.path.BLibPath;
 
 /**
- * Long-distance pathfinding planner. Computes a section-level corridor once, then repeatedly pathfinds toward the final
- * target with the corridor as a constraint. Each A* search naturally produces a partial path when the budget is
- * exhausted; the entity follows it, then the next segment continues from the entity's new position.
- * <p>
- * On flat terrain this produces straight-line paths since the A* always aims at the real destination. The corridor
- * prevents wasteful exploration in the wrong direction without forcing detours through section centers.
- * </p>
+ * Long-distance planner: computes a section-level corridor once, then runs budgeted A* searches toward the real target
+ * inside it, following each partial path before the next. Paths stay straight on open ground.
  */
 public final class SegmentedPathPlanner {
 

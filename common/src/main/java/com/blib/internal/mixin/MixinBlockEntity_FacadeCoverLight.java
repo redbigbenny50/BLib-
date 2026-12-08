@@ -17,10 +17,10 @@ import com.blib.api.common.block.v1.facade.FacadeCoverHolder;
 import com.blib.internal.facade.FacadeCoverLights;
 
 /**
- * Dec 6 - keeps the note of a cover's light ({@link FacadeCoverLights}) in step with the block entity that holds the
- * cover: when it joins a level (its chunk loaded), when its data arrives or changes (a client being told), and when it
- * goes. A disguised facade block joining a level has its light checked once too (FacadeCoverLights.facadeLoaded). Any
- * other block entity pays two type checks.
+ * Keeps the note of a cover's light ({@link FacadeCoverLights}) in step with the block entity that holds the cover:
+ * when it joins a level (its chunk loaded), when its data arrives or changes (a client being told), and when it goes. A
+ * disguised facade block joining a level has its light checked once too (FacadeCoverLights.facadeLoaded). Any other
+ * block entity pays two type checks.
  */
 @Mixin(BlockEntity.class)
 public abstract class MixinBlockEntity_FacadeCoverLight {

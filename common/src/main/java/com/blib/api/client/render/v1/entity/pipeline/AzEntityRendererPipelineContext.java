@@ -31,11 +31,11 @@ public class AzEntityRendererPipelineContext<T extends Entity> extends AzRendere
     ) {
         var player = Minecraft.getInstance().player;
         var translucent = animatable.isInvisible() && !animatable.isInvisibleTo(player);
-        var visibleBody = !animatable.isInvisible(); // strictly “visible flag”
+        var visibleBody = !animatable.isInvisible(); // the invisible flag only, not "invisible to this player"
         var glowing = Minecraft.getInstance().shouldEntityAppearGlowing(animatable);
         var hurtOrDead = animatable instanceof LivingEntity living && (living.hurtTime > 1 || living.isDeadOrDying());
 
-        // Handle entity damage/death state
+        // Hurt or dying: translucent render types switch to cutout no-cull.
         if (visibleBody && !glowing && hurtOrDead) {
             if (
                 defaultRenderType == RenderType.entityTranslucentCull(texture) || defaultRenderType == RenderType
@@ -46,12 +46,11 @@ public class AzEntityRendererPipelineContext<T extends Entity> extends AzRendere
             return defaultRenderType;
         }
 
-        // Handle transparency
         if (visibleBody && alpha < 1.0F) {
             return RenderType.entityTranslucent(texture);
         }
 
-        // --- Vanilla-style fallback ---
+        // Vanilla-style fallback.
         if (translucent) {
             return RenderType.entityTranslucent(texture);
         } else if (visibleBody) {

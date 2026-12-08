@@ -89,7 +89,8 @@ public class BLibHolder<T> implements Holder<T>, HolderExtension<T>, Supplier<T>
     @Override
     public boolean is(@NotNull Holder<T> holder) {
         bind(false);
-        // DO NOT REMOVE 'this' HERE! YOU WILL CAUSE A STACK OVERFLOW BY DOING SO.
+        // this.holder is the field; the parameter shadows it, and holder.is(holder) would recurse into a stack
+        // overflow.
         return this.holder != null && this.holder.is(holder);
     }
 

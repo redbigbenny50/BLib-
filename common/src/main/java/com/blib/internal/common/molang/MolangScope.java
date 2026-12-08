@@ -12,29 +12,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Storage for Molang {@code variable.*} (short form {@code v.*}) values belonging to one animatable, so each entity,
- * block entity or item keeps its own copy. A value assigned in one keyframe expression (e.g.
- * {@code v.charge = math.clamp(v.charge + 0.1, 0, 1)}) is readable from every other expression evaluated for the same
- * animatable, and survives from frame to frame until it is changed or {@link #clear() cleared}.
+ * Per-animatable storage for {@code variable.*} values, kept across frames until changed or {@link #clear() cleared}.
+ * The animator binds it with {@link #setCurrent}; code can also set values to drive animations.
  * <p>
- * The animator binds the animatable's scope with {@link #setCurrent} for the duration of each animate call, the same
- * way it binds the query context. Code can read and write values too, which is the simplest way to drive an animation
- * from game logic without registering a global variable:
- *
- * <pre>{@code
- *
- * animator.context().molangScope().set("v.attack_charge", charge);
- * }</pre>
- * <p>
- * Reads of a variable this scope has never set fall back to a variable with the same name registered globally on
- * {@link MolangParser} (with {@code register} or driven with {@code setValue}/{@code setMemoizedValue}), and to 0
- * otherwise. Render thread only, like the rest of Molang evaluation.
- * <p>
- * Besides numbers, a variable can hold a string, a {@link MolangArray} or an entity reference
- * ({@code v.mode = 'angry'}, {@code v.nearby = q.get_nearby_entities(8)}, or {@link #setObject(String, Object)} from
- * code). Entity references are held weakly: a scope never keeps an entity alive, and once the entity has been collected
- * the variable reads as unset, so {@code v.target ?? ...} behaves like Bedrock's stale actor references.
- * </p>
+ * Unset names fall back to a global variable on {@link MolangParser}, then 0. Values can be numbers, strings,
+ * {@link MolangArray}s or entity references (held weakly). Render thread only.
  */
 public final class MolangScope {
 

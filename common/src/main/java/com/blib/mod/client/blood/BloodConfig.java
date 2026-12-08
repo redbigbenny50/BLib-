@@ -15,10 +15,10 @@ import java.nio.file.Path;
 import com.blib.mod.BLib;
 
 /**
- * Nov 26 - each player's own advanced-blood settings, in {@code config/blib-blood.json}. The server's
- * {@code advancedBlood} game rule decides whether there is any blood at all; this only decides how much of it a
- * player's own game draws, so a weaker machine can turn it down without affecting anyone else. Written with defaults
- * the first time; a value missing from the file keeps its default.
+ * Each player's own advanced-blood settings, in {@code config/blib-blood.json}. The server's {@code advancedBlood} game
+ * rule decides whether there is any blood at all; this only decides how much of it a player's own game draws, so a
+ * weaker machine can turn it down without affecting anyone else. Written with defaults the first time; a value missing
+ * from the file keeps its default.
  */
 public final class BloodConfig {
 
@@ -79,30 +79,30 @@ public final class BloodConfig {
      */
     public static boolean deferToCruor = true;
 
-    /** Dec 6 - the same for Hematic, the other blood mod: with it installed too, leave the blood from hits to it. */
+    /** The same for Hematic, the other blood mod: with it installed too, leave the blood from hits to it. */
     public static boolean deferToHematic = true;
 
-    /** Nov 30 - hurt mobs show blood splatter or cracks to match their health. */
+    /** Hurt mobs show blood splatter or cracks to match their health. */
     public static boolean damageLook = true;
 
     /**
-     * Dec 6 - this player has blood switched off for themselves (the hide-blood key). Nothing is thrown away: what
-     * bleeds meanwhile is kept and shown when blood is switched back on. Acid lying on the ground still shows - it
-     * hurts to stand in.
+     * This player has blood switched off for themselves (the hide-blood key). Nothing is thrown away: what bleeds
+     * meanwhile is kept and shown when blood is switched back on. Acid lying on the ground still shows - it hurts to
+     * stand in.
      */
     public static boolean hidden;
 
-    /** Dec 6 - a body killed by an explosion or a very heavy blow throws chunks. */
+    /** A body killed by an explosion or a very heavy blow throws chunks. */
     public static boolean chunks = true;
 
     /**
-     * Dec 6 - with a shader pack on, stains are drawn through the game's ordinary material so the pack lights and
-     * shadows them. Off = BLib's own stain shader, which a pack does not light.
+     * With a shader pack on, stains are drawn through the game's ordinary material so the pack lights and shadows them.
+     * Off = BLib's own stain shader, which a pack does not light.
      */
     public static boolean packLighting = true;
 
     /**
-     * Dec 6 - quality preset: 1 low, 2 medium, 3 high, 0 custom. A preset sets {@link #amount}, {@link #maxDroplets},
+     * Quality preset: 1 low, 2 medium, 3 high, 0 custom. A preset sets {@link #amount}, {@link #maxDroplets},
      * {@link #maxStains} and {@link #renderDistance}; changing any of those by hand makes it custom again.
      */
     public static int quality = 3;
@@ -114,7 +114,7 @@ public final class BloodConfig {
 
     private BloodConfig() {}
 
-    /** Nov 30 - reads the file again, after the settings screen changed it. */
+    /** Reads the file again, after the settings screen changed it. */
     public static void reload() {
         loaded = false;
         ensureLoaded();
@@ -141,7 +141,7 @@ public final class BloodConfig {
         }
     }
 
-    /** Dec 6 - writes the values as they stand now (the hide-blood key changes one outside the settings screen). */
+    /** Writes the values as they stand now (the hide-blood key changes one outside the settings screen). */
     public static void save() {
         var path = path();
 

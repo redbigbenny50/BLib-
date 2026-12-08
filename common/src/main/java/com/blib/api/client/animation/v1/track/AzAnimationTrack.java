@@ -75,7 +75,7 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
     /** Whether the current animation's direction has been flipped (by PING_PONG or a mid-play reverse). */
     private boolean directionFlipped;
 
-    // BLib 3.1.13 layering. Defaults (weight 1, OVERRIDE, every bone) reproduce the pre-layering result exactly.
+    // Layering. The defaults (weight 1, OVERRIDE, every bone) make the track replace what is below it.
     private double weight = 1;
 
     private AzBlendMode blendMode = AzBlendMode.OVERRIDE;
@@ -84,7 +84,7 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
 
     private final AzWeightFade weightFade = new AzWeightFade();
 
-    /** AzureLib 3.2.7 (ported Nov 26) - animation-authored pose modifier weights. */
+    /** Animation-authored pose modifier weights. */
     private final AzPoseWeightDriver poseWeightDriver;
 
     AzAnimationTrack(
@@ -163,9 +163,9 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
         boneAnimationQueueCache.prepareFrame();
         // Run state machine updates.
         stateMachine.update();
-        // AzureLib 3.2.7 - apply the pose modifier weights authored into the animation this track now plays.
+        // Apply the pose modifier weights authored into the animation this track now plays.
         poseWeightDriver.update();
-        // Advance any weight fade before applying this frame's values (BLib 3.1.13 layering).
+        // Advance any weight fade before applying this frame's values.
         if (weightFade.isActive()) {
             weight = weightFade.update(animator.context().timer().getAnimTime());
         }
@@ -222,8 +222,8 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
     }
 
     /**
-     * AzureLib 3.2.3 (ported Oct 31) - plays {@code sequence} from its start, replacing whatever runs, to make this
-     * track follow another one (animated overlay layers).
+     * Plays {@code sequence} from its start, replacing whatever runs, to make this track follow another one (animated
+     * overlay layers).
      *
      * @param sequence the sequence to play
      */
@@ -369,9 +369,9 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
     }
 
     /**
-     * AzureLib 3.2.2 (ported Oct 31) - a timing for placing stage-anchored sequence events on the client: this track's
-     * speed, transition, start offset, freeze point, repeat count and direction, and every animation's length read from
-     * the animation file. Give it to {@code AzSequencePlayer#withTiming}.
+     * A timing for placing stage-anchored sequence events on the client: this track's speed, transition, start offset,
+     * freeze point, repeat count and direction, and every animation's length read from the animation file. Give it to
+     * {@code AzSequencePlayer#withTiming}.
      *
      * @return the timing
      */
@@ -398,7 +398,7 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
             .build();
     }
 
-    /** AzureLib 3.2.3 (ported Oct 31) - the sequence this track is running, or {@code null}. Blend spaces use it. */
+    /** The sequence this track is running, or {@code null}. Blend spaces use it. */
     public @Nullable AzAnimationSequence currentSequence() {
         return currentSequence;
     }
@@ -415,7 +415,7 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
         return stateMachine;
     }
 
-    /** @return this track's layer weight, 0 to 1 (BLib 3.1.13 layering) */
+    /** @return this track's layer weight, 0 to 1 */
     public double weight() {
         return weight;
     }

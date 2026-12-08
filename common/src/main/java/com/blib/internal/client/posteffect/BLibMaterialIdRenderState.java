@@ -3,20 +3,11 @@ package com.blib.internal.client.posteffect;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
- * Render-thread material ID applied to entity draws, read by the patcher-injected {@code BlibMaterialId} uniform and
- * written into the {@code entityMaterialId} attachment at byte resolution.
+ * Render-thread material ID for entity draws, written to the {@code entityMaterialId} attachment. Opaque to BLib; a
+ * consumer's post shader decides what it means. Stack-based so a passenger restores its mount's ID.
  * <p>
- * The ID means nothing to BLib — it is an opaque per-draw tag a consumer's post-effect shader can branch on. A thermal
- * vision might use it for how warm a creature runs; something else might use it for a material response entirely
- * unrelated to heat.
- * <p>
- * Nested via a stack so a passenger drawn inside its mount's render restores the mount's ID rather than clearing to
- * zero. Single-threaded by design (vanilla render thread), matching {@link BLibHeldItemRenderState}.
- * <p>
- * ⚠ Setting this around a queued draw is not enough on its own: entity vertices go into a {@code MultiBufferSource} and
- * the uniform is only pushed when that batch is flushed, so an unflushed batch samples whichever ID happened to be
- * current at flush time. A consumer that needs per-entity accuracy must end the batch at the boundary — see the
- * background-entity lanes, which have the same requirement.
+ * The uniform is pushed when the batch flushes, so callers needing per-entity accuracy must end the batch at the
+ * boundary.
  */
 @ApiStatus.Internal
 public final class BLibMaterialIdRenderState {

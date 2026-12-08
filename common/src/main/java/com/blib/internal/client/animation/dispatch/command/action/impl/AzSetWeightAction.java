@@ -5,7 +5,7 @@ import com.blib.api.client.animation.v1.command.AzTarget;
 import com.blib.internal.client.animation.dispatch.command.action.AzAction;
 
 /**
- * Sets or fades the layer weight of the targeted track(s) - AzureLib 3.1.13 layering.
+ * Sets or fades the layer weight of the targeted track(s).
  * <p>
  * BLib commands run on the client (AzCommand refuses server-side dispatch), so unlike AzureLib this needs no network
  * message: a mod changes a layer's weight where its other animation commands already run.

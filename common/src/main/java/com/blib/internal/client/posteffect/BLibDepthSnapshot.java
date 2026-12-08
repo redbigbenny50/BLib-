@@ -11,21 +11,8 @@ import org.lwjgl.opengl.GL30;
 import com.blib.mod.BLib;
 
 /**
- * A copy of the level's depth buffer, taken while it still describes the world.
- * <h2>Why this exists</h2> Vanilla clears the depth buffer before drawing the item in hand, so the first-person hand
- * cannot clip into terrain. That happens inside the level pass — which means by the time any post effect runs,
- * {@code MainTarget}'s depth attachment describes <em>only the held item</em>. Everything else reads as the far plane.
- * <p>
- * The symptom is deceptive rather than obviously broken: a post effect that reconstructs world position from depth gets
- * plausible-looking values for the hand and far-plane values for the entire world, so it silently does nothing
- * everywhere except a small patch in the corner of the screen. It was diagnosed exactly that way — a debug view lit up
- * on the held block and nowhere else.
- * <p>
- * So the depth is copied at the end of the level pass, before that clear, and post effects sample the copy. This is the
- * same shape as {@link BLibTerrainMaskFixup}: capture during the level pass what the post pass can no longer see.
- * <h2>Cost</h2> One {@code glCopyTexSubImage2D} of a depth texture per frame, which is a GPU-side copy with no readback
- * and no synchronisation. It only runs when at least one post effect is active, so a frame with no vision running pays
- * nothing.
+ * A copy of the level depth buffer taken at the end of the level pass, before vanilla clears depth for the held item.
+ * Post effects sample this copy. Costs one GPU-side {@code glCopyTexSubImage2D} per frame, no readback.
  */
 @ApiStatus.Internal
 public final class BLibDepthSnapshot {
@@ -47,7 +34,7 @@ public final class BLibDepthSnapshot {
     private static boolean failed;
 
     /**
-     * Oct 9 - a failed allocation is retried after this many frames instead of disabling the snapshot for the whole
+     * Frames to wait before retrying a failed allocation, so a temporary failure doesn't disable the snapshot for the
      * session. See {@link #ensureTexture}.
      */
     private static final int RETRY_AFTER_FRAMES = 200;
@@ -79,15 +66,9 @@ public final class BLibDepthSnapshot {
     }
 
     /**
-     * DIAGNOSTIC ONLY. Counts completed captures so the mask probe can report how many landed between its ticks.
-     * <p>
-     * ⭐ THE QUESTION THIS ANSWERS: thermal reads depth and lags; EM reads only the mask and does NOT lag. That puts the
-     * fault in the depth the post effect consumes. Either the snapshot is not being refreshed every frame, or it is
-     * refreshed and captures the wrong thing — and those need completely different repairs. A count of roughly the
-     * framerate means refreshing is fine and the content is suspect; a count near zero means the capture hook is not
-     * running at all, which is the whole bug.
-     * <p>
-     * ⚠ The capture injection is {@code require = 0}, so it can silently stop matching and never fire.
+     * Diagnostic only: counts completed captures so the mask probe can report how many landed between its reports. A
+     * count near zero means the capture hook isn't firing; its injection is {@code require = 0}, so it can silently
+     * stop matching.
      */
     public static int consumeCaptureCount() {
         var count = captureCount;
@@ -103,26 +84,14 @@ public final class BLibDepthSnapshot {
      * Copies the MainTarget's depth into the snapshot, at the end of the level pass while that depth still describes
      * the world.
      * <p>
-     * ⚠⚠ THE READ FRAMEBUFFER IS BOUND EXPLICITLY, AND ASSUMING IT INSTEAD WAS A REAL BUG. {@code glCopyTexSubImage2D}
-     * copies from whatever is bound as the READ framebuffer, and this code used to simply trust that it was still the
-     * MainTarget because vanilla leaves it that way. It is not our frame alone: mixin ordering between two mods at the
-     * same injection point is ARBITRARY, and other mods snapshot depth, render shadow passes and run their own post
-     * pipelines at exactly this hook — Polytone does all three. If one of them runs first and leaves its own
-     * framebuffer bound for reading, this silently captured THEIR depth, and every consumer that reconstructs world
-     * position from it read nonsense.
-     * <p>
-     * The previous binding is restored afterwards so nothing downstream can notice.
+     * {@code glCopyTexSubImage2D} copies from the bound read framebuffer, so the MainTarget is bound explicitly: other
+     * mods (Polytone, for one) run their own passes at this hook and may leave their framebuffer bound. The previous
+     * binding is restored afterwards.
      */
     public static void capture() {
-        // ⭐⭐ THE SHADER-PACK GATE IS GONE, AND REMOVING IT IS THE POINT.
-        // It was correct while the whole post pipeline stood down under a pack. Now the pipeline RUNS under a pack, and
-        // this snapshot is the only source of usable scene depth it has: vanilla clears the main target's depth for the
-        // held item BEFORE post-processing, so the live attachment describes the hand and nothing else. Reading it
-        // there gave a uniform flat-blue thermal view — every pixel resolving to "no depth, no heat".
-        //
-        // ⚠ This runs at the END of the level pass, where the world's depth is complete and the hand has not been
-        // drawn. That is as true under Iris as without it: the depth was measured populated at 0.977-0.999 there across
-        // a live session with a pack running.
+        // Runs under shader packs too: the post pipeline runs under a pack and this is its only usable scene depth.
+        // At the end of the level pass the world's depth is complete and the hand isn't drawn yet, with or without
+        // Iris.
         if (failed) {
             if (--retryCountdown > 0) {
                 return;
@@ -174,12 +143,8 @@ public final class BLibDepthSnapshot {
 
         destroy();
 
-        // Oct 9 - DRAIN ERRORS OTHER CODE LEFT BEHIND FIRST. glGetError returns the OLDEST error anyone raised since it
-        // was last read, not ours. A tester's session (Complementary + Stellaris, which logs GL errors all session) hit
-        // "allocation failed (GL error 0x502)" - an error some other mod had left pending - and the snapshot was then
-        // switched off for the rest of the session. With no snapshot, the vision read a depth buffer holding only the
-        // hand: the whole thermal view came out one flat colour (the reported lime-green screen) and EM found no mobs.
-        // Reading the stale errors away first means the check below only sees errors from this allocation.
+        // Drain errors other code left pending first: glGetError returns the oldest unread error, so otherwise another
+        // mod's error would be read as this allocation failing.
         for (var drained = 0; drained < 16 && GL11.glGetError() != GL11.GL_NO_ERROR; drained++) {
             // discard
         }
@@ -217,9 +182,7 @@ public final class BLibDepthSnapshot {
 
             destroy();
 
-            // Oct 9 - NOT PERMANENT ANY MORE. A real failure (out of video memory mid-resize, say) is usually
-            // temporary;
-            // the snapshot tries again after a short wait instead of leaving the vision broken until a restart.
+            // A real failure (out of video memory mid-resize, say) is usually temporary, so retry after a short wait.
             failed = true;
             retryCountdown = RETRY_AFTER_FRAMES;
 

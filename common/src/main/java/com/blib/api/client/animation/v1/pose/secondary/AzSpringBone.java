@@ -17,32 +17,10 @@ import com.blib.api.client.animation.v1.pose.AzPoseContext;
 import com.blib.api.client.animation.v1.pose.AzPoseModifier;
 
 /**
- * Procedural secondary motion for tails, antennae, ears, hair and cloth-like bone chains. Each joint of the chain is a
- * particle pulled towards where the animation puts it relative to the joint before it, carrying momentum, damped, and
- * held at the chain's segment lengths; the bones are then turned to follow the particles. Because each joint follows
- * its parent, lag builds up towards the tip and the chain bends and whips rather than swinging as one piece.The
- * simulation runs in world axes for entities, so the chain swings and trails when the entity moves or turns, not only
- * when its animation does. For other animatables it runs in model space and reacts to the animation alone.
- *
- * <pre>{@code
- * modifiers.add(
- *     "tail",
- *     AzSpringBone.<MyEntity>chain("tail_1", "tail_2", "tail_3", "tail_4")
- *         .tip(0, 0, 6)
- *         .stiffness(0.15f)
- *         .damping(0.2f)
- *         .gravity(0.004f)
- *         .build()
- * ).priority(200);
- * }</pre>
- * <p>
- * Add {@link AzSpringCollider colliders} (and {@link Builder#ground ground}) to keep the chain from swinging through
- * the body or the floor.
- * </p>
- * <p>
- * The first chain bone is driven by the animation alone and anchors the chain; every following bone swings. Give the
- * last bone a {@link Builder#tip} so it swings too.
- * </p>
+ * Spring secondary motion for tails, antennae, ears and similar chains. Each joint trails the one before it, so lag
+ * builds toward the tip; entities simulate in world axes so the chain reacts to movement. The first bone anchors the
+ * chain; give the last a {@link Builder#tip} so it swings too, and add {@link AzSpringCollider colliders} or
+ * {@link Builder#ground ground} to stop clipping.
  *
  * @param <T> the animatable type
  */
@@ -103,7 +81,7 @@ public final class AzSpringBone<T> implements AzPoseModifier<T> {
         return new Builder<>(bones);
     }
 
-    /** Dec 4 - less time than this between two frames, in ticks, and the animation clock is taken to be stopped. */
+    /** Less time than this between two frames, in ticks, and the animation clock is taken to be stopped. */
     private static final double STOPPED_CLOCK_TICKS = 1.0E-4;
 
     @Override
@@ -170,16 +148,11 @@ public final class AzSpringBone<T> implements AzPoseModifier<T> {
             collide(state, points);
             state.initialized = true;
         } else if (!(pose.deltaTicks() > STOPPED_CLOCK_TICKS) && state.heldValid) {
-            // Dec 4 - THE CLOCK IS STOPPED (a mob frozen solid, a cryotube's display copy, a paused game): the chain is
-            // a statue. It is put back exactly where it last hung on the MODEL, wherever the body has since been moved
-            // or turned.
-            //
-            // [video, Dec 4: a shackled yautja pulled out of a cryotube "frozen solid", every dreadlock standing
-            // straight
-            // up off its head.] With no time passing nothing was simulated - but the step below still slid every
-            // particle back by a share of the body's movement, as if it were about to swing after it, and with no
-            // simulation to pull it home (or even hold its length) that slide was never undone. The mob dropped out of
-            // the tube and was dragged off on its chain; each dreadlock was left pointing at where its head used to be.
+            // The clock is stopped (a mob frozen solid, a cryotube's display copy, a paused game): the chain is a
+            // statue, put back exactly where it last hung on the model, wherever the body has since moved or turned.
+            // Don't let the world-space step below run here: with no simulation to pull particles home, sliding them by
+            // the
+            // body's movement would leave the chain pointing at where the body used to be.
             state.position[0] = state.target[0];
             state.position[1] = state.target[1];
             state.position[2] = state.target[2];
@@ -642,7 +615,7 @@ public final class AzSpringBone<T> implements AzPoseModifier<T> {
 
         private float[] position, previous, velocity, target;
 
-        /** Dec 4 - each joint's place in model space on the last frame, and whether there has been one. */
+        /** Each joint's place in model space on the last frame, and whether there has been one. */
         private float[] held;
 
         private boolean heldValid;

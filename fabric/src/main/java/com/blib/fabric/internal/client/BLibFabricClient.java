@@ -27,7 +27,7 @@ public class BLibFabricClient implements ClientModInitializer {
         BLibClient.initialize();
         ClientTickEvents.END_CLIENT_TICK.register(client -> BLibClaimHud.tick());
         BLibFabricShaders.register();
-        // ⭐ Nov 4 - facade models: every FacadeBlock's state and item models become generated facade models at bake.
+        // Facade models: every FacadeBlock's state and item models become generated facade models at bake.
         // The plugin is re-initialised on each resource reload, so the facade table is rebuilt every time. The Fabric
         // model reads a facade's disguise through the renderer API. Tints register at the first resource load, when
         // every mod's blocks exist whatever order the mods initialised in.

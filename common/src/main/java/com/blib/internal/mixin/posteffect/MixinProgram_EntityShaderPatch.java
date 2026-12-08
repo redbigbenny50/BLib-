@@ -11,14 +11,9 @@ import java.util.List;
 import com.blib.internal.client.posteffect.BLibEntityShaderPatcher;
 
 /**
- * Intercepts the source passed to {@code glShaderSource} during shader compilation and runs it through
- * {@link BLibEntityShaderPatcher} when the shader name matches the entity family. The patcher injects MRT auxiliary
- * outputs so vanilla entity draws populate the entity-mask + entity-lightmap framebuffer attachments automatically,
- * with no re-render pass.
- * <p>
- * Targets the lone {@code GlStateManager.glShaderSource(int, List)} call inside {@code Program.compileShaderInternal} —
- * at that point the source has already been split by {@code GlslPreprocessor.process} into one entry per logical chunk
- * and the {@code #moj_import} expansions are resolved, so we join, patch, and pass back as a single-entry list.
+ * Runs entity-family shader source through {@link BLibEntityShaderPatcher} at {@code glShaderSource}, adding the MRT
+ * outputs so normal entity draws fill the entity-mask and lightmap attachments. The preprocessed chunks are joined,
+ * patched and passed back as a single-entry list.
  */
 @Mixin(Program.class)
 public abstract class MixinProgram_EntityShaderPatch {
@@ -36,8 +31,8 @@ public abstract class MixinProgram_EntityShaderPatch {
         @Local(argsOnly = true) Program.Type type,
         @Local(argsOnly = true, ordinal = 0) String name
     ) {
-        // Oct 9 - a shader is being (re)compiled, so program ids are about to be reused: drop the per-program uniform
-        // location caches (F3+T made the mask stop seeing mobs - see BLibGbufferUniforms.clearProgramCaches).
+        // A shader is being (re)compiled, so program ids are about to be reused: drop the per-program uniform location
+        // caches, or a resource reload (F3+T) leaves them pointing at stale programs.
         com.blib.internal.client.posteffect.BLibGbufferUniforms.clearProgramCaches();
 
         var joined = String.join("", source);

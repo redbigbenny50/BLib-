@@ -64,7 +64,7 @@ public class AzCommandBuilder<T> {
     }
 
     /**
-     * Full cancel: clears the current animation, drains the queue, transitions state machine to STOP.
+     * Full cancel: clears the current animation, drains the queue and stops the track.
      */
     public AzCommandBuilder<T> cancel(AzTarget target) {
         actions.add(new AzCancelAction<>(target));
@@ -133,7 +133,7 @@ public class AzCommandBuilder<T> {
     }
 
     /**
-     * Sets the targeted track's layer weight at once (BLib 3.1.13 layering).
+     * Sets the targeted track's layer weight at once.
      *
      * @param target the track(s)
      * @param weight 0 (no effect) to 1 (full effect)
@@ -154,7 +154,7 @@ public class AzCommandBuilder<T> {
     }
 
     /**
-     * Fades the targeted track's layer weight over time (BLib 3.1.13 layering).
+     * Fades the targeted track's layer weight over time.
      *
      * @param target    the track(s)
      * @param weight    the weight to reach, 0 to 1
@@ -254,8 +254,8 @@ public class AzCommandBuilder<T> {
     }
 
     /**
-     * Plays a reusable {@link com.blib.api.client.animation.v1.command.sequence.AzSequence} (BLib 3.1.13). Its timed
-     * events are delivered by an AzSequencePlayer, not by the command itself.
+     * Plays a reusable {@link com.blib.api.client.animation.v1.command.sequence.AzSequence}. Its timed events are
+     * delivered by an AzSequencePlayer, not by the command itself.
      *
      * @param target   the track(s) to play it on
      * @param sequence the sequence

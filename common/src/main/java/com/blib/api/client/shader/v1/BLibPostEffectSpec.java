@@ -9,14 +9,9 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 /**
- * Declarative description of a post-effect: identity, fragment-shader location, requested framework inputs,
- * effect-specific uniform bindings, an active-state supplier, and a compositing priority.
- * <p>
- * The fragment shader resource is read from {@code assets/<id.namespace>/shaders/blib_post/<id.path>.fsh} relative to
- * the {@code fragmentShader} location; it should {@code #include "/blib_post/std.glsl"} to pick up the framework's
- * standard uniforms and sampler bindings.
- * <p>
- * Effects compose by priority ascending — higher-priority effects run later and composite atop lower ones.
+ * Declarative post-effect: id, fragment shader, requested inputs, uniforms, active-state supplier and priority. The
+ * shader at {@code assets/<ns>/shaders/blib_post/<path>.fsh} should {@code #include "/blib_post/std.glsl"}. Effects run
+ * in ascending priority, higher ones compositing on top.
  */
 public record BLibPostEffectSpec(
     ResourceLocation id,

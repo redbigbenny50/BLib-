@@ -16,22 +16,15 @@ import java.util.List;
 import com.blib.api.common.block.v1.facade.FacadeCover;
 
 /**
- * ⭐ A COVERED PIPE OR CABLE: its own model plus the facade cover it carries ({@link FacadeCover}). BLib swaps this in
- * for every covered block state of a {@code FacadeCoverable} block. The cover's faces come straight from the facade's
- * own model ({@link FacadeBakedModel}), so a cover looks exactly like that facade placed on its own, frame or disguise.
- * <p>
- * Plain {@link #getQuads(BlockState, Direction, RandomSource)} returns only the pipe: the cover lives in the block
- * entity, which vanilla's model API cannot see. Each loader's subclass reads it at render time and adds
- * {@link #coverQuads}.
- * </p>
- * Where the cover is a see-through frame the pipe shows through its gaps; where it is disguised, its solid faces hide
- * whatever of the pipe is inside, and any part outside the shape stays visible, as ruled.
+ * A covered pipe or cable: its own model plus its {@link FacadeCover}, drawn from the facade's own model
+ * ({@link FacadeBakedModel}). {@link #getQuads(BlockState, Direction, RandomSource)} returns only the pipe, since the
+ * cover lives in the block entity; loader subclasses add {@link #coverQuads} at render time.
  */
 public class FacadeCoveredBakedModel implements BakedModel {
 
     /**
-     * Dec 1 - a cover on ANOTHER mod's pipe tints its disguise through tint indices moved up by this much, so they
-     * never collide with the pipe's own tinted faces; BLib's wrapper round the pipe's colour handler answers them
+     * A cover on another mod's pipe tints its disguise through tint indices moved up by this much, so they never
+     * collide with the pipe's own tinted faces; BLib's wrapper round the pipe's colour handler answers them
      * ({@code FacadeModels.wrapExternalColors}).
      */
     public static final int EXTERNAL_TINT_OFFSET = 1000;
@@ -111,7 +104,7 @@ public class FacadeCoveredBakedModel implements BakedModel {
 
     /**
      * True when the pipe itself should not be drawn: another mod's pipe sitting inside a disguised cover, poking out by
-     * a pixel or less ({@code FacadeCover#hides}). Our own pipes keep their existing drawing.
+     * a pixel or less ({@code FacadeCover#hides}). {@code FacadeCoverable} pipes are always drawn.
      */
     public static boolean hidesPipe(
         com.blib.api.common.block.v1.facade.FacadeCover cover,

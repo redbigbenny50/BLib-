@@ -32,35 +32,11 @@ import com.blib.api.common.dismemberment.v1.DismembermentManager;
 import com.blib.api.common.pathfinding.v1.movement.SurfaceClimbPose;
 
 /**
- * Server-side evaluator for Bedrock geo models and their animation files, producing oriented limb hurtboxes in world
- * space.
- * <p>
- * The renderer remains responsible for drawing the model, but firearm targeting must not read renderer state: a
- * dedicated server has no renderer, and a client pose can be late or spoofed. This profile evaluates the authored bone
- * hierarchy and cubes from the same asset files the client draws.
- * </p>
- * <h2>Hitbox groups made in Blockbench</h2>
- * <p>
- * Any group (bone) whose name starts with {@code hitbox_} is a hitbox group. Its cubes are never drawn in game. The
- * rest of the name says which limb it belongs to, using {@link LimbNameMatcher}: {@code hitbox_head} feeds the limb
- * {@code avp_alien:drone_head}, {@code hitbox_left_arm} feeds {@code avp_alien:drone_left_arm}, and so on. Put the
- * group inside the bone it should move with and shape its cubes freely (move, resize, rotate, inflate).
- * </p>
- * <ul>
- * <li>A limb with one or more matching hitbox groups uses ONLY those cubes.</li>
- * <li>Group names must be unique in Blockbench, so number extra groups for the same limb: {@code hitbox_head},
- * {@code hitbox_head_2}, {@code hitbox_head_3}. Groups inside a hitbox group are part of it automatically.</li>
- * <li>A limb with no hitbox group keeps the old behaviour: every visible cube of its bone (and child bones).</li>
- * <li>Hitbox groups never count as visible cubes for any other limb.</li>
- * <li>A hitbox group's cubes get no automatic padding; their size is exactly what was drawn, unless the
- * {@code blib_hitboxes} data file sets {@code padding} for that limb.</li>
- * </ul>
- * <h2>Data-file tuning</h2>
- * <p>
- * Damage multipliers, sever damage, padding and tags can be overridden per limb from
- * {@code data/<namespace>/blib_hitboxes/<model>.json} (see {@link LimbHitboxSettings}). The model id used for that
- * lookup is the {@code id} this profile was loaded with.
- * </p>
+ * Server-side evaluator of Bedrock geo models and animations that builds world-space limb hurtboxes without renderer
+ * state (a dedicated server has none). A group named {@code hitbox_<limb>} (extras numbered, {@code hitbox_head_2}) is
+ * an undrawn hitbox that replaces the visible cubes for that limb, moves with its parent bone and gets no padding;
+ * limbs without one use their bone's visible cubes. Per-limb overrides come from
+ * {@code data/<namespace>/blib_hitboxes/<model>.json} ({@link LimbHitboxSettings}).
  */
 public final class GeoHitboxProfile {
 
@@ -149,7 +125,7 @@ public final class GeoHitboxProfile {
         Map<String, LimbRule> limbRoots
     ) {
         var geometry = JsonParser.parseReader(new InputStreamReader(geometryInput, StandardCharsets.UTF_8)).getAsJsonObject();
-        // Oct 31 - a model with no animation file still gives its rest pose (bone sockets on any model).
+        // A model with no animation file still gives its rest pose (bone sockets on any model).
         var animations = animationInput == null
             ? Map.<String, Animation>of()
             : readAnimations(JsonParser.parseReader(new InputStreamReader(animationInput, StandardCharsets.UTF_8)).getAsJsonObject());
@@ -187,8 +163,8 @@ public final class GeoHitboxProfile {
     }
 
     /**
-     * Oct 31 - the same, for a model the renderer also turns as a whole (swimming pitch, a leap, wall crawling):
-     * hitboxes follow the turned model instead of standing upright.
+     * The same, for a model the renderer also turns as a whole (swimming pitch, a leap, wall crawling): hitboxes follow
+     * the turned model instead of standing upright.
      *
      * @param pitchDegrees nose-down turn of the whole model, like {@code Entity#getXRot}
      * @param rollDegrees  turn about the body's forward axis, positive rolls towards its right side
@@ -257,9 +233,8 @@ public final class GeoHitboxProfile {
     }
 
     /**
-     * Oct 31 - where a bone (or one of its Blockbench locators) is on the server, posed by the given animation, for
-     * bone sockets: a projectile from an animated barrel, a held item's grip. Computes only the bone's own parent
-     * chain.
+     * Where a bone (or one of its Blockbench locators) is on the server, posed by the given animation, for bone
+     * sockets: a projectile from an animated barrel, a held item's grip. Computes only the bone's own parent chain.
      *
      * @param entity        the entity whose position, body yaw and scale place the model
      * @param boneName      the bone, or {@code null} to find the bone that owns {@code locatorName}
@@ -316,7 +291,7 @@ public final class GeoHitboxProfile {
         var worldY = new Vec3(0.0D, 1.0D, 0.0D);
         var worldZ = new Vec3(Math.sin(yaw), 0.0D, -Math.cos(yaw));
         var origin = entity.position();
-        // Nov 9 - flat on a wall or ceiling: the renderer's climbing placement, not the yaw turn.
+        // Flat on a wall or ceiling: the renderer's climbing placement, not the yaw turn.
         var climbPose = SurfaceClimbPose.of(entity, 1.0F);
         if (climbPose != null) {
             worldX = climbPose.modelX();
@@ -572,8 +547,8 @@ public final class GeoHitboxProfile {
         var worldY = new Vec3(0.0D, 1.0D, 0.0D);
         var worldZ = new Vec3(Math.sin(yaw), 0.0D, -Math.cos(yaw));
         var placement = entity.position();
-        // Nov 9 - [stated] "when they crawl the hitbox rotates with them now right": on a wall or ceiling the volumes
-        // take the renderer's climbing placement (SurfaceClimbPose), so shots land where the body is drawn.
+        // On a wall or ceiling the volumes take the renderer's climbing placement (SurfaceClimbPose), so shots land
+        // where the body is drawn.
         var climbPose = SurfaceClimbPose.of(entity, 1.0F);
         if (climbPose != null) {
             worldX = climbPose.modelX();
@@ -691,7 +666,7 @@ public final class GeoHitboxProfile {
         for (var entry : root.getAsJsonObject("animations").entrySet()) {
             var animation = entry.getValue().getAsJsonObject();
             var length = animation.has("animation_length") ? animation.get("animation_length").getAsDouble() : 0.0D;
-            // Same rule as before the move into BLib: a boolean true (or the string "true") loops; anything else holds.
+            // A boolean true (or the string "true") loops; anything else holds.
             var loop = animation.has("loop") && animation.get("loop").isJsonPrimitive() && animation.get("loop").getAsBoolean();
             var poses = new HashMap<String, AnimatedBone>();
             var bones = animation.has("bones") ? animation.getAsJsonObject("bones") : new JsonObject();
@@ -935,8 +910,7 @@ public final class GeoHitboxProfile {
     /**
      * The numeric Molang subset used by limb poses: arithmetic, parentheses, unary minus, {@code query.anim_time}, and
      * the math functions {@code sin cos clamp abs min max sqrt floor ceil round pow lerp} (trig in degrees, as Molang
-     * defines). Anything else evaluates to 0, exactly as before, so an unknown expression can never throw on the server
-     * tick.
+     * defines). Anything else evaluates to 0, so an unknown expression can never throw on the server tick.
      */
     static final class MathExpression {
 

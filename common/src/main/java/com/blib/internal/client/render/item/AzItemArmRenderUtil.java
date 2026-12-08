@@ -22,25 +22,8 @@ import com.blib.internal.client.render.util.RenderUtil;
 
 /**
  * Substitutes the player's skin arm for a {@code leftArm} / {@code rightArm} bone in a first-person item model.
- * <h2>⚠⚠ THE RIG BOX IS A STANDING ARM: SHOULDER AT THE TOP, HAND AT THE BOTTOM</h2> Vanilla's arm {@code ModelPart} is
- * authored in vanilla's Y-DOWN entity space (hand at local {@code +10}). This class used to draw that part straight
- * into the item model's Y-UP frame with only a scale and a shift, so the skin came out UPSIDE DOWN relative to the
- * modeller's box — hand at the top, shoulder at the bottom. AzureLib's own {@code gunwitharm} example only looks right
- * because every arm keyframe in it carries a {@code -180} Z roll to hide that. Vanilla's own entity renderer turns the
- * part over with {@code scale(-1,-1,1)} — a 180-degree turn about Z — and that is exactly what
- * {@link #applySkinArmTransform} now does, through the centre of the arm box.
- * <p>
- * ⚠⚠ ABOUT Z, NOT X. The first version turned about X. Both put the hand at the bottom, but they differ by a 180-degree
- * ROLL along the arm: X left the arm's inner face pointing outward and its front facing the camera, so a gauntlet that
- * sat on top of the arm in first person came out UNDERNEATH it in third person, where vanilla's Z flip is in force. Z
- * matches vanilla on every face: hand down, front forward, outer face outward.
- * <p>
- * With that in place a rig authored in Blockbench reads as marked: rotate the BOTTOM of the box toward -Z and the
- * skin's fist points forward. Nothing in the clips has to compensate.
- * <h2>⚠ {@link #rigArmMatrix} is the single source of truth</h2> Anything that wants to place geometry relative to the
- * skin arm outside this renderer — a third-person layer parenting a worn item to the real arm — must invert exactly the
- * transform used here, so it is exposed rather than duplicated. Change the fudge in one place and both views move
- * together.
+ * {@link #applySkinArmTransform} turns it 180 degrees about Z (not X, which would roll the arm) so rigs read as
+ * authored in Blockbench. {@link #rigArmMatrix} exposes the same transform for other code.
  */
 public class AzItemArmRenderUtil {
 
@@ -49,8 +32,8 @@ public class AzItemArmRenderUtil {
     private static final String RIGHT_ARM_BONE = "rightArm";
 
     /**
-     * ⚠ The scale that squeezes vanilla's 4x12x4 arm into the rig's 3x16x3 box, and the shift that centres it on the
-     * bone. Measured against the box, not chosen: 0.67 * 4 = 2.68 wide, 1.33 * 12 = 16 tall.
+     * The scale that fits vanilla's 4x12x4 arm into the rig's 3x16x3 box, and the shift that centres it on the bone.
+     * Measured against the box: 0.67 * 4 = 2.68 wide, 1.33 * 12 = 16 tall.
      */
     private static final float ARM_SCALE_XZ = 0.67F;
 
@@ -88,18 +71,16 @@ public class AzItemArmRenderUtil {
     /**
      * Applies everything between the arm bone's frame and vanilla's arm {@code ModelPart}, in this order: the size
      * fudge, the centring shift, and the 180-degree turn about Z through the box's centre that puts the hand at the
-     * BOTTOM of the rig box (vanilla's own entity flip). The part's own {@code setPos(pivot)} translate is NOT included
-     * — the part applies that itself in {@code render}; callers building a full matrix add it, see
+     * bottom of the rig box (vanilla's own entity flip). The part's own {@code setPos(pivot)} translate is not included
+     * - the part applies that itself in {@code render}; callers building a full matrix add it, see
      * {@link #rigArmMatrix}.
      */
     public static void applySkinArmTransform(PoseStack poseStack, AzBone bone, boolean leftArm) {
         poseStack.scale(ARM_SCALE_XZ, ARM_SCALE_Y, ARM_SCALE_XZ);
         poseStack.translate(leftArm ? -ARM_SHIFT_X : ARM_SHIFT_X, ARM_SHIFT_Y, ARM_SHIFT_Z);
 
-        // ⚠⚠ THE TURN. Rotate about Z through the centre of the arm box (pivot + box centre, in this frame) so the
-        // part flips end for end without moving: shoulder to the top of the rig box, hand to the bottom, outer face
-        // still outward. A proper rotation, not a Y reflection — a reflection would mirror the sleeve and flip every
-        // face's winding. See the class doc for why Z and not X.
+        // Rotate about Z through the arm box centre so the part flips end for end in place. A rotation, not a Y
+        // reflection: a reflection would mirror the sleeve and flip every face's winding. See the class doc for Z vs X.
         var centreX = bone.getPivotX() / 16.0F + (leftArm ? ARM_BOX_CENTRE_X : -ARM_BOX_CENTRE_X);
         var centreY = bone.getPivotY() / 16.0F + ARM_BOX_CENTRE_Y;
         var centreZ = bone.getPivotZ() / 16.0F;
@@ -111,10 +92,10 @@ public class AzItemArmRenderUtil {
 
     /**
      * {@return the full matrix from the item model's root frame to vanilla's arm part frame for this bone, as it is
-     * CURRENTLY animated} That is: the bone's own transform (position, pivot, rotation, scale — exactly as
+     * currently animated} That is: the bone's own transform (position, pivot, rotation, scale - exactly as
      * {@link #renderArmForBone} applies it), then {@link #applySkinArmTransform}, then the part's pivot translate.
      * <p>
-     * ⚠ Only the bone itself is walked, not its parents. The arm rig convention is that the arm bones sit under
+     * Only the bone itself is walked, not its parents. The arm rig convention is that the arm bones sit under
      * zero-pivot, un-animated grouping bones; if a rig ever animates an ancestor of {@code leftArm}, extend this.
      */
     public static Matrix4f rigArmMatrix(AzBone bone, boolean leftArm) {
@@ -141,7 +122,6 @@ public class AzItemArmRenderUtil {
     ) {
         var itemContext = (AzItemRendererPipelineContext) context;
 
-        // Only render if this is a first-person context
         if (!shouldRenderArmsForContext(itemContext)) {
             return;
         }
@@ -150,9 +130,8 @@ public class AzItemArmRenderUtil {
         bone.setHidden(true);
         bone.setChildrenHidden(false);
 
-        // ⚠ A ZERO-SCALED ARM BONE MEANS "NO ARM HERE". That is AzureLib's own convention (its gunwitharm clips
-        // keyframe the spare arm's scale to 0) and it is how a one-armed item — a wrist gauntlet — hides the hand
-        // that is not wearing it. Skip the draw entirely rather than emitting collapsed quads.
+        // A zero-scaled arm bone means "no arm here" (AzureLib's convention); one-armed items use it to hide the
+        // other hand. Skip the draw rather than emit collapsed quads.
         if (bone.getScaleX() == 0.0F || bone.getScaleY() == 0.0F || bone.getScaleZ() == 0.0F) {
             return;
         }

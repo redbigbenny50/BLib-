@@ -11,13 +11,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Mirrors hidden parts from the parent (entity) model onto the armor model so that when dismemberment hides a body part
- * (e.g. {@code head}), the armor draped over that part (e.g. a helmet) is hidden too. Without this hook the armor layer
- * keeps drawing because it operates on its own {@link HumanoidModel} instance and only consults the slot's expected
- * visibility, never the parent model's runtime overrides.
- * <p>
- * Injected at the tail of {@code setPartVisibility} so the slot-mask has already cleared all parts and re-enabled only
- * the slot's parts; we then turn off any of those that are also hidden on the parent.
+ * Hides armor over body parts that dismemberment hid on the parent model; the armor layer uses its own
+ * {@link HumanoidModel} and would otherwise keep drawing them. Runs at the tail of {@code setPartVisibility}, after the
+ * slot mask is applied.
  */
 @Mixin(HumanoidArmorLayer.class)
 public abstract class MixinHumanoidArmorLayer_Dismemberment<T extends LivingEntity, M extends HumanoidModel<T>, A extends HumanoidModel<T>> {
@@ -25,7 +21,7 @@ public abstract class MixinHumanoidArmorLayer_Dismemberment<T extends LivingEnti
     @Inject(method = "setPartVisibility", at = @At("RETURN"))
     private void blib$mirrorParentHiddenParts(A armorModel, EquipmentSlot slot, CallbackInfo ci) {
         // getParentModel is declared on RenderLayer (the superclass), not on HumanoidArmorLayer itself, so @Shadow
-        // can't resolve it. Cast through the inheritance chain instead — at runtime `this` is the
+        // can't resolve it. Cast through the inheritance chain instead; at runtime `this` is the
         // HumanoidArmorLayer instance, which extends RenderLayer.
         @SuppressWarnings("unchecked")
         var parent = ((RenderLayer<T, M>) (Object) this).getParentModel();

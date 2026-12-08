@@ -14,20 +14,17 @@ public interface BLibClientIrisCompatService {
     /**
      * Whether {@link #isShaderModActive()} can answer authoritatively yet.
      * <p>
-     * ⚠⚠ Exists because the answer is cached, and the first caller is the main render target's construction — early
-     * enough on NeoForge that the mod list may not exist. Latching "no shader mod" there left Iris undetected for a
-     * whole session, with BLib fighting it for the framebuffer: tinted GUI, and a pack left corrupted afterwards.
+     * The answer is cached, and the first caller (main render target construction) can run on NeoForge before the mod
+     * list exists. Caching "no shader mod" then would leave Iris undetected for the whole session.
      */
     default boolean isDetectionReady() {
         return true;
     }
 
     /**
-     * Whether a shader pack is loaded right now — not merely whether the mod is installed.
+     * Whether a shader pack is loaded right now - not merely whether the mod is installed.
      * <p>
-     * ⭐ Installing Iris is not the same as using it: it ships in countless packs for the Sodium ecosystem with no pack
-     * selected, and in that state BLib's pipeline is perfectly safe. Gating on mod presence alone denied the feature to
-     * a large share of players for no reason.
+     * Iris is often installed with no pack selected, and in that state BLib's pipeline is safe to run.
      */
     default boolean isShaderPackInUse() {
         return isShaderModActive()

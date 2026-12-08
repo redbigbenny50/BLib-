@@ -1,14 +1,8 @@
 package com.blib.internal.common.molang;
 
 /**
- * Supplies the game state behind Molang query <i>functions</i> (queries that take arguments, like
- * {@code query.position(0)}). Plain queries without arguments are bound as variables instead; see
- * {@link MolangQueries}.
- * <p>
- * The animator that is currently evaluating animations sets the active context with {@link #setCurrent} before
- * evaluating, so query functions read the animatable being animated. Every method defaults to {@code 0}, which is what
- * a query returns when it doesn't apply to the current animatable (e.g. armor queries on an item).
- * </p>
+ * Game state behind Molang query functions (queries with arguments; plain queries are variables, see
+ * {@link MolangQueries}). The evaluating animator sets it with {@link #setCurrent}; every method defaults to 0.
  */
 public interface MolangQueryContext {
 

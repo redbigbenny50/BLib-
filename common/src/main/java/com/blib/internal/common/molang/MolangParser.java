@@ -93,7 +93,7 @@ public class MolangParser extends MathBuilder {
 
     /**
      * One shared {@link MolangValue} per numeric keyframe value. Most keyframe values in animation files are plain JSON
-     * numbers, which bypass {@link #EXPRESSION_CACHE}, so without this every occurrence of {@code 0} got its own
+     * numbers, which bypass {@link #EXPRESSION_CACHE}, so without this every occurrence of {@code 0} would get its own
      * wrapper. Keyed bit-exactly by {@link Double}, like the {@link Constant} pool. Cleared with the expression cache.
      */
     private static final Map<Double, MolangValue> CONSTANT_VALUES = new ConcurrentHashMap<>();
@@ -386,8 +386,8 @@ public class MolangParser extends MathBuilder {
             remap("ease_in_out_" + curve, "math.ease_in_out_" + curve);
         }
 
-        // A constant, not a function, so "math.pi * 2" folds at parse time. This used to be remap("pi", "math.pi"),
-        // but no "pi" function exists, so it registered a null function and math.pi read an unset variable (0).
+        // A constant, not a function, so "math.pi * 2" folds at parse time. Don't use remap("pi", ...): there is no
+        // "pi" function, so math.pi would read an unset variable (0).
         registerConstant("math.pi", Math.PI);
     }
 
@@ -488,28 +488,18 @@ public class MolangParser extends MathBuilder {
     }
 
     /**
-     * Registers a Molang function, such as a query that takes arguments. The name is normalized, so
-     * {@code "q.my_query"} and {@code "query.my_query"} register the same function, and animations can call it with
-     * either prefix.
-     * <p>
-     * Functions that read game state should extend
-     * {@link com.blib.internal.common.molang.functions.query.ContextQueryFunction} or otherwise live outside the
-     * {@code com.blib.internal.common.molang.functions} package, so they are not folded to a constant at load time.
-     * Register during mod initialization, before resources load.
-     * </p>
+     * Registers a Molang function; {@code q.} and {@code query.} prefixes are equivalent. Functions that read game
+     * state should extend {@link com.blib.internal.common.molang.functions.query.ContextQueryFunction} (or live outside
+     * {@code com.blib.internal.common.molang.functions}) so they aren't constant-folded. Register before resources
+     * load.
      */
     public void registerFunction(String name, Class<? extends Function> function) {
         this.functions.put(normalizeName(name), function);
     }
 
     /**
-     * Registers a read-only {@code array.*} name for Molang to read and index ({@code array.skins[v.variant]}). The
-     * supplier is called on the render thread each time the array is read, so it may depend on the animatable being
-     * animated. Unregistered {@code array.*} names read as an empty array.
-     * <p>
-     * For arrays that belong to one animatable, a {@code variable.*} holding a {@link MolangArray} is often simpler:
-     * {@code context.molangScope().setObject("v.skins", MolangArray.of(...))}.
-     * </p>
+     * Registers a read-only {@code array.*} name; the supplier runs on the render thread on every read. Unregistered
+     * names read as empty. For per-animatable arrays, a {@code variable.*} holding a {@link MolangArray} is simpler.
      *
      * @param name {@code "array.skins"} or just {@code "skins"}
      */
@@ -565,7 +555,7 @@ public class MolangParser extends MathBuilder {
 
     /**
      * Set the value supplier for a variable.<br>
-     * Consider using {@link MolangParser#setMemoizedValue} instead of you don't need per-call dynamic results
+     * Consider using {@link MolangParser#setMemoizedValue} if you don't need per-call dynamic results
      *
      * @param name  The name of the variable to set the value for
      * @param value The value supplier to set

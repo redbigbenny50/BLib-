@@ -47,9 +47,8 @@ public final class FactionRelationshipTableSerializer {
 
         for (var i = 0; i < edgeList.size(); i++) {
             var edgeTag = edgeList.getCompound(i);
-            // Dec 6 - one broken entry (a bad name, or a state this version does not have) is skipped. It used to
-            // throw,
-            // and that lost every relationship between every faction.
+            // Skip a broken entry (bad name, or a state this version does not have) instead of throwing, which would
+            // lose every other relationship in the table.
             var first = ResourceLocation.tryParse(edgeTag.getString(KEY_FIRST));
             var second = ResourceLocation.tryParse(edgeTag.getString(KEY_SECOND));
             RelationshipState state = null;

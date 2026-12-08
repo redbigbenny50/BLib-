@@ -1,33 +1,12 @@
 package com.blib.api.common.pathfinding.v1.movement;
 
 /**
- * A mob that can climb walls and ceilings along routes planned by BLib's pathfinder.
+ * A mob that can climb walls and ceilings along routes planned by BLib's pathfinder; BLib ticks the climb itself.
  * <p>
- * Nov 9 - implementing this is what turns a planned climb into movement. The pathfinder plans surface routes only for a
- * mob whose evaluator config has a {@link com.blib.api.common.pathfinding.v1.evaluator.PathSurfaceConfig}, and only
- * while its navigator allows climbing ({@code PathNavigator.setSurfaceClimbAllowed}); this interface supplies the
- * per-mob state the movement side keeps while the mob is on a wall. BLib ticks it itself - no call from the entity is
- * needed beyond creating the state and defining its synced data.
+ * Define a {@code SurfaceClimbState.Sync} with {@code Sync.define(MyMob.class)}, call its {@code defineDefaults} from
+ * {@code defineSynchedData}, and return a {@code SurfaceClimbState} from {@code blib$getSurfaceClimbState()}. Routes
+ * are planned only when the evaluator has a {@link com.blib.api.common.pathfinding.v1.evaluator.PathSurfaceConfig}.
  * </p>
- * <p>
- * Typical use, in the entity class:
- * </p>
- *
- * <pre>{@code
- *
- * private static final SurfaceClimbState.Sync CLIMB_SYNC = SurfaceClimbState.Sync.define(MyMob.class);
- *
- * private final SurfaceClimbState climbState = new SurfaceClimbState(this, CLIMB_SYNC);
- *
- * protected void defineSynchedData(SynchedEntityData.Builder builder) {
- *     super.defineSynchedData(builder);
- *     CLIMB_SYNC.defineDefaults(builder);
- * }
- *
- * public SurfaceClimbState blib$getSurfaceClimbState() {
- *     return climbState;
- * }
- * }</pre>
  */
 public interface PathSurfaceClimber {
 
@@ -54,11 +33,10 @@ public interface PathSurfaceClimber {
     }
 
     /**
-     * Nov 9 - called when the mob lets go of its surface, just before BLib refreshes its box.
+     * Called when the mob lets go of its surface, just before BLib refreshes its box.
      * <p>
-     * {@code intoCrawlSpace} is true when it let go because it has slipped off a wall into a crawl-height opening: a
-     * mob with a crawl should start crawling here, so the box it grows into is the crawl box and not the full standing
-     * one.
+     * {@code intoCrawlSpace} is true when it let go because it slipped off a wall into a crawl-height opening: a mob
+     * with a crawl should start crawling here, so the box it grows into is the crawl box and not the full standing one.
      * </p>
      *
      * @param intoCrawlSpace whether it let go inside a crawl-height opening
@@ -66,9 +44,9 @@ public interface PathSurfaceClimber {
     default void blib$onSurfaceLetGo(boolean intoCrawlSpace) {}
 
     /**
-     * Nov 10 - how long this mob may hang on a wall or ceiling with nothing moving it along a route before it lets go,
-     * in ticks, asked each tick it holds. A mob with a reason to stay (striking from the ceiling, mid-attack) answers
-     * long; one that has simply run out of route answers short, so it does not hang there doing nothing.
+     * How long this mob may hang on a wall or ceiling with nothing moving it along a route before it lets go, in ticks,
+     * asked each tick it holds. A mob with a reason to stay (striking from the ceiling, mid-attack) answers long; one
+     * that has run out of route answers short.
      *
      * @return the hold limit in ticks
      */

@@ -35,9 +35,9 @@ public final class LimbHitboxSettingsRegistry {
     }
 
     /**
-     * Nov 28 - a player's game takes the server's files (see S2CLimbHitboxSettingsSyncPayload). The version is left
-     * alone on purpose: in singleplayer the server shares this class, and counting this as a reload would make it send
-     * the files again, for ever.
+     * A player's game takes the server's files (see S2CLimbHitboxSettingsSyncPayload). The version is left alone on
+     * purpose: in singleplayer the server shares this class, and counting this as a reload would make it send the files
+     * again, for ever.
      */
     public static void replaceFromServer(Map<ResourceLocation, Map<String, LimbHitboxSettings>> received) {
         var copy = new java.util.LinkedHashMap<ResourceLocation, Map<String, LimbHitboxSettings>>();

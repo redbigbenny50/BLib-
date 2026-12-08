@@ -8,26 +8,9 @@ import org.joml.Vector3fc;
 import com.blib.api.client.model.v1.AzBone;
 
 /**
- * A pose modifier's handle on one bone for the current frame.
- * <p>
- * Reads come in three flavors:
- * </p>
- * <ul>
- * <li><b>bind</b>: the model's rest pose.</li>
- * <li><b>animated</b>: the pose the animation controllers produced this frame, before any modifier ran.</li>
- * <li><b>current</b>: the animated pose plus everything earlier modifiers (and earlier writes by this modifier) have
- * done to it.</li>
- * </ul>
- * <p>
- * Writes change the current pose and are scaled by the running modifier's weight. They are applied to the real bone
- * once all modifiers have run, and undone before the next frame's controllers run. Additive writes ({@link #rotate},
- * {@link #translate}, {@link #scale}) layer on top of the current pose; absolute writes ({@link #setRotation},
- * {@link #setPosition}, {@link #setScale}) blend the current pose toward the given value. Writes to a bone outside the
- * modifier's mask, or to a bone the model does not have, are ignored.
- * </p>
- * <p>
- * Units match {@link AzBone}: positions in model pixels (1/16 block), rotations in radians.
- * </p>
+ * A pose modifier's handle on one bone for the current frame. Reads give the bind, animated or current pose. Writes are
+ * scaled by the modifier's weight, applied after all modifiers run and undone next frame; writes outside the mask or to
+ * missing bones are ignored. Positions are in model pixels (1/16 block), rotations in radians.
  */
 public final class AzPoseBone {
 

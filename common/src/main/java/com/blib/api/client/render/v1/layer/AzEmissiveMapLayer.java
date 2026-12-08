@@ -11,14 +11,8 @@ import com.blib.api.client.texture.v1.EmissiveMapTexture;
 import com.blib.api.common.color.v1.Color;
 
 /**
- * Renders a grayscale emissive intensity map over the base texture. Black pixels produce no emission, white pixels
- * produce full emission, and intermediate grayscale values produce partial emission. Uses textures with the "_emissive"
- * suffix. Unlike AzAutoGlowingLayer, the original base texture is not modified.
- * <p>
- * AzureLib 3.2.10 (ported Nov 28). Use it where a glow should fade in and out across a surface instead of being all on
- * or all off: put {@code <texture>_emissive.png} beside the texture (same size, grayscale), or name a map with
- * {@link #withTexture}.
- * </p>
+ * Renders a grayscale {@code _emissive} map over the base texture: black emits nothing, white full, grays partial. Use
+ * it for glows that fade across a surface; name a different map with {@link #withTexture}.
  */
 public class AzEmissiveMapLayer<K, T> extends AzAutoGlowingLayer<K, T> {
 

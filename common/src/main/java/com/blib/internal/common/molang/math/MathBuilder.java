@@ -55,26 +55,20 @@ import com.blib.internal.common.molang.math.functions.utility.*;
 import com.blib.mod.BLib;
 
 /**
- * Math builder This class is responsible for parsing math expressions provided by user in a string to an {@link IValue}
- * which can be used to compute some value dynamically using different math operators, variables and functions. It works
- * by first breaking down given string into a list of tokens and then putting them together in a binary tree-like
- * {@link IValue}.
- * <p>
- * {@link #parse(String)} returns a simplified tree: sub-expressions that only involve constants are computed once at
- * parse time (see {@link IValue#simplify()}), and every number in the tree comes from the shared {@link Constant} pool.
- * Names registered with {@link #registerConstant(String, double)} take part in that folding; names registered as
- * {@link Variable}s never do, since their value can change at runtime.
+ * Parses math expressions into {@link IValue} trees. {@link #parse(String)} folds constant sub-expressions (including
+ * names from {@link #registerConstant(String, double)}, never {@link Variable}s) and pools numbers as
+ * {@link Constant}s.
  */
 @SuppressWarnings({ "unchecked", "unused" })
 public class MathBuilder {
 
     /**
-     * Named variables that can be used in math expression by this builder
+     * Variables that expressions may reference, by name.
      */
     public Map<String, Variable> variables = new HashMap<>();
 
     /**
-     * Map of functions which can be used in the math expressions
+     * Functions that expressions may call, by name.
      */
     public Map<String, Class<? extends Function>> functions = new HashMap<>();
 
@@ -183,7 +177,7 @@ public class MathBuilder {
     }
 
     /**
-     * Register a variable
+     * Registers a variable under its own name.
      */
     public void register(Variable variable) {
         this.variables.put(variable.getName(), variable);
@@ -198,15 +192,15 @@ public class MathBuilder {
     }
 
     /**
-     * Parse given math expression into a {@link IValue} which can be used to execute math. The result is already
-     * simplified, with constant sub-expressions computed.
+     * Parses an expression into an {@link IValue}. The result is already simplified, with constant sub-expressions
+     * computed.
      */
     public IValue parse(String expression) throws Exception {
         return this.parseSymbols(this.breakdownChars(this.breakdown(expression))).simplify();
     }
 
     /**
-     * Break down an expression
+     * Splits an expression into single characters, rejecting illegal characters and unbalanced parentheses.
      */
     public String[] breakdown(String expression) throws AzureLibException {
         /* If given string has illegal characters, then it can't be parsed */
@@ -214,7 +208,7 @@ public class MathBuilder {
             throw new AzureLibException("Given expression '" + expression + "' contains illegal characters!");
         }
 
-        /* Remove all spaces, and leading and trailing parenthesis */
+        /* Remove all whitespace */
         expression = expression.replaceAll("\\s+", "");
 
         String[] chars = expression.split("(?!^)");
@@ -333,10 +327,8 @@ public class MathBuilder {
     }
 
     /**
-     * Parse symbols This function is the most important part of this class. It's responsible for turning list of
-     * symbols into {@link IValue}. This is done by constructing a binary tree-like {@link IValue} based on
-     * {@link Operator} class. However, beside parsing operations, it's also can return one or two item sized symbol
-     * lists.
+     * Turns a list of symbols into an {@link IValue}: a single value, a function call, a ternary, or a binary
+     * {@link Operator} split at the lowest-precedence operator.
      */
     public IValue parseSymbols(List<Object> symbols) throws Exception {
         IValue ternary = this.tryTernary(symbols);
@@ -403,7 +395,7 @@ public class MathBuilder {
     }
 
     /**
-     * Find the index of the first operator
+     * Index of the last operator at or before {@code offset}, or -1.
      */
     protected int seekLastOperator(List<Object> symbols, int offset) {
         for (int i = offset; i >= 0; i--) {
@@ -422,7 +414,7 @@ public class MathBuilder {
     }
 
     /**
-     * Find the index of the first operator
+     * Index of the first operator at or after {@code offset}, or -1.
      */
     protected int seekFirstOperator(List<Object> symbols, int offset) {
         for (int i = offset, size = symbols.size(); i < size; i++) {
@@ -437,8 +429,8 @@ public class MathBuilder {
     }
 
     /**
-     * Try parsing a ternary expression From what we know, with ternary expressions, we should have only one ? and :,
-     * and some elements from beginning till ?, in between ? and :, and also some remaining elements after :.
+     * Parses {@code condition ? a : b}, or returns null if the symbols are not a ternary. The first {@code ?} splits
+     * off the condition and its matching {@code :} separates the branches; none of the three parts may be empty.
      */
     protected IValue tryTernary(List<Object> symbols) throws Exception {
         int question = -1;
@@ -479,10 +471,8 @@ public class MathBuilder {
     }
 
     /**
-     * Create a function value This method in comparison to {@link #valueFromObject(Object)} needs the name of the
-     * function and list of args (which can't be stored in one object). This method will constructs {@link IValue}s from
-     * list of args mixed with operators, groups, values and commas. And then plug it in to a class constructor with
-     * given name.
+     * Builds a function call from its name and its comma-separated argument symbols. A name of {@code !} or {@code -}
+     * (or one prefixed with them) negates the result instead.
      */
     protected IValue createFunction(String first, List<Object> args) throws Exception {
         /* Handle special cases with negation */
@@ -529,8 +519,7 @@ public class MathBuilder {
     }
 
     /**
-     * Get value from an object. This method is responsible for creating different sort of values based on the input
-     * object. It can create constants, variables and groups.
+     * Builds a constant, variable or group from one symbol. Anything unrecognised becomes 0.
      */
     public IValue valueFromObject(Object object) {
         try {
@@ -569,7 +558,7 @@ public class MathBuilder {
                     } else {
                         IValue value = this.resolveVariable(symbol);
 
-                        /* Avoid NPE */
+                        /* Unknown names fall through to 0 */
                         if (value != null) {
                             return value;
                         }
@@ -591,7 +580,7 @@ public class MathBuilder {
     }
 
     /**
-     * Get variable
+     * The variable registered under {@code name}, or null.
      */
     protected Variable getVariable(String name) {
         return this.variables.get(name);
@@ -607,7 +596,7 @@ public class MathBuilder {
     }
 
     /**
-     * Get operation for given operator strings
+     * The operation for an operator sign; throws if there is none.
      */
     protected Operation operationForOperator(String op) throws AzureLibException {
         Operation operation = Operation.fromSign(op);
@@ -620,7 +609,7 @@ public class MathBuilder {
     }
 
     /**
-     * Whether given object is a variable
+     * Whether the object is a name: a string that is neither a number nor an operator.
      */
     protected boolean isVariable(Object o) {
         return o instanceof String string && !this.isDecimal(string) && !this.isOperator(string);
@@ -638,7 +627,7 @@ public class MathBuilder {
     }
 
     /**
-     * Whether string is numeric (including whether it's a floating number)
+     * Whether the string is a plain decimal number, such as {@code -1.5}.
      */
     protected boolean isDecimal(String s) {
         return s.matches("^-?\\d+(\\.\\d+)?$");

@@ -6,27 +6,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Marker + behavior interface for items that participate in BLib's shield blocking pipeline. Independent of vanilla
- * {@link net.minecraft.world.item.ShieldItem} — implementing this on any {@link Item} subclass (sword, axe, custom)
- * opts that item into BLib's blocking flow without inheriting from vanilla's shield base class or interacting with
- * vanilla's shield-specific damage path.
- * <p>
- * The pipeline does the following on every incoming hit against a {@link LivingEntity} who is currently using a
- * {@code BLibShieldItem} (i.e. {@code entity.getUseItem().getItem() instanceof BLibShieldItem}):
- * <ol>
- * <li>Check that the attacker is within {@link BLibShieldConfig#blockAngleDegrees} of the user's view direction. If
- * not, the hit bypasses blocking entirely.</li>
- * <li>Call {@link #onBlocked} to decide damage reduction and disable behavior.</li>
- * <li>Play {@link BLibShieldConfig#blockSound} if configured.</li>
- * <li>If the result calls for disable, put the item on the user's {@code ItemCooldowns} for the requested tick count
- * (player only) and stop the use action.</li>
- * <li>Reduce the incoming damage by {@link BlockResult#damageReduction()} before vanilla damage flow continues.</li>
- * </ol>
- * <p>
- * Vanilla shield damage path (cone check, durability damage, axe-disable) does not run for these items — BLib's mixin
- * into {@code LivingEntity.isDamageSourceBlocked} returns false for them so vanilla skips its own shield handling.
- * {@code Item.getUseAnimation} and {@code Item.getUseDuration} are also overridden via mixin so the animator pose
- * matches vanilla blocking and right-click starts the use action automatically.
+ * Opts any {@link Item} into BLib's shield blocking without extending vanilla's
+ * {@link net.minecraft.world.item.ShieldItem}. While in use, hits within {@link BLibShieldConfig#blockAngleDegrees} go
+ * to {@link #onBlocked}, which sets the {@link BlockResult#damageReduction()} and any disable cooldown. Vanilla's own
+ * shield handling is skipped for these items.
  */
 public interface BLibShieldItem {
 

@@ -32,14 +32,9 @@ import com.blib.internal.client.animation.molang.AzMolangQueryContext;
 import com.blib.mod.BLib;
 
 /**
- * Nov 26 - the weapon that struck in melee gets blood on it, more with every hit, wearing off over a few minutes and
- * washed off at once in water. Drawn over the weapon as a second pass that uses a blood mask made from the weapon's own
- * texture - only the weapon's painted pixels can carry blood, so it never spills past its outline. One small mask per
- * texture and coverage step, made the first time it is needed.
- * <p>
- * Kept per holder and per item on the player's own game, never on the item itself: nothing is saved into the item, so
- * stacking, trading and storage are untouched. Works on items drawn by the game's own item models and on items drawn by
- * BLib models.
+ * A melee weapon gets bloodier with each hit, wearing off over minutes and washing off in water. Drawn as a second pass
+ * through a mask made from the weapon's texture, so blood stays inside its outline. Kept client side per holder, never
+ * on the item, so stacking and storage are unaffected.
  */
 public final class WeaponBlood {
 
@@ -47,14 +42,13 @@ public final class WeaponBlood {
     private static final int STEPS = 3;
 
     /**
-     * Dec 2 - [stated] "Dont make it fully covered with blood make it only get 60 percent covered." The most of a
-     * weapon's painted pixels blood may ever cover; each step gets its share (20%, 40%, 60%).
+     * The most of a weapon's painted pixels blood may ever cover; each step gets its share (20%, 40%, 60%).
      */
     private static final float MAX_COVERAGE = 0.6F;
 
     /**
      * Masks are made no bigger than this on a side, whatever the weapon's texture. The mask is drawn with the model's
-     * own 0..1 texture coordinates, so its size doesn't have to match - and a gun with a 1024 texture would otherwise
+     * own 0..1 texture coordinates, so its size doesn't have to match, and a gun with a 1024 texture would otherwise
      * get a 4 MB mask per step and a paint that took seconds, freezing the game the first time it drew blood.
      */
     private static final int MASK_MAX = 128;
@@ -83,9 +77,8 @@ public final class WeaponBlood {
     private WeaponBlood() {}
 
     /**
-     * Nov 30 - full blood within this many blocks (melee, a shot point blank); past it, less with distance, down to a
-     * quarter at {@code HitResolver.WEAPON_BLOOD_RANGE} (3 since Dec 2). Beyond that the server sends no attacker at
-     * all.
+     * Full blood within this many blocks (melee, a shot point blank); past it, less with distance, down to a quarter at
+     * {@code HitResolver.WEAPON_BLOOD_RANGE}. Beyond that the server sends no attacker at all.
      */
     private static final double FULL_BLOOD_RANGE = com.blib.mod.common.blood.HitResolver.FULL_BLOOD_RANGE;
 
@@ -122,8 +115,8 @@ public final class WeaponBlood {
     }
 
     /**
-     * Dec 6 - the blood the server kept for this holder's weapon, told when the holder comes into view or this player
-     * logs back in. Never lowers what is already on it.
+     * The blood the server kept for this holder's weapon, told when the holder comes into view or this player logs back
+     * in. Never lowers what is already on it.
      *
      * @param born the game time of the last hit that bloodied it
      */

@@ -11,18 +11,10 @@ import com.blib.internal.common.molang.MolangQueries;
 import com.blib.internal.common.molang.MolangVariableRef;
 
 /**
- * The {@code AzItemAnimator} class is an abstract extension of the {@code AzAnimator} class, specifically designed to
- * handle animations for {@link ItemStack} objects. It provides common functionality and structure for animating items
- * within the framework. <br/>
- * <br/>
- * This class serves as a base for developing custom item animator implementations. Subclasses are required to implement
- * methods for animation track registration and for specifying the animation location for the corresponding
- * {@code ItemStack}.
+ * Base animator for {@link ItemStack}s. Subclasses register tracks and supply the animation location.
  */
 /*
- * BLib 3.1.13 port (Oct 5): queries bound through MolangVariableRef to suppliers created once - no per-frame garbage.
- * Also fixes query.item_is_enchanted (was inverted: 1 for an unenchanted item) and query.item_current_durability (NaN
- * for an item that cannot take damage; now 0).
+ * Queries are bound through MolangVariableRef to suppliers created once, so there is no per-frame garbage.
  */
 public abstract class AzItemAnimator extends AzAnimator<UUID, ItemStack> {
 
@@ -76,7 +68,7 @@ public abstract class AzItemAnimator extends AzAnimator<UUID, ItemStack> {
 
         this.currentStack = animatable;
 
-        // AzureLib 3.2.3 (ported Oct 31) - like a Bedrock attachable, entity queries answer for whoever is holding the
+        // Like a Bedrock attachable, entity queries answer for whoever is holding the
         // item, if anyone (recorded by MixinItemRenderer for the length of the render).
         var holder = AzMolangQueryContext.INSTANCE.itemHolder();
 

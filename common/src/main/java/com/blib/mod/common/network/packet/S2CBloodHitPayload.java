@@ -11,15 +11,11 @@ import com.blib.mod.BLib;
 import com.blib.mod.common.blood.BloodRecord;
 
 /**
- * Nov 26 - server to client: a mob was hurt and bleeds. Only sent while the advancedBlood game rule is on, and only to
- * players tracking the mob (and the mob itself, if it is a player). Everything it draws is worked out on the client.
- * <p>
- * Dec 6 - what happened now travels as a {@link BloodRecord}, the same note the server keeps, so a hit seen live and
- * one shown again later draw from the same numbers.
- * </p>
+ * Server to client: a mob was hurt and bleeds. Sent only while the advancedBlood game rule is on, to players tracking
+ * the mob. The hit travels as a {@link BloodRecord}, so a live hit and a replayed one draw from the same numbers.
  *
- * @param victim   the hurt entity's id (for its wound, the hurt vignette and the weapon that struck)
- * @param attacker the entity id of whoever struck from close by (by hand, held weapon or shot), or -1
+ * @param victim   the hurt entity's id
+ * @param attacker the entity id of whoever struck from close by, or -1
  */
 public record S2CBloodHitPayload(
     int victim,

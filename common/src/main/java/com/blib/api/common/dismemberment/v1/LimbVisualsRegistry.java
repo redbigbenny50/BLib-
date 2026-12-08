@@ -12,16 +12,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Client-side registry mapping {@code (entityType, limbId)} to its {@link LimbVisuals}. Two tiers:
- * <ul>
- * <li><b>Tier 1</b> — Java-registered defaults pushed by {@link LimbDefinition.Builder#build()}.</li>
- * <li><b>Tier 2</b> — JSON-loaded entries from {@code assets/<ns>/blib_limb_visuals/} via
- * {@code LimbVisualsLoader}.</li>
- * </ul>
- * Lookups check tier 2 first; missing entries fall through to tier 1. Atomic swap of tier 2 happens on resource-pack
- * reload via {@link #replaceTier2(Map)}.
- * <p>
- * Server code must not touch this registry — it has no equivalent on the server side.
+ * Client-only map of (entity type, limb id) to {@link LimbVisuals}. Tier 2 (JSON, swapped in on resource reload via
+ * {@link #replaceTier2(Map)}) is checked before tier 1 (Java, from {@link LimbDefinition.Builder#build()}).
  */
 public final class LimbVisualsRegistry {
 

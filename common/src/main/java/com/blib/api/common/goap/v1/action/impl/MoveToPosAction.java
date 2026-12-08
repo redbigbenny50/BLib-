@@ -29,10 +29,10 @@ public class MoveToPosAction {
     private static final int FAILED_DESTINATION_REST_TICKS = 30;
 
     /**
-     * Destinations that just failed, per mob. ⭐ Needed because the fix makes failures REPORT: callers answer NO_PATH by
-     * aborting, the planner picks the same move again at once, and its fresh action blackboard has no re-path cooldown
-     * - so without this the same impossible search would run every tick. Weak keys: a removed mob, or a closed world's
-     * mobs, are collected with nothing to clean up. Server thread only.
+     * Destinations that just failed, per mob. Callers answer NO_PATH by aborting, the planner picks the same move again
+     * at once, and its fresh action blackboard has no re-path cooldown - so without this the same impossible search
+     * would run every tick. Weak keys: a removed mob, or a closed world's mobs, are collected with nothing to clean up.
+     * Server thread only.
      */
     private static final java.util.Map<PathfinderMob, FailedDestination> FAILED_DESTINATIONS = new java.util.WeakHashMap<>();
 
@@ -63,8 +63,8 @@ public class MoveToPosAction {
 
         handleDoorInteractions(mob, blackboard);
 
-        // Arrival is reported whenever it is true, not only on a re-path tick: vanilla hands back a one-node path to a
-        // mob already standing on its destination, so the old code said MOVING to an arrived mob indefinitely.
+        // Arrival is checked every tick, not only on a re-path tick: vanilla hands back a one-node path to a mob
+        // already standing on its destination, which would otherwise read as MOVING indefinitely.
         if (hasArrived(mob, targetPos)) {
             return Result.FINISHED;
         }
@@ -93,8 +93,8 @@ public class MoveToPosAction {
         var moving = navigation.moveTo(targetPos.x, targetPos.y, targetPos.z, speedMultiplier);
         var path = navigation.getPath();
 
-        // A missing path is a failure - vanilla clears its path when a search finds nothing, and the old code read the
-        // idle navigator as "done". So is a partial path whose end the mob is already standing on: it can get no
+        // A missing path is a failure - vanilla clears its path when a search finds nothing, so an idle navigator does
+        // not mean "done". So is a partial path whose end the mob is already standing on: it can get no
         // closer from here, and would otherwise re-path in place as MOVING forever.
         if (!moving || path == null || (!path.canReach() && isAtPathEnd(mob, path))) {
             FAILED_DESTINATIONS.put(mob, new FailedDestination(targetPos, now + FAILED_DESTINATION_REST_TICKS));
@@ -147,12 +147,10 @@ public class MoveToPosAction {
         handleDoorInteractions(pathfinderMob, blackboard);
 
         if (ticksUntilNextPathRecalculation <= 0) {
-            // Always set the path recompute time after the path creation is attempted.
             ticksUntilNextPathRecalculation = 4 + pathfinderMob.getRandom().nextInt(7);
 
             var distanceSqr = pathfinderMob.distanceToSqr(targetPos);
 
-            // Penalize tick recalculation for longer distances.
             if (distanceSqr > 1024.0) {
                 ticksUntilNextPathRecalculation += 10;
             } else if (distanceSqr > 256.0) {
@@ -173,7 +171,6 @@ public class MoveToPosAction {
                 result = Result.NO_PATH;
             }
 
-            // Always set the ticks until next path recalculation.
             blackboard.set(TICKS_UNTIL_NEXT_PATH_RECALCULATION, ticksUntilNextPathRecalculation);
 
             return result;
@@ -245,12 +242,10 @@ public class MoveToPosAction {
         }
 
         if (
-            // If the door is further than 3 blocks away...
             pathfinderMob.blockPosition().distSqr(lastOpenedDoorPos) > 9
-                // OR if we can't see the door...
                 || !EntityUtil.canMobSeeBlock(pathfinderMob, lastOpenedDoorPos.getCenter())
         ) {
-            // Then return early, we can't close the door.
+            // More than 3 blocks away or out of sight: forget the door instead of closing it.
             blackboard.set(LAST_OPENED_DOOR_POS, null);
             return;
         }

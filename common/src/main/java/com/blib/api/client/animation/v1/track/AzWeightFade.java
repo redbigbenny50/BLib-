@@ -1,6 +1,6 @@
 package com.blib.api.client.animation.v1.track;
 
-/** A track weight moving smoothly from one value to another over time (AzureLib 3.1.13 layering). */
+/** A track weight moving smoothly from one value to another over time. */
 public final class AzWeightFade {
 
     private boolean active;

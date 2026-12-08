@@ -10,7 +10,7 @@ import org.jetbrains.annotations.ApiStatus;
 import com.blib.api.common.pathfinding.v1.movement.SurfaceClimbDebug;
 
 /**
- * Nov 10 - {@code /blib debug climbing on|off}: writes what every climbing mob near you decides to the game log, tagged
+ * {@code /blib debug climbing on|off}: writes what every climbing mob near you decides to the game log, tagged
  * {@code [ClimbDebug]}. See {@link SurfaceClimbDebug}. Per player; nothing is saved.
  */
 @ApiStatus.Internal

@@ -247,7 +247,7 @@ public class AzArmorRendererConfig extends AzRendererConfig<UUID, ItemStack> {
                 baseConfig::boneRenderTypeOverrideProvider,
                 baseConfig.boneVisibilityFilter()
             );
-            // AzureLib 3.2.3 - carry base-only options such as translucency sorting over.
+            // Carry base-only options such as translucency sorting over.
             config.copyBaseOptions(baseConfig);
             return config;
         }

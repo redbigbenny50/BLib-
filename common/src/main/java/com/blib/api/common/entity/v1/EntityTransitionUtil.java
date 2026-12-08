@@ -55,11 +55,10 @@ public class EntityTransitionUtil {
         var newEntity = newEntityType.create(level);
 
         if (newEntity == null) {
-            // The newly created entity is null, nothing we can do here, so return.
             return EntityTransitionResult.EntityCreation.INSTANCE;
         }
 
-        // It's important that we set the new entity's position here BEFORE checking obstructions and collisions.
+        // Position first: the obstruction and liquid checks below use the new entity's bounding box.
         newEntity.setPos(oldEntity.position());
 
         if (!force) {
@@ -73,11 +72,8 @@ public class EntityTransitionUtil {
             }
         }
 
-        // Migrate entity data from the old entity to the new entity.
         migrateEntityData(oldEntity, newEntity, blacklistedKeys);
-        // Add the new entity to the level.
         level.addFreshEntity(newEntity);
-        // Remove the old entity from the level.
         oldEntity.discard();
 
         return new EntityTransitionResult.Success<>(newEntity);
@@ -88,26 +84,19 @@ public class EntityTransitionUtil {
     }
 
     public static void migrateEntityData(Entity oldEntity, Entity newEntity, Set<String> blacklistedKeys) {
-        // Step 1: Save old entity's data to a CompoundTag.
         var oldEntityData = new CompoundTag();
         oldEntity.save(oldEntityData);
 
-        // Step 2: Removes specific fields that shouldn't be copied.
+        // Drop the keys that must not carry over.
         blacklistedKeys.forEach(oldEntityData::remove);
 
-        // Step 3: Load the data into the new entity.
         newEntity.load(oldEntityData);
 
-        // Step 4: Migrate other stuff over
-
-        // Move the next form to the entity's current position. Set rotation angles as well.
         newEntity.moveTo(oldEntity.position(), oldEntity.getYRot(), oldEntity.getXRot());
 
-        // Explicitly set the yaw and pitch to ensure accurate orientation.
         newEntity.setYRot(oldEntity.getYRot());
         newEntity.setXRot(oldEntity.getXRot());
 
-        // Synchronize movement manually.
         newEntity.setDeltaMovement(oldEntity.getDeltaMovement());
 
         // Synchronize the visual body rotation (if applicable for living entities).
@@ -115,12 +104,9 @@ public class EntityTransitionUtil {
             oldEntity instanceof LivingEntity oldLivingEntity
                 && newEntity instanceof LivingEntity newLivingEntity
         ) {
-            // Body rotation.
             newLivingEntity.yBodyRot = oldLivingEntity.yBodyRot;
-            // Head rotation.
             newLivingEntity.yHeadRot = oldLivingEntity.yHeadRot;
 
-            // Copies effects from the previous entity to the next.
             for (var effect : oldLivingEntity.getActiveEffects()) {
                 newLivingEntity.addEffect(new MobEffectInstance(effect));
             }

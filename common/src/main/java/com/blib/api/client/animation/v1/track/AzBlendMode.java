@@ -1,10 +1,10 @@
 package com.blib.api.client.animation.v1.track;
 
 /**
- * How a track's animation combines with the tracks layered below it (AzureLib 3.1.13 layering).
+ * How a track's animation combines with the tracks layered below it.
  * <p>
  * Tracks are layered in the order they were added to the animator. With the default weight of 1 and OVERRIDE, a track
- * replaces what is below it exactly as before layering existed.
+ * replaces what is below it outright.
  */
 public enum AzBlendMode {
 

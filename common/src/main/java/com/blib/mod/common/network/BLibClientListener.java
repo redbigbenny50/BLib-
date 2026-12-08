@@ -29,7 +29,7 @@ import com.blib.mod.common.network.packet.S2CPathfindingSearchDebugPayload;
 @ApiStatus.Internal
 public final class BLibClientListener {
 
-    /** ⚠ Aug 28 — claim HUD display, all four notices + the settings sync. See ClaimAwarenessTracker. */
+    /** Shows the claim HUD notices and applies the claim HUD settings. See ClaimAwarenessTracker. */
     public static void handleClaimHudEvent(S2CClaimHudEventPayload payload, Player player) {
         var minecraft = net.minecraft.client.Minecraft.getInstance();
 
@@ -51,8 +51,8 @@ public final class BLibClientListener {
                 false
             );
             case S2CClaimHudEventPayload.KIND_AWARE -> {
-                // His spec: the trespass-detected title FLASHES RED. Short fade-in/out with a brief hold reads as
-                // the flash without needing an animation.
+                // The trespass title should flash: a short fade-in/out with a brief hold reads as a flash without
+                // needing an animation.
                 minecraft.gui.setTimes(2, 30, 8);
                 minecraft.gui.setTitle(
                     net.minecraft.network.chat.Component.literal(payload.factionName() + " is aware of your trespassing")

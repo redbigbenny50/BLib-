@@ -7,8 +7,8 @@ import java.util.Set;
 import com.blib.api.client.model.v1.AzBone;
 
 /**
- * Limits a track to some bones (AzureLib 3.1.13 layering): {@link #only} the named bones and their children, or every
- * bone {@link #except} those. Bones outside the mask are skipped before their keyframes are evaluated.
+ * Limits a track to some bones: {@link #only} the named bones and their children, or every bone {@link #except} those.
+ * Bones outside the mask are skipped before their keyframes are evaluated.
  */
 public final class AzBoneMask {
 

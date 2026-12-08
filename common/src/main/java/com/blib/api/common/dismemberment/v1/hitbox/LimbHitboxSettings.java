@@ -7,20 +7,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Data-file overrides for one limb's hitbox, read from {@code data/<namespace>/blib_hitboxes/<model>.json}.
- * <p>
- * Every field is optional. A field that is left out keeps the value the mod set in code, so a file only needs the
- * numbers you actually want to change.
- * </p>
- * <ul>
- * <li>{@code damage_multiplier} - multiplies normal health damage when this limb is hit (2.0 is a headshot).</li>
- * <li>{@code limb_damage_multiplier} - how much of the hit counts towards severing the limb.</li>
- * <li>{@code sever_damage} - damage the limb absorbs before it comes off. 0 means it can never be shot off.</li>
- * <li>{@code padding} - extra size added around every box of the limb, in blocks.</li>
- * <li>{@code tags} - free labels such as {@code weak_point}; shown in F3+B and readable by gameplay code. Two have a
- * meaning to BLib itself: {@code solid} and {@code platform} make the limb something you walk into or stand on, for a
- * mob in the {@code blib:hitbox_colliders} entity tag (see {@link LimbHitboxColliders}).</li>
- * </ul>
+ * Per-limb data-file overrides from {@code data/<namespace>/blib_hitboxes/<model>.json}; omitted fields keep the value
+ * set in code. Fields: damage_multiplier, limb_damage_multiplier, sever_damage (0 = never severed), padding (blocks),
+ * tags ({@code solid} and {@code platform} are used by {@link LimbHitboxColliders}).
  */
 public record LimbHitboxSettings(
     Optional<Float> damageMultiplier,

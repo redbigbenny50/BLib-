@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.blib.internal.common.perf.BLibPerfProfiler;
 
 /**
- * Oct 5 - profiler v3: times vanilla's {@code LivingEntity.baseTick} (fluid pushing, fire, air, portals, effects) as
- * its own "base" column, so it no longer hides in "other". A subclass that overrides baseTick and does work around its
- * super call has that extra work counted in "other". Optional injections; one static read each when idle.
+ * Times vanilla's {@code LivingEntity.baseTick} (fluid pushing, fire, air, portals, effects) as its own "base" column,
+ * so it no longer hides in "other". A subclass that overrides baseTick and does work around its super call has that
+ * extra work counted in "other". Optional injections; one static read each when idle.
  */
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity_PerfBaseTick {

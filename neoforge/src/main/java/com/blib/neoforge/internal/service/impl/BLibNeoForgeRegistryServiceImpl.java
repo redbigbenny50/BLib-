@@ -119,13 +119,10 @@ public class BLibNeoForgeRegistryServiceImpl implements BLibRegistryService {
 
     @Override
     public <T extends CustomPacketPayload> void registerPacketDirection(BLibMod mod, PacketDirection<T> packetDirection) {
-        // ⚠⚠ Aug 27 — this was a silent NO-OP, and it broke DEDICATED SERVERS the first time a mod shipped an
-        // S2C payload whose handler lives in client init (avp_predator 0.1.5: cloak_state, mud_state). The type
-        // then existed only where a client had run its init — so singleplayer worked, and every join to a
-        // dedicated NeoForge server was refused at negotiation with "channel missing on the server side, but
-        // required on the client". Directions are registered from COMMON init on purpose: collect them here and
-        // flush them in the RegisterPayloadHandlersEvent below, exactly as the Fabric service already does via
-        // PayloadTypeRegistry.
+        // Directions come from common init and must be registered on both sides: an S2C payload whose handler lives
+        // in client init would otherwise be unknown to a dedicated server, which then refuses every join ("channel
+        // missing on the server side"). Collected here and flushed in RegisterPayloadHandlersEvent below, as the
+        // Fabric service does via PayloadTypeRegistry.
         getModContainer(mod)
             .registerPacketDirection(packetDirection);
     }
@@ -221,12 +218,10 @@ public class BLibNeoForgeRegistryServiceImpl implements BLibRegistryService {
                     }
                 });
 
-            // ⚠⚠ Aug 27 — flush the COMMON-registered packet directions too. NeoForge negotiation requires every
-            // required channel to exist on BOTH sides, and a handler-only flush registers a type only on the dist
-            // whose init created the handler — a client-init S2C handler therefore left the type unknown to
-            // dedicated servers, which refused every 0.1.5 join. Types already covered by a real handler above are
-            // skipped (double registration throws); the rest get the type with a no-op handler — correct on the
-            // dist that only SENDS the payload, since sending needs the type, not the handler.
+            // Flush the common-registered packet directions too. NeoForge negotiation needs every required channel on
+            // both sides, and a handler-only flush registers a type only on the dist whose init made the handler.
+            // Types already covered by a real handler above are skipped (double registration throws); the rest get
+            // a no-op handler, which is right on the dist that only sends the payload.
             var handlerCoveredTypes = modContainer.getNetworkHandlers()
                 .stream()
                 .map(NetworkHandler::type)

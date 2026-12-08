@@ -11,27 +11,9 @@ import com.blib.api.client.animation.v1.identity.AzIdentityRegistry;
 import com.blib.mod.common.registry.init.BLibDataComponents;
 
 /**
- * When an AzureLib identity item carries its animation id ({@code AZ_ID}).
- * <p>
- * 🚨 Oct 29 BUG FIX - identity items never stacked and each one filled its own slot in storage mods. The id used to be
- * stamped, RANDOM, on every new stack the moment it was constructed (ItemStackMixin_AzItemStackIdentityRegistry), so no
- * two stacks were ever equal: stackable model items would not stack anywhere, and identical weapons were listed one by
- * one in Refined Storage, each using up a storage type. It also caused the duplicate commissary trades and the chem
- * thrower sharing animations with a copied stack.
- * </p>
- * <p>
- * The id only exists so each item being USED can play its own animation. So now:
- * </p>
- * <ul>
- * <li>an identity item gets an id while an entity has it EQUIPPED (hands and armor - a player, a marine, a
- * yautja);</li>
- * <li>it loses the id everywhere else - in a player's inventory away from the hand, while any container screen is open
- * (so a held item moved straight into a chest or storage goes in clean), and as a dropped item.</li>
- * </ul>
- * <p>
- * Identical items away from use are therefore identical stacks again. Drawn without an id (inventory icons, items in
- * storage screens) they share one animator per item - see ItemStackMixin_AzItemAnimatorCache.
- * </p>
+ * When an AzureLib identity item carries its animation id ({@code AZ_ID}): only while equipped on a living entity.
+ * Everywhere else (inventory, any open container screen, dropped) it loses the id, so identical items stack again and
+ * share one animator per item (see ItemStackMixin_AzItemAnimatorCache).
  */
 public final class AzItemIdentity {
 

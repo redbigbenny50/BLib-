@@ -33,9 +33,8 @@ import com.blib.api.common.pathfinding.v1.movement.SurfaceClimbPose;
 import com.blib.mod.BLib;
 
 /**
- * Nov 10 - PLANTED FEET: procedural stepping for legged mobs, after TheCymaera's procedural walking (the
- * "minecraft-spider" project, whose licence allows use with credit appreciated). [stated] "the procedural walking
- * allows limbs to actually step onto blocks and uneven surfaces more accurate."
+ * Planted feet: procedural stepping for legged mobs, after TheCymaera's procedural walking (the "minecraft-spider"
+ * project, whose licence allows use with credit appreciated).
  * <p>
  * <b>What it does.</b> Each foot is pinned to a point in the world - on the real block surface under it, or on the wall
  * or ceiling face while the mob climbs - and stays there while the body moves on. A leg lifts only when its foot has
@@ -57,95 +56,41 @@ import com.blib.mod.BLib;
  * no work. Ground searches run once per leg per game tick, not per frame.
  * </p>
  * <p>
- * <b>Nov 13 - limbs that rest where the CLIP puts them</b> ({@link Builder#restFromClip}). A facehugger's legs rest
- * where its bind pose has them, whatever it is doing. A xenomorph's do not: upright its feet are under its hips; prone
- * - crawling, or holding a wall or ceiling - its body lies along the surface and its hands and feet are out beside it,
- * which is nothing like its bind pose. In this mode a limb's rest spot is where the playing clip has its tip, with the
- * clip's swing taken out, so it follows the posture by itself; the surface is searched for under that spot; and the tip
- * is held as far off the surface as the clip holds it at its lowest (a wrist is not planted IN the wall for the palm to
- * reach it).
- * </p>
- * <p>
- * <b>Nov 13 - seeing where a limb is planted.</b> [stated] "add into the diag command we made for the pathfinding check
- * to see where the planted point is in relation to the block its against". While {@code /blib debug climbing} is on
- * (SurfaceClimbDebug) every planted limb in range is marked and logged - see {@link #debugLimb}.
- * </p>
- * <p>
- * 🚨 <b>Nov 20 - "THE PROCEDURAL CLIMBING ... ITS WONKY".</b> [tester clips, Nov 15: drones walking and climbing with
- * planted feet on - legs as long straight poles reaching far below and behind the body.] Every fault below was measured
- * on the drone's own model and clips before it was changed (the figures are in climb_regression_ledger.txt, section
- * 20). All of them are in this class or its solver, so every mob that uses it gets the cure.
- * </p>
- * <ol>
- * <li><b>The rest spot swung with the clip.</b> It was each limb's own clip tip, eased over a few ticks - which does
- * not average a stride, it trails behind it. Walking, each foot's "resting" spot swung 0.67 of a block back and forth,
- * left and right feet opposite, against a step trigger of 0.35: steps were set off by the clip's swing, not by the
- * body's travel, half of them backwards. NOW the rest spot is the middle of the limb and its mirror twin (left foot
- * with right foot, left hand with right hand): they swing opposite ways, so their middle stands still - 0.02.</li>
- * <li><b>A planted foot rose and sank.</b> The height it was held off the ground was that same eased tip height, so it
- * followed the clip's foot lift: up to a quarter of a block, while "planted". NOW it is the lowest the pair's tips come
- * - the clip's own standing height - and does not move.</li>
- * <li><b>Nothing knew how long a leg is.</b> A foot stayed planted, and was planted, wherever the search found a
- * surface: a block down past a ledge, on the floor a body had just stepped up from or leapt off. The solver then
- * straightened the leg into a pole and still fell short. NOW every foothold is tested against the limb's reach
- * (AzLimbIk.maxReach): a foot lets go the moment its hold goes out of reach, lands only where the leg will reach at the
- * moment it lands, looks for a hold nearer the body's middle when its own spot has none (the edge of a ledge), and with
- * no hold in reach hangs as the clip has it until there is one.</li>
- * <li><b>Feet landed behind the body.</b> A step aimed at most 0.8 of the trigger distance ahead of where the rest spot
- * WAS when the foot lifted. At a run the body covers a block in the time of one step, so a foot landed half a block
- * behind its spot and at once needed to step again: 0.5 to 1.8 blocks behind, the leg unable to reach its own foot
- * 44-75% of the time. NOW a step lands where the rest spot WILL be when the foot comes down, plus the lead; a step
- * never takes longer than the other set of legs can wait; and from a standing start one set goes early, so the two sets
- * alternate instead of hopping together.</li>
- * <li><b>The speed was unknown on the first frame.</b> It was worked out from the last frame's position, so every time
- * the feet came back on (after each jump or fall) they started from "standing still" and were left behind. NOW it is
- * the mob's own movement over its last tick, known from the first frame.</li>
- * <li><b>The solver did not know what a leg looks like.</b> CCD, see {@link AzLimbIk}: knee and hock wandering half a
- * block with the foot held still, joints opened dead straight on flat ground. NOW rest-from-clip limbs are solved by
- * AzLimbIk: the model's own bend, shared between the joints, never a straight pole, knee or elbow held toward where the
- * clip keeps it on average. Bind-pose limbs (the facehugger) keep CCD, which suits their many-jointed legs - with the
- * reach rule above.</li>
- * <li><b>The foot and the hand flapped.</b> They hang off the last bone of the limb and kept playing the clip: the walk
- * clip turns the foot through 97 degrees a stride, the crawl clip the hand through 78 - on a limb that was standing
- * still. NOW a limb can name its end bone ({@link Builder#endBone}), which is held at the attitude the clip gives it
- * while that limb is the one on the ground.</li>
- * <li><b>(later the same day) The hands were IN the wall.</b> [tester clips after the items above went in] "the hands
- * ... mostly phasing into the block they climb, making it look like they're ascending mostly with their arms instead of
- * appearing to grip onto the actual block". A limb was planted by one point - the palm point - put on the block's face;
- * the hand and its claws hang past that point, angled into the wall as the crawl clip carries them. Measured on the
- * drone: claw tips 0.15 to 0.24 of a block inside the wall. And the fingers and toes still played the clip on a planted
- * limb (the walk clip curls two toes through 80 degrees a stride). NOW, for a limb with an end bone
- * ({@link AzLimbEnd}): the digits are held as the clip has them on the ground, and the limb is raised or lowered until
- * the lowest real corner of its last bone, hand and claws is ON the face - measured from the model's own cubes every
- * frame, so it holds for any hand, any attitude and any caste with nothing to tune.</li>
- * <li><b>(and after testing that) "a bit too high ... lower it a bit more so the claws dig in a bit but dont completely
- * swallow the hand".</b> NOW the tips - the claws, the toes: the bones at the very ends - may sink a set bite into the
- * surface ({@link Builder#clawBite}), while the fingers, the hand and the limb itself are held at the face (allowed
- * {@link #REST_BITE_SHARE} of the bite, a press, not a sinking).</li>
- * </ol>
- * <p>
- * 🚨 <b>Nov 21 - REACHES.</b> [tester, clips of Nov 20, drones on a wall] "They appear to be rather stubby when it
- * comes to returning back down to the block they climb ... it kinda looks like a pitter patter rather than a actual
- * climbing motion when it comes to the movement of their arms reaching up to grasp and pull themselves in fluid
- * motions". Run on the drone's crawl clip with the settings it had (one trigger distance for all four limbs, 0.4 at
- * speed): a hand came down 0.29 of a block ahead of the shoulder line with its arm at 61% of its length, held for 0.71
- * of a block of travel, and went again - 2.1 to 3.7 times a second - in a straight line at a steady speed. And the same
- * 0.4 was MORE than a leg can be left behind (0.37): at a middling speed three steps in four, the foot was not stepping
- * at its trigger at all, it was pulled off the wall at full stretch. What a limb can do depends on the limb. NOW:
+ * <b>Rest spots from the clip</b> ({@link Builder#restFromClip}). A facehugger's legs rest where its bind pose has
+ * them, whatever it is doing. A xenomorph's do not: upright its feet are under its hips; prone (crawling, or on a wall
+ * or ceiling) its hands and feet are out beside its body. In this mode a limb's rest spot follows where the playing
+ * clip has its tip, so it follows the posture by itself, and the tip is held as far off the surface as the clip holds
+ * it at its lowest. Such limbs also:
  * </p>
  * <ul>
- * <li>a limb can have its OWN stride ({@link Builder#reach}): how far in front of its rest spot it comes down and how
- * far behind it lets go - a long way up and a short way down for an arm, what the knee can fold to and the leg can
- * stretch to for a leg. Such a limb is judged ALONG the way the body is going (how far behind, how far to the side)
- * instead of by plain distance, since it lands further ahead than it is ever left behind. Its own stride is for going
- * HEAD-FIRST, the way the limbs are built to reach: as the body's travel turns away from that the stride goes back to
- * the set's, and sliding sideways or backwards it is the set's entirely (a hand reaching 0.65 sideways lands under its
- * own shoulder or past its own length);</li>
- * <li>a step can take a larger share of the time a limb is planted ({@link Builder#stepShare});</li>
- * <li>and can ease out of its hold and into the next instead of moving at one speed ({@link Builder#smoothSteps}).</li>
+ * <li>rest at the middle of the limb and its mirror twin (left foot with right foot). The two swing opposite ways, so
+ * their middle stands still through a stride, and steps follow the body's travel rather than the clip's swing;</li>
+ * <li>are held off the surface by the lowest the pair's tips come, so a planted foot does not rise with the clip's foot
+ * lift;</li>
+ * <li>are solved by {@link AzLimbIk}, which keeps the model's own bend instead of straightening into a pole. Bind-pose
+ * limbs keep CCD, which suits many-jointed legs;</li>
+ * <li>can name an end bone ({@link Builder#endBone}): the foot or hand is held at its on-the-ground attitude, its
+ * digits stop playing the clip, and the limb is raised or lowered until the lowest corner of its hand and claws is on
+ * the face. The claws may bite into the surface ({@link Builder#clawBite}).</li>
  * </ul>
  * <p>
- * All three are off unless asked for: a set of limbs that asks for none of them steps exactly as before.
+ * <b>Reach.</b> Every foothold is tested against the limb's reach (AzLimbIk.maxReach): a foot lets go once its hold is
+ * about to go out of reach, lands only where the leg will reach when it comes down, looks for a hold nearer the body's
+ * middle when its own spot has none (the edge of a ledge), and with no hold in reach hangs as the clip has it.
+ * </p>
+ * <p>
+ * <b>Timing.</b> A step lands where the rest spot will be when the foot comes down, plus the lead. No step outlasts
+ * what the other set can wait, and from a standing start one set goes early so the two sets alternate. Speed is the
+ * mob's movement over its last tick, so it is right on the first frame after the feet come back on.
+ * </p>
+ * <p>
+ * <b>Options</b>, all off unless asked for: a limb's own stride ({@link Builder#reach}), a longer step
+ * ({@link Builder#stepShare}), eased steps ({@link Builder#smoothSteps}), stepping in the clip's rhythm
+ * ({@link Builder#clipTimed}) and keeping the clip's leaps ({@link Builder#clipFlight}).
+ * </p>
+ * <p>
+ * <b>Debugging.</b> While {@code /blib debug climbing} is on (SurfaceClimbDebug) every planted limb in range is marked
+ * and logged; see {@code debugLimb}.
  * </p>
  *
  * @param <T> the animatable type
@@ -159,6 +104,12 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
      * A step takes this share of the time a foot spends planted between steps (then clamped to the builder's range).
      */
     private static final float STEP_SHARE = 0.42f;
+
+    /** The most a gallop's leap lifts a limb off its hold, blocks. */
+    private static final double FLIGHT_MAX = 0.6;
+
+    /** A planted foot lets go this many ticks before the body would carry its hold out of reach. */
+    private static final double STRETCH_LOOKAHEAD = 2.0;
 
     /** A foot this many trigger distances from its spot steps at once, whatever the other set is doing. */
     private static final float URGENT = 2.2f;
@@ -185,19 +136,18 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     private static final float TWIN_DISTANCE = 0.5f;
 
     /**
-     * Dec 2 - with {@link Builder#clipTimed}, a limb follows the clip's rhythm only while the clip has swung it this
-     * recently, ticks. Past that (the idle clip while turning on the spot) it steps by distance, as before. Dec 4 - 64,
-     * was 30: a walk clip slowed to the body's real speed keeps a foot down for up to 38 ticks, and at 30 the foot
-     * dropped out of the clip's rhythm in the middle of every slow step.
+     * With {@link Builder#clipTimed}, a limb follows the clip's rhythm only while the clip has swung it this recently,
+     * ticks. Past that (the idle clip while turning on the spot) it steps by distance. Long enough for a walk clip
+     * slowed to the body's real speed, which can keep a foot down for nearly 40 ticks.
      */
     private static final float CLIP_RHYTHM_TICKS = 64.0f;
 
-    /** Dec 2 - the shortest and longest swing or stance of the clip that is believed, ticks. */
+    /** The shortest and longest swing or stance of the clip that is believed, ticks. */
     private static final float CLIP_PHASE_MIN = 1.0f;
 
     private static final float CLIP_PHASE_MAX = 64.0f;
 
-    /** Dec 2 - standing still, a foot this share of the trigger distance from its spot is tidied up (it was 0.35). */
+    /** Standing still, a foot this share of the trigger distance from its spot is tidied up. */
     private static final float SETTLE_SHARE = 0.6f;
 
     private final Leg[] legs;
@@ -219,6 +169,8 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     private final boolean smoothSteps;
 
     private final boolean clipTimed;
+
+    private final boolean clipFlight;
 
     private final float probeUp;
 
@@ -255,6 +207,7 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         this.stepShare = builder.stepShare;
         this.smoothSteps = builder.smoothSteps;
         this.clipTimed = builder.clipTimed;
+        this.clipFlight = builder.clipFlight;
         this.probeUp = builder.probeUp;
         this.probeDown = builder.probeDown;
         this.maxDistanceSqr = builder.maxDistance * builder.maxDistance;
@@ -301,9 +254,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
             || state.lastPosition == null
             || state.lastPosition.distanceToSqr(position) > 16.0;
 
-        // Nov 20 - velocity along the surface, in blocks per tick: the mob's own movement over its last tick (the very
-        // movement the renderer is easing it along), so it is right on the first frame too. It used to be the change in
-        // position since the last frame, which is "standing still" every time the feet come back on.
+        // Velocity along the surface, in blocks per tick: the mob's own movement over its last tick (the movement the
+        // renderer is easing it along), so it is right on the first frame too. A per-frame position delta would read
+        // as standing still every time the feet come back on.
         var moved = new Vec3(entity.getX() - entity.xo, entity.getY() - entity.yo, entity.getZ() - entity.zo);
         moved = moved.subtract(up.scale(moved.dot(up)));
         state.velocity = reset ? moved : state.velocity.lerp(moved, Math.min(1.0, dt * 0.5));
@@ -317,10 +270,10 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         // How far behind its spot a foot is left before it steps (longer strides at speed, if the builder asked), how
         // far ahead of the spot it lands, and how long a step takes: a share of the time a foot stays planted.
         var trigger = Math.min(maxTrigger, triggerDistance + (float) speed * strideTicks);
-        // Nov 21 - each limb's own: a limb with its own reach uses that, shortened as the trigger distance is when the
+        // Each limb's own: a limb with its own reach uses that, shortened as the trigger distance is when the
         // mob is barely moving; any other limb uses the trigger distance, and lands AHEAD_SHARE of it ahead.
         var stride = trigger / maxTrigger;
-        // ... and only as far as the body is going HEAD-FIRST (the model's own forward is -Z): all of it straight
+        // ... and only as far as the body is going head-first (the model's own forward is -Z): all of it straight
         // ahead, half of it at 45 degrees, none of it sliding sideways, going backwards or standing.
         var headFirst = Math.max(0.0, -direction.dot(basis.z));
         var own = (float) Math.min(1.0, headFirst * headFirst);
@@ -389,7 +342,7 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
             foot.sampled = true;
         }
 
-        // ... and from that, where each limb RESTS and the surface there.
+        // ... and from that, where each limb rests and the surface there.
         var ease = (float) (1.0 - Math.pow(1.0 - 1.0 / restEaseTicks, dt));
 
         for (var i = 0; i < legs.length; i++) {
@@ -400,9 +353,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
             }
 
             if (restFromClip) {
-                // Nov 20 - the middle of this limb and its mirror twin: the two swing opposite ways through a stride,
-                // so their middle is the stride's centre and stands still. Height: the LOWER of the two - one of a
-                // pair is always the one on the ground.
+                // The middle of this limb and its mirror twin: the two swing opposite ways through a stride, so their
+                // middle is the stride's centre and stands still. Height: the lower of the two, since one of a pair is
+                // always the one on the ground.
                 var twin = foot.twin >= 0 && state.feet[foot.twin].sampled ? state.feet[foot.twin] : null;
                 var tip = foot.clipTip;
                 var mid = foot.clipMid;
@@ -458,6 +411,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
                     foot.grip = 1.0f;
                     foot.hasRest = true;
                 } else {
+                    // The pair's lift above the lowest they come (before that low is updated): a gallop's
+                    // leap. A sliver above the low counts as on the ground.
+                    foot.flight = clipFlight ? Math.max(0.0f, low - foot.low - STANCE_BAND) : 0.0f;
                     foot.restModel.lerp(scratch2.set(restX, 0.0f, restZ), ease);
                     foot.poleModel.lerp(scratch, ease);
                     // Down at once, up only slowly: the lowest the tips come, not where they are this frame.
@@ -492,7 +448,7 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
             }
         }
 
-        // Dec 2 - in step with the clip: a foot put down when the clip puts it down stays down for the clip's stance,
+        // In step with the clip: a foot put down when the clip puts it down stays down for the clip's stance,
         // so it lands half of the ground the body covers in that time ahead of its spot, and is that far behind it when
         // the clip lifts it again.
         if (clipTimed && moving) {
@@ -586,18 +542,19 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
             var distance = offset.length();
             // How far the foot has been left behind its spot, along the way the body is going (0 standing still).
             var behind = offset.dot(direction);
-            // Nov 20 - the hold has gone out of the limb's reach (the body rose, dropped or ran on): let go NOW.
-            var stretched = !inReach(foot, foot.planted, foot.root, up, 1.0);
+            // Let go once the hold is out of reach (the body rose, dropped or ran on), or will be within
+            // STRETCH_LOOKAHEAD ticks. Waiting until it is already out of reach leaves the foot near the old hold for
+            // the start of its swing while the body carries on, so the leg is drawn out straight behind it.
+            var stretched = !inReach(foot, foot.planted, foot.root, up, 1.0)
+                || moving && !inReach(foot, foot.planted, foot.root.add(velocity.scale(STRETCH_LOOKAHEAD)), up, 1.0);
             boolean due;
             boolean urgent;
 
             if (foot.ownReach) {
-                // Nov 21 - a limb with its own reach lands further ahead of its spot than it is ever left behind it,
-                // so plain distance would send it off again the moment it landed. It is due when it is its own
-                // distance BEHIND, as far to the SIDE as any limb may be (the body has turned or slid), or further
-                // AHEAD than a full stride can have put it (the body has reversed; judged at full stride, so a limb
-                // that has just reached out is not called back as the body slows). Standing still there is no "way
-                // the body is going": all of the distance counts as to the side, which is the plain test again.
+                // A limb lands further ahead than it is ever left behind, so plain distance would re-trigger it on
+                // landing. Due when
+                // its own distance behind, too far to the side, or further ahead than a full stride (the body
+                // reversed).
                 var side = offset.subtract(direction.scale(behind)).length();
                 due = behind > foot.trigger || side > trigger || -behind > legs[i].reachAhead + legs[i].reachBehind;
                 urgent = stretched || distance > Math.max(foot.trigger, foot.ahead) * URGENT;
@@ -606,11 +563,10 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
                 urgent = stretched || distance > foot.trigger * URGENT;
             }
 
-            // Dec 2 - in step with the clip: while it is walking this limb, the limb lifts when the clip lifts it (once
-            // a swing) and takes as long to come down as the clip does, so the feet keep the clip's rhythm - the body's
-            // bob, the hips, the arms - instead of stepping whenever they happen to fall behind. [tester] "xeno legs
-            // also seem a little awkward with the planted feet setting like if they were learning to balance on their
-            // legs." Left too far behind or out of reach it still steps at once (urgent, below).
+            // In step with the clip: while it is walking this limb, the limb lifts when the clip lifts it (once a
+            // swing) and takes as long to come down as the clip does, so the feet keep the clip's rhythm (the body's
+            // bob, the hips, the arms) instead of stepping whenever they fall behind. Left too far behind or out of
+            // reach it still steps at once (urgent, below).
             var rhythm = clipTimed && moving && followsClip(foot);
 
             if (rhythm) {
@@ -618,18 +574,16 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
             }
 
             // Standing still a while: tidy up any foot left out of place, one set at a time - once each time it comes
-            // to a stop, so an idle clip's sway does not keep it shuffling (Dec 2).
+            // to a stop, so an idle clip's sway does not keep it shuffling.
             if (moving) {
                 foot.settled = false;
             }
 
             var settle = state.stillTicks > 8.0 && !foot.settled && distance > trigger * SETTLE_SHARE;
             var early = false;
-            // Dec 4 - as long as the clip's own swing, however slowly the clip is being played (it was held to twice
-            // the
-            // longest plain step, 12 to 14 ticks). A mob may now slow its walk clip to the ground it is really covering
-            // (avp_alien XenomorphPlantedLimbs.pace: down to 0.4, a 37-tick swing); a foot that still came down in 14
-            // ticks then stood waiting for the clip, landed short and was left trailing far behind the body.
+            // As long as the clip's own swing, however slowly the clip is played. A mob may slow its walk clip to match
+            // the ground it covers; a step capped shorter than the swing lands early, waits for the clip, and is left
+            // trailing behind the body.
             var time = rhythm && foot.clipSwingTicks > 0.0f ? Math.max(minStepTicks, foot.clipSwingTicks) : foot.wholeStep;
 
             if (moving && !rhythm) {
@@ -698,20 +652,24 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
             if (foot.progress >= 0.0f) {
                 var t = Math.min(foot.progress, 1.0f);
                 var lift = stepHeight * 4.0f * t * (1.0f - t);
-                // Nov 13 - held off the surface as far as the clip holds it (0 unless the rest spots come from the
-                // clip).
+                // Held off the surface as far as the clip holds it (0 unless the rest spots come from the clip).
                 var goal = foot.toFree ? foot.freeTip : foot.to.add(up.scale(foot.clearance));
-                // Nov 21 - eased if asked: away from the old hold gathering speed, on to the new one losing it. (The
+                // Eased if asked: away from the old hold gathering speed, on to the new one losing it. (The
                 // lift stays on plain time, so the limb comes off the surface at once and travels after.)
                 var along = t + (t * t * (3.0f - 2.0f * t) - t) * foot.eased;
                 world = foot.from.lerp(goal, along).add(up.scale(lift));
                 free = foot.toFree;
             } else if (foot.planted == null) {
-                // Nov 20 - no hold in reach: the tip goes where the clip has it.
+                // No hold in reach: the tip goes where the clip has it.
                 world = foot.freeTip;
                 free = true;
             } else {
                 world = foot.planted.add(up.scale(foot.clearance));
+            }
+
+            // In the clip's leap the limb leaves its hold with the body (see Builder#clipFlight).
+            if (!free && foot.flight > 0.0f) {
+                world = world.add(up.scale(Math.min(foot.flight * basis.scale, FLIGHT_MAX)));
             }
 
             basis.toModel(world, target);
@@ -731,11 +689,10 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
                     if (foot.end != null) {
                         foot.end.write(foot.grip);
 
-                        // Nov 20 - ON the surface, not in it. While the limb is planted: how far the lowest real
-                        // corner of its last bone, its hand or foot and its claws is below the face it holds (or above
-                        // it), and the limb is solved again that much higher (or lower). One correction a frame; a
-                        // planted limb is there for many frames, and after the first it is within a fiftieth of a
-                        // block - after three, exact (run on the drone's model: see the ledger).
+                        // On the surface, not in it. While the limb is planted: how far the lowest real corner of its
+                        // last bone, its hand or foot and its claws is below the face it holds (or above it), and the
+                        // limb is solved again that much higher (or lower). One correction a frame; a planted limb
+                        // stays for many frames, so it converges within a few.
                         if (foot.progress < 0.0f && foot.planted != null) {
                             var surface = target.y() - foot.clearance / basis.scale;
                             foot.end.lowest(chain, legs[i].bones.length - 1, MODEL_UP);
@@ -782,8 +739,8 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     // ---------------------------------------------------------------- footholds
 
     /**
-     * Dec 2 - how long the clip keeps this limb on the ground and how long it swings it, measured from the clip itself
-     * (a running average of the last few strides), and whether it is on the ground in the clip now.
+     * How long the clip keeps this limb on the ground and how long it swings it, measured from the clip itself (a
+     * running average of the last few strides), and whether it is on the ground in the clip now.
      */
     private static void trackClipRhythm(Foot foot, boolean stance, double dt, boolean reset) {
         if (reset) {
@@ -827,8 +784,8 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     }
 
     /**
-     * Nov 20 - which limb is which limb's mirror twin (left foot and right foot, left hand and right hand): the limb of
-     * the OTHER stepping set, with as many bones, whose bind-pose tip is this one's mirror image. Worked out once.
+     * Which limb is which limb's mirror twin (left foot and right foot, left hand and right hand): the limb of the
+     * other stepping set, with as many bones, whose bind-pose tip is this one's mirror image. Worked out once.
      */
     private void pairTwins(AzPoseContext<T> pose, State state) {
         for (var i = 0; i < legs.length; i++) {
@@ -902,7 +859,7 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     /**
      * How far the step this limb is starting is eased (0 a steady speed, 1 fully): not at all unless the builder asked;
      * and for a limb with its own reach, only as far as that reach is in use - a hand sliding sideways crosses under
-     * its own shoulder, where easing would carry it closer still (run on the drone: see the ledger, section 24).
+     * its own shoulder, where easing would carry it closer still.
      */
     private float easing(Foot foot) {
         if (!smoothSteps) {
@@ -920,12 +877,12 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     }
 
     /**
-     * Nov 20 - a limb's HOME: the surface under its rest spot, if the limb can reach it. If not - the spot is over the
-     * edge of a ledge, or over a gap - the surface under a point halfway in toward the body's centre line, then on the
-     * centre line itself: a foot finds the edge it is standing by instead of hanging beside it. Null when there is no
-     * hold in reach at all. Up to three surface searches, once a tick. The choice made last tick is kept out to the
-     * limb's whole reach and a different one is taken only a little inside it, so a hold right at the limit (a drop of
-     * a few snow layers, under a body that bobs) does not flick between two answers.
+     * A limb's home: the surface under its rest spot, if the limb can reach it. If not - the spot is over the edge of a
+     * ledge, or over a gap - the surface under a point halfway in toward the body's centre line, then on the centre
+     * line itself: a foot finds the edge it is standing by instead of hanging beside it. Null when there is no hold in
+     * reach at all. Up to three surface searches, once a tick. The choice made last tick is kept out to the limb's
+     * whole reach and a different one is taken only a little inside it, so a hold right at the limit (a drop of a few
+     * snow layers, under a body that bobs) does not flick between two answers.
      */
     private void findHome(LivingEntity entity, Basis basis, Foot foot) {
         var rest = Objects.requireNonNull(foot.rest);
@@ -950,17 +907,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     }
 
     /**
-     * Nov 20 - WHERE A STEP LANDS. Not where the rest spot is now: where it WILL be when the foot comes down
-     * ({@code remaining} ticks on, at the body's present speed), plus the lead - and only where the limb will reach
-     * from where its root will be by then. Tried in turn, the first that holds wins:
-     * <ol>
-     * <li>the full lead - made longer by whatever the limb's reach cuts off the far end of the stride (a body carried
-     * high, as at a run, cannot leave a foot far behind, so it must put it further ahead);</li>
-     * <li>that point pulled in to the edge of the limb's reach;</li>
-     * <li>half the lead; no lead;</li>
-     * <li>in toward the body's centre line (a ledge's edge).</li>
-     * </ol>
-     * Standing still there is no lead and the answer is the limb's home.
+     * Where a step lands: the rest spot as it will be when the foot comes down, plus the lead, limited to what the limb
+     * can reach. Tries the full (reach-lengthened) lead, then that pulled into reach, half the lead, no lead, and
+     * finally in toward the centre line.
      *
      * @return whether a landing was found; it is in {@code foot.to}, {@code foot.toBlock} and {@code foot.toFace}
      */
@@ -1060,25 +1009,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     private static int debugLinesThisSecond;
 
     /**
-     * 🚨 Nov 13 - WHERE A LIMB IS PLANTED, AGAINST THE BLOCK IT IS ON. [stated] "add into the diag command we made for
-     * the pathfinding check to see where the planted point is in relation to the block its against".
-     * <p>
-     * Runs only while {@code /blib debug climbing on} is in effect. That switch lives on the server
-     * (SurfaceClimbDebug); this code is the client's, and reads the same switch - so it shows in a single-player or
-     * LAN-host game, where both are one program, and not for a player on a dedicated server.
-     * </p>
-     * <p>
-     * <b>In the world</b>, once a tick per planted limb: a GREEN sparkle at the spot on the block the limb is planted
-     * on, and a small FLAME at the limb's tip as it was actually solved. On a good plant the flame sits just off the
-     * sparkle. A flame hanging in the air away from its sparkle is a limb that could not reach; a flame with no sparkle
-     * is a limb that found no surface in its reach and hangs as the clip has it (Nov 20).
-     * </p>
-     * <p>
-     * <b>In latest.log</b>, tagged {@code [ClimbDebug] limb}, when a limb lands and every two seconds while it stays:
-     * which mob and limb, the block and face it is on, the planted point, how far the tip is OFF the face (negative:
-     * sunk into it) beside how far it was asked to be, how far to the SIDE of the planted point it ended up, and how
-     * far the planted point is from the middle of that block's face.
-     * </p>
+     * Debug view of a planted limb while {@code /blib debug climbing on} is set (single-player or LAN host only): a
+     * sparkle at the planted spot and a flame at the solved tip each tick, plus {@code [ClimbDebug] limb} log lines on
+     * landing and every two seconds.
      */
     private void debugLimb(LivingEntity entity, int index, AzBoneChain chain, Basis basis, Foot foot, long gameTime) {
         if (foot.progress >= 0.0f || foot.freeTip == null) {
@@ -1184,7 +1117,7 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         var to = point.subtract(up.scale(probeDown));
         var hit = entity.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
 
-        // Nov 13 - a search that STARTS inside a block is answered at once, at its own starting point (the game's
+        // A search that starts inside a block is answered at once, at its own starting point (the game's
         // ray test does that): that is not a surface, it is the middle of a block the search began in - a step up
         // taller than the search reaches. Counted as nothing found, so the limb is never planted inside a block.
         if (hit.getType() != HitResult.Type.BLOCK || hit.isInside()) {
@@ -1197,28 +1130,15 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         probeBlock = hit.getBlockPos();
         probeFace = hit.getDirection();
 
-        // Nov 13 - a facade slope: its collision is steps, its drawn face is not. Land on the drawn face.
+        // A facade slope: its collision is steps, its drawn face is not. Land on the drawn face.
         var onSlope = facadeSlopeSurface(entity, hit.getBlockPos(), from, to);
 
         return onSlope != null ? onSlope : hit.getLocation();
     }
 
     /**
-     * 🚨 Nov 13 - THE DRAWN FACE OF A SLOPE, NOT ITS STEPS. [stated] "you mentioned slabs and stairs but remember we
-     * now have unique shapes like slops please account for those blocks too".
-     * <p>
-     * Every block is found by the same search - a ray against its COLLISION - so a facade slope, corner or triangle is
-     * found like any slab or stair. But Minecraft collision is boxes only: a facade slope's is a staircase of two-pixel
-     * steps (one-pixel for a half slope), each step as high as the HIGHEST point of the real face over it
-     * (FacadeGeometry.buildCollision), so the collision sits on or up to two pixels above the face that is drawn. A
-     * foot planted on the steps would hover that far off the slope, by a different amount at every step.
-     * </p>
-     * <p>
-     * So where the search lands on a facade block, the same ray is run against that block's real sloped faces - the
-     * very polygons its model is built from (FacadeGeometry.faces) - and the foot is planted where it meets one. Flat
-     * faces need nothing: there the collision IS the face. If the ray meets no sloped face (it came down on a flat
-     * part, or just past an edge) the collision's own answer stands.
-     * </p>
+     * The drawn face of a facade slope rather than its collision, which is a staircase up to two pixels above the face.
+     * Reruns the ray against the block's real sloped faces so the foot doesn't hover.
      *
      * @return the point on the block's drawn sloped face, or null to keep the collision's answer
      */
@@ -1410,6 +1330,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         /** The lowest the pair's tips come, model blocks: rises only slowly. */
         float low;
 
+        /** How far the clip has both of the pair off the ground this frame, model blocks (with clipFlight). */
+        float flight;
+
         /** How far off the surface the tip rides, in blocks. */
         float clearance;
 
@@ -1487,7 +1410,7 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         @Nullable
         Vec3 planted;
 
-        /** Nov 13 - for the diagnostics: the block and face each surface point is on, and what has been shown. */
+        /** For the diagnostics: the block and face each surface point is on, and what has been shown. */
         @Nullable
         BlockPos plantedBlock;
 
@@ -1521,24 +1444,24 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
 
         long debugLogTick = Long.MIN_VALUE;
 
-        /** Dec 2 - whether the clip has this limb on the ground this frame (with {@link Builder#clipTimed}). */
+        /** Whether the clip has this limb on the ground this frame (with {@link Builder#clipTimed}). */
         boolean clipStance = true;
 
-        /** Dec 2 - ticks since the clip last put this limb down or lifted it. */
+        /** Ticks since the clip last put this limb down or lifted it. */
         float clipAge;
 
-        /** Dec 2 - the clip's own stance and swing, averaged over the last few strides, ticks; 0 until seen. */
+        /** The clip's own stance and swing, averaged over the last few strides, ticks; 0 until seen. */
         float clipStanceTicks;
 
         float clipSwingTicks;
 
-        /** Dec 2 - ticks the clip has had this limb down since it last swung it. */
+        /** Ticks the clip has had this limb down since it last swung it. */
         float sinceSwing = Float.MAX_VALUE;
 
-        /** Dec 2 - this swing of the clip has already lifted the limb. */
+        /** This swing of the clip has already lifted the limb. */
         boolean swingUsed;
 
-        /** Dec 2 - standing still, this limb has had its one tidy-up step. */
+        /** Standing still, this limb has had its one tidy-up step. */
         boolean settled;
     }
 
@@ -1644,6 +1567,8 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
 
         private boolean clipTimed;
 
+        private boolean clipFlight;
+
         private float probeUp = 0.4f;
 
         private float probeDown = 0.6f;
@@ -1663,10 +1588,10 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         private Builder() {}
 
         /**
-         * Nov 13 - rest each limb where the playing clip puts its tip, instead of where the bind pose does. For a body
-         * whose posture changes what its limbs do - a xenomorph upright, crawling, or on a wall. See the class
-         * description. Nov 20: such limbs are solved by {@link AzLimbIk} (the model's own bend, never a straight pole),
-         * and a limb whose mirror twin is in the other stepping set rests at the middle of the pair.
+         * Rests each limb where the playing clip puts its tip, instead of where the bind pose does. For a body whose
+         * posture changes what its limbs do - a xenomorph upright, crawling, or on a wall. See the class description.
+         * Such limbs are solved by {@link AzLimbIk}, and a limb whose mirror twin is in the other stepping set rests at
+         * the middle of the pair.
          *
          * @param easeTicks    over about how many ticks a change of posture is followed; at least 1
          * @param maxClearance the furthest off the surface a tip is held, in blocks, however high the clip holds it
@@ -1703,11 +1628,11 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         }
 
         /**
-         * Nov 20 - names the bone that hangs off the END of the leg just added (the foot on an ankle, the hand on a
-         * forearm), so it stops playing the clip while its limb is planted: it is held at the attitude the clip gives
-         * it while that limb is the one on the ground, its fingers, toes and claws with it, and the limb is planted so
-         * the lowest real point of all of that sits ON the surface ({@link AzLimbEnd}). Used with
-         * {@link #restFromClip}; ignored otherwise, and if the model has no such bone under the leg's last bone.
+         * Names the bone that hangs off the end of the leg just added (the foot on an ankle, the hand on a forearm), so
+         * it stops playing the clip while its limb is planted: it is held at the attitude the clip gives it while that
+         * limb is the one on the ground, its fingers, toes and claws with it, and the limb is planted so the lowest
+         * real point of all of that sits on the surface ({@link AzLimbEnd}). Used with {@link #restFromClip}; ignored
+         * otherwise, and if the model has no such bone under the leg's last bone.
          *
          * @param bone the bone's name; a child (or further descendant) of the leg's last bone
          * @return this builder
@@ -1732,24 +1657,10 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         }
 
         /**
-         * Nov 21 - gives the leg just added its OWN stride, in place of the set's {@link #triggerDistance}: [tester] "a
-         * pitter patter rather than a actual climbing motion ... their arms reaching up to grasp and pull themselves".
-         * The limb comes down {@code ahead} blocks in front of its rest spot - in front being the way the body is going
-         * - holds while the body passes, and lets go {@code behind} blocks behind it. So an arm can reach a long way up
-         * and let go early, and a leg can keep to what its knee can fold to and its length can stretch to; one distance
-         * for both suits neither.
-         * <p>
-         * Both are the figures at full stride, going head-first. With {@link #stride} they shorten exactly as the
-         * trigger distance does when the mob is barely moving (to {@code triggerDistance / maxDistance} of themselves
-         * standing), so turning on the spot stays small steps. As the body's travel turns away from head-first they go
-         * over to the set's own stride, and sliding sideways or backwards that is all that is used. A landing the limb
-         * cannot reach is still pulled in to what it can (AzLimbIk.maxReach), so too large an {@code ahead} costs
-         * nothing but the difference.
-         * </p>
-         * <p>
-         * For the two limbs that step together (a hand and the opposite foot) keep {@code ahead + behind} about the
-         * same, or one of the pair will step more often than the other.
-         * </p>
+         * Gives the leg just added its own stride instead of {@link #triggerDistance}: it lands {@code ahead} blocks in
+         * front of its rest spot and lets go {@code behind} blocks behind. Values are for full head-first stride and
+         * shrink like the trigger distance at low speed. Keep {@code ahead + behind} similar for limbs that step
+         * together.
          *
          * @param ahead  how far in front of its rest spot the limb lands, in blocks; 0 or more
          * @param behind how far behind its rest spot the limb is left before it steps, in blocks; at least 0.02
@@ -1768,10 +1679,10 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         }
 
         /**
-         * Nov 21 - how long a step takes, as a share of the time the limb then stays planted (still kept within
+         * How long a step takes, as a share of the time the limb then stays planted (still kept within
          * {@link #stepTicks}). 0.42 unless called. Larger: slower reaches, a little fewer of them, and less time with
          * every limb on the surface. A step is still never allowed to outlast what the other set can hold, so the two
-         * sets do not end up in the air together (run on the drone's crawl up to 0.9).
+         * sets do not end up in the air together.
          *
          * @param share the share, 0.2 to 0.9
          * @return this builder
@@ -1782,10 +1693,10 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         }
 
         /**
-         * Nov 21 - a stepping limb leaves its hold gathering speed and arrives at the next one losing it, instead of
-         * moving at one speed from one to the other and stopping dead: [tester] "pull themselves in fluid motions". The
-         * step takes the same time. A limb with its own {@link #reach} is eased as far as that reach is in use (fully
-         * going head-first, not at all sliding sideways). Off unless called.
+         * A stepping limb leaves its hold gathering speed and arrives at the next one losing it, instead of moving at
+         * one speed from one to the other and stopping dead. The step takes the same time. A limb with its own
+         * {@link #reach} is eased as far as that reach is in use (fully going head-first, not at all sliding sideways).
+         * Off unless called.
          *
          * @return this builder
          */
@@ -1795,15 +1706,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         }
 
         /**
-         * Dec 2 - steps in time with the playing clip: [tester] "xeno legs also seem a little awkward with the planted
-         * feet setting like if they were learning to balance on their legs". While the clip walks a limb (lifts it off
-         * the ground and puts it down again), the planted limb lifts when the clip lifts it, once a swing, takes as
-         * long as the clip's swing to come down, and lands half the ground the body covers in the clip's stance ahead
-         * of its rest spot. The body's bob, the hips and the arms are the clip's, so the feet now land with them
-         * instead of whenever each one happens to fall far enough behind. A limb left too far behind or out of reach
-         * still steps at once; while the clip stops walking the limb (idle, turning on the spot) it steps by distance
-         * as before. Used with {@link #restFromClip}; the limb needs its mirror twin in the other set. Off unless
-         * called.
+         * Steps in time with the playing clip: the limb lifts and lands when the clip's swing does, so feet match the
+         * clip's bob. Falls back to distance stepping when the clip isn't walking the limb. Needs {@link #restFromClip}
+         * and a mirror twin in the other set. Off unless called.
          *
          * @return this builder
          */
@@ -1813,10 +1718,24 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         }
 
         /**
-         * Nov 20 - how far the claws of a planted limb sink into the surface it holds, in blocks: [stated] "so the
-         * claws dig in a bit but dont completely swallow the hand". For limbs with an {@link #endBone}. The claws are
-         * the bones at the very ends (those with no bone below them); the fingers, the hand or foot and the limb stay
-         * at the face, pressed in by no more than three tenths of this. 0 (the default): everything rests ON the face.
+         * Keeps the clip's bounce. A gallop has a moment when the clip has every limb off the ground; without this a
+         * planted limb is held to the ground through it and the leap is lost. With this, whenever the clip has a limb
+         * and its mirror twin both above the lowest they come, the limb is lifted off its hold by that much too, so the
+         * whole body leaves the ground with the clip and comes down on its holds again. A walk always has one of each
+         * pair on the ground, so it changes nothing there. Used with {@link #restFromClip}. Off unless called.
+         *
+         * @return this builder
+         */
+        public Builder<T> clipFlight() {
+            this.clipFlight = true;
+            return this;
+        }
+
+        /**
+         * How far the claws of a planted limb sink into the surface it holds, in blocks. For limbs with an
+         * {@link #endBone}. The claws are the bones at the very ends (those with no bone below them); the fingers, the
+         * hand or foot and the limb stay at the face, pressed in by no more than three tenths of this. 0 (the default):
+         * everything rests on the face.
          *
          * @param blocks the depth
          * @return this builder
@@ -1838,9 +1757,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         }
 
         /**
-         * Nov 20 - longer strides at speed: the trigger distance grows by the distance the mob covers in {@code ticks},
-         * up to {@code maxDistance}. Standing and turning on the spot it steps at {@link #triggerDistance} (short, so
-         * its legs do not cross); walking it strides. Off unless called.
+         * Longer strides at speed: the trigger distance grows by the distance the mob covers in {@code ticks}, up to
+         * {@code maxDistance}. Standing and turning on the spot it steps at {@link #triggerDistance} (short, so its
+         * legs do not cross); walking it strides. Off unless called.
          *
          * @param ticks       how many ticks of travel are added to the trigger distance
          * @param maxDistance the longest the trigger distance grows to, in blocks

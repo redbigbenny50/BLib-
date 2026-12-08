@@ -22,8 +22,8 @@ import com.blib.api.common.block.v1.facade.FacadeCover;
 import com.blib.internal.facade.ExternalFacadeCoverCarrier;
 
 /**
- * Dec 1 - a piston's moving block carries a covered pipe's cover and lands it when the pipe lands (or drops its items
- * if the pipe never does). Saved with the moving block, so a world closed mid-push keeps it.
+ * A piston's moving block carries a covered pipe's cover and lands it when the pipe lands (or drops its items if the
+ * pipe never does). Saved with the moving block, so a world closed mid-push keeps it.
  */
 @Mixin(PistonMovingBlockEntity.class)
 public abstract class MixinPistonMovingBlockEntity_ExternalFacadeCover implements ExternalFacadeCoverCarrier {

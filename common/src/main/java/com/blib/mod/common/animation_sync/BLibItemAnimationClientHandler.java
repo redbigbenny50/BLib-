@@ -11,9 +11,9 @@ import com.blib.api.client.animation.v1.command.play_behavior.AzPlayBehaviors;
 
 /**
  * Client side of the item animation sync.
- * <h2>⚠ It resolves the stack from the HAND, not from a slot or a copy</h2> The animator is cached on the ItemStack
- * object, so the command must be dispatched against the very stack the renderer will use. Resolving by hand gives that;
- * anything else lands on a different object and the animation plays where nobody is looking.
+ * <p>
+ * The stack is resolved from the hand, not a slot or a copy: the animator is cached on the ItemStack object, so the
+ * command must be dispatched against the very stack the renderer will use.
  */
 public final class BLibItemAnimationClientHandler {
 
@@ -52,11 +52,9 @@ public final class BLibItemAnimationClientHandler {
             return;
         }
 
-        // ⚠⚠ A LOOP YIELDS TO A ONE-SHOT THAT IS STILL RUNNING. The idle loop is re-sent every tick, and BLib's
-        // idempotent dispatch only asks "is THIS sequence already active?" — with a fire clip active the answer is
-        // no, so it replayed the idle over the top of it within one tick and the one-shot never visibly played.
-        // The hold belongs here, on the client next to the track, not as a timer on the server: the track itself
-        // knows whether it is mid one-shot (a non-LOOP current animation that has not reached STOP).
+        // A loop yields to a one-shot that is still running. The idle loop is re-sent every tick and idempotent
+        // dispatch only checks whether this sequence is already active, so it would play over the one-shot. The
+        // check lives here, next to the track, because only the track knows it is mid one-shot.
         var behavior = AzPlayBehaviorRegistry.getOrNull(payload.behavior());
 
         if (behavior == null) {
@@ -65,12 +63,9 @@ public final class BLibItemAnimationClientHandler {
 
         var loop = behavior == AzPlayBehaviors.LOOP;
 
-        // ⚠⚠ DROP THE SECOND COPY. BLibItemAnimationSync sends to the holder's trackers AND to the holder. On NeoForge
-        // the tracker send is sendToPlayersTrackingEntityAndSelf — self included — so the holder gets every clip
-        // TWICE; on Fabric PlayerLookup.tracking excludes self and the explicit send is needed. A loop shrugs off a
-        // duplicate (idempotent); a one-shot REPLAYS: the door closed, snapped open, closed again, every time.
-        // Proven by -Dblib.animsync.debug: two "recv gauntlet.left.close" lines per close, one tick apart at most.
-        // Dedupe here, by stack + track + clip within the same game tick, so both loaders behave the same.
+        // Drop the second copy. BLibItemAnimationSync sends to the holder's trackers and to the holder; on NeoForge the
+        // tracker send already includes self, so the holder gets every clip twice (on Fabric the explicit send is
+        // needed). A duplicate one-shot would replay, so dedupe by stack + track + clip within one game tick.
         var key = new DedupeKey(payload.entityId(), payload.offhand(), payload.trackName(), payload.animationName());
         var now = level.getGameTime();
         var last = RECENT.put(key, now);
@@ -117,15 +112,14 @@ public final class BLibItemAnimationClientHandler {
         }
 
         if (loop && isOneShotRunning(stack, payload.trackName())) {
-            // ⚠⚠ ...AND QUEUES ITSELF BEHIND A PLAY-ONCE, so the idle resumes the instant the one-shot ends instead
-            // of a tick later when the next send arrives — the gap in between let the bone cache drift toward rest.
-            // A HELD clip is left alone (the door stays open until close); a queue that already has something in
-            // it is left alone too, so the per-tick re-send cannot pile up copies.
+            // Queue the loop behind a play-once so the idle resumes the instant the one-shot ends, not a tick later
+            // (the gap lets the bones drift toward rest). A held clip is left alone, and so is a queue that already
+            // has something waiting, so the per-tick re-send cannot pile up copies.
             queueLoopBehindPlayOnce(holder, stack, payload, behavior);
             return;
         }
 
-        // ⚠ A loop is idempotent so a repeat send does not restart it and jitter the model; a one-shot replays,
+        // A loop is idempotent so a repeat send does not restart it and jitter the model; a one-shot replays,
         // because the same event happening twice must animate twice.
         var builder = loop
             ? AzCommand.<net.minecraft.world.item.ItemStack>idempotent()
@@ -187,10 +181,8 @@ public final class BLibItemAnimationClientHandler {
             return;
         }
 
-        // ⚠⚠ THE RUNNING CLIP COUNTS AS A QUEUE ENTRY. The play state starts a clip with peek(), so a one-shot sits
-        // at the head of the queue for its whole run and isEmpty() is false the entire time — which meant the loop
-        // was NEVER queued behind it, the track stopped when the one-shot ended, and the bones drifted toward rest
-        // for a tick until the next send. Count what is queued BEYOND the running clip instead.
+        // The running clip counts as a queue entry: the play state starts a clip with peek(), so a one-shot sits at
+        // the head of the queue for its whole run. Count only what is queued beyond it.
         var queue = track.animationQueue();
         var pending = queue.size() - (queue.peek() == track.currentAnimation() ? 1 : 0);
 

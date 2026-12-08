@@ -5,17 +5,9 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Thread-local context for per-bone lighting. A consumer mod (e.g. a vision post-effect) pushes a frame around its
- * entity-renderer hook so the framework's {@code ModelPart.compile} mixin can resolve each bone's pose-stack-derived
- * position back into a world {@code BlockPos} for {@code level.getBrightness()} sampling.
- * <p>
- * {@code blockLightFloor} is the minimum block-light coord any bone is guaranteed to read while the frame is pushed —
- * for "naturally hot" entities this is typically near maximum, so the entity reads as fully-lit regardless of ambient
- * lighting; for normal entities it's 0 (no floor; world block-light dominates).
- * <p>
- * Render thread only — no synchronization needed. Vanilla MC is single-threaded for entity rendering. The pushed frame
- * is overwritten by the next push and cleared by {@link #pop()}; do not rely on it being preserved across renderer
- * calls.
+ * Thread-local per-bone lighting context. A consumer pushes a frame around its entity render so the
+ * {@code ModelPart.compile} mixin can sample world light at each bone; {@code blockLightFloor} sets a minimum block
+ * light (high for hot entities, 0 otherwise). Render thread only; the frame is cleared by {@link #pop()}.
  */
 public final class BLibPerBoneLightContext {
 

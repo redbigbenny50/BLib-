@@ -17,22 +17,9 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Limb hitboxes for melee weapons and projectiles, not only guns (Oct 31).
- * <p>
- * Guns already aim at limbs themselves. This gives the same to every weapon on two data-pack lists, which anyone can
- * add to without code:
- * </p>
- * <ul>
- * <li>{@code data/blib/tags/item/limb_hitbox_weapons.json} - a melee hit with one of these items in the main hand finds
- * the limb along the attacker's line of sight.</li>
- * <li>{@code data/blib/tags/entity_type/limb_hitbox_projectiles.json} - a hit by one of these projectiles finds the
- * limb along its flight path.</li>
- * </ul>
- * <p>
- * The limb's damage multiplier applies to the hit (a head is x2 on a xeno), and the damage that actually LANDED - after
- * armour, shields and hit cooldowns - goes into that limb's sever pool, exactly like a bullet. Mobs without limb
- * hitboxes, and any weapon or projectile not on a list, are untouched.
- * </p>
+ * Limb hitboxes for melee weapons in {@code blib:limb_hitbox_weapons} and projectiles in
+ * {@code blib:limb_hitbox_projectiles}. The limb's damage multiplier applies, and the damage actually dealt feeds its
+ * sever pool, like a bullet.
  */
 public final class LimbHitboxImpacts {
 
@@ -81,8 +68,7 @@ public final class LimbHitboxImpacts {
      * stack would then pair the wrong entries. A stale entry here is simply replaced by the target's next hit.
      */
     // Weak keys: an entry left behind by a cancelled hit never keeps a dead or unloaded entity in memory. Entity does
-    // not
-    // override equals/hashCode, so this is identity-keyed like the hit itself.
+    // not override equals/hashCode, so this is identity-keyed like the hit itself.
     private static final ThreadLocal<Map<LivingEntity, Pending>> PENDING = ThreadLocal.withInitial(WeakHashMap::new);
 
     /**

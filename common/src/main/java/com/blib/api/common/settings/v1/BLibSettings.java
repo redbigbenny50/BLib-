@@ -22,19 +22,10 @@ import com.blib.api.BLibAPI;
 import com.blib.mod.BLib;
 
 /**
- * Nov 30 - the settings screen's registry and its server side.
+ * Registry and server side of the shared settings screen ({@code /avp <module> settings}). Keys are
+ * {@code module:SECTION/setting}, plus {@code /child} for a sub-page row. Who may edit: see {@link #canEdit}.
  * <p>
- * [stated] "make our own gui screen to view the config options and gamerules ... The command to bring up this gui is
- * /avp modulename settings". [stated] "One shared screen": every module registers its sections here and BLib draws one
- * screen for all of them. [stated] who may change them: "Ops and single players" - see {@link #canEdit}.
- * </p>
- * <p>
- * A setting key is {@code module:SECTION/setting}, with {@code /child} added for a row on a sub-page.
- * </p>
- * <p>
- * Changes that need a restart are kept in {@code config/blib-settings-pending.json} and written into the module's own
- * config when it next loads ({@link #applyPending}). Until then the live value is untouched.
- * </p>
+ * Restart-only changes wait in {@code config/blib-settings-pending.json} until {@link #applyPending} runs.
  */
 public final class BLibSettings {
 
@@ -161,8 +152,8 @@ public final class BLibSettings {
     // ------------------------------------------------------------------------------------------------ server
 
     /**
-     * [stated] "Ops and single players which I think count as ops". A singleplayer world's owner only counts as an op
-     * with cheats on, so the owner is let in by name: they may always change their own world.
+     * Ops and the singleplayer world's owner. The owner only counts as an op with cheats on, so they are let in by
+     * name: they may always change their own world.
      */
     public static boolean canEdit(ServerPlayer player) {
         return player.hasPermissions(2) || player.server.isSingleplayerOwner(player.getGameProfile());

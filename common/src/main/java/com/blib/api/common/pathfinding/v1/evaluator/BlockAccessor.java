@@ -37,7 +37,7 @@ public final class BlockAccessor {
     // --- Chunk cache (spatial locality, direct section access) ---
     private final Long2ObjectOpenHashMap<ChunkAccess> chunkMap = new Long2ObjectOpenHashMap<>();
 
-    /** Chunks found NOT loaded during this search, so the lookup is made once per chunk rather than once per block. */
+    /** Chunks found not loaded during this search, so the lookup is made once per chunk rather than once per block. */
     private final it.unimi.dsi.fastutil.longs.LongOpenHashSet unloadedChunks = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 
     private LevelChunkSection @Nullable [] cachedSections;
@@ -62,7 +62,7 @@ public final class BlockAccessor {
     private @Nullable LevelReader level;
 
     /**
-     * Prepares the accessor for synchronous block reads. The level is used for on-demand chunk loading.
+     * Prepares the accessor for synchronous block reads from the level's already-loaded chunks.
      */
     public void prepare(LevelReader level) {
         this.level = level;
@@ -95,11 +95,10 @@ public final class BlockAccessor {
     /**
      * Drops every chunk this accessor is holding: the snapshot map and the cached section array.
      * <p>
-     * ⚠⚠ Added Sep 28. {@link #cleanup()} only drops the level, so each pathing mob kept the chunks of its LAST search
-     * alive until it searched again — chunks the server had long since unloaded. ⚠ NOT folded into cleanup() on
-     * purpose: an async search's cleanup runs on a background thread, and releasing there was only made safe by
-     * {@code SearchTicket}, which guarantees no newer search is using this accessor. The pathfinder decides when to
-     * call this; nothing else should.
+     * {@link #cleanup()} only drops the level; without this each pathing mob would keep the chunks of its last search
+     * alive until it searched again. Not folded into cleanup() on purpose: an async search's cleanup runs on a
+     * background thread, and releasing there is only safe because {@code SearchTicket} guarantees no newer search is
+     * using this accessor. The pathfinder decides when to call this; nothing else should.
      */
     public void releaseChunks() {
         chunkMap.clear();
@@ -111,7 +110,8 @@ public final class BlockAccessor {
 
     /**
      * Returns the block state at the given position. Uses cached chunk sections for fast spatial access. Returns AIR
-     * for out-of-bounds or missing chunks (in async mode).
+     * outside the height range and for chunks missing in async mode; an unloaded chunk in sync mode reads as a solid
+     * barrier.
      */
     public BlockState getBlockState(int x, int y, int z) {
         var cx = x >> 4;
@@ -123,7 +123,7 @@ public final class BlockAccessor {
 
             if (chunk == null) {
                 if (level != null) {
-                    // ⚠ Oct 23 - never load or generate a chunk mid-search (see loadedChunkOrNull).
+                    // Never load or generate a chunk mid-search (see loadedChunkOrNull).
                     if (unloadedChunks.contains(key)) {
                         return UNLOADED;
                     }
@@ -160,20 +160,10 @@ public final class BlockAccessor {
     }
 
     /**
-     * The chunk at the given chunk coordinates if it is ALREADY loaded, else null. Never loads, never generates.
+     * The chunk at the given chunk coordinates if it is already loaded, else null. Never loads or generates.
      * <p>
-     * 🚨 Oct 23 - [stated] "walk ... every single costly possible path". A path search is the one piece of mob AI that
-     * reads blocks a long way from where the mob stands, so it is the piece most likely to wander off the edge of the
-     * loaded world. Every read here used the plain {@code getChunk(x, z)}, which LOADS a missing chunk and GENERATES
-     * one that does not exist yet, synchronously, on the server thread - and a chunk loaded that way is dropped again
-     * on the next tick, so the next search loads it all over again. With C2ME's chunk system (which reroutes that work
-     * through its own scheduler) and a heavy worldgen pack, each one is a long wait, and a search touching several is a
-     * multi-second freeze. Unloaded now means unpathable, which is also simply true: a mob cannot walk into a chunk the
-     * server is not running.
-     * </p>
-     * <p>
-     * {@code getChunkNow} is the server's own non-blocking lookup; anything that is not a full Level (a region view, a
-     * test reader) goes through the non-loading {@code getChunk(..., false)} overload instead.
+     * A plain {@code getChunk(x, z)} loads missing chunks synchronously on the server thread, which froze the server
+     * for seconds on far searches. An unloaded chunk counts as unpathable.
      * </p>
      */
     public static @Nullable ChunkAccess loadedChunkOrNull(LevelReader level, int chunkX, int chunkZ) {
@@ -193,10 +183,9 @@ public final class BlockAccessor {
      * {@return whether a body can stand in and move vertically through this block} Ladders, vines, scaffolding, weeping
      * and twisting vines — vanilla's {@code minecraft:climbable} tag.
      * <p>
-     * ⚠⚠ A CLIMBABLE IS NEITHER A WALL NOR A HOLE, AND THIS CLASS SAID BOTH. {@link #isSolid} is vanilla's
-     * {@code isSolid()}, which is "has any collision shape", so a LADDER column read as a wall the planner could never
-     * route through; a VINE has no collision, so a vine shaft read as open-but-unsupported — a hole. Vanilla's own node
-     * evaluator treats both as walkable; this is that knowledge for the BLib planner.
+     * A climbable is neither a wall nor a hole. By {@link #isSolid} alone a ladder column reads as a wall and a vine
+     * shaft (no collision) as an unsupported hole. Vanilla's own node evaluator treats both as walkable; this gives the
+     * BLib planner the same knowledge.
      */
     public boolean isClimbable(BlockState state) {
         var id = Block.BLOCK_STATE_REGISTRY.getId(state);
@@ -211,9 +200,9 @@ public final class BlockAccessor {
     }
 
     /**
-     * {@return whether this state holds a fluid the mob swims in} Water - and, Nov 10, lava too for a mob that swims in
-     * lava (the nether strains; see {@link #setLavaSwimmable}). Every "is it water" question in the evaluator comes
-     * through here, so for such a mob lava is planned exactly like water.
+     * {@return whether this state holds a fluid the mob swims in} Water - and lava too for a mob that swims in lava
+     * (the nether strains; see {@link #setLavaSwimmable}). Every "is it water" question in the evaluator comes through
+     * here, so for such a mob lava is planned exactly like water.
      */
     public boolean isWater(BlockState state) {
         var fluid = state.getFluidState();
@@ -223,7 +212,7 @@ public final class BlockAccessor {
     private boolean lavaSwimmable;
 
     /**
-     * Nov 10 - whether lava counts as a swim fluid for the mob this accessor plans for.
+     * Whether lava counts as a swim fluid for the mob this accessor plans for.
      *
      * @param lavaSwimmable true for a mob that swims in lava
      */
@@ -275,7 +264,7 @@ public final class BlockAccessor {
             solidCache[id] = solid;
             liquidCache[id] = liquid;
             climbableCache[id] = climbable;
-            // ⚠ A ladder is "solid" (thin collision) but a body passes into it: passable, not blocked.
+            // A ladder is "solid" (thin collision) but a body passes into it: passable, not blocked.
             passableCache[id] = (!solid || climbable) && !liquid;
             propertyComputed[id] = true;
         }

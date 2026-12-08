@@ -5,16 +5,8 @@ import java.util.Collection;
 import java.util.StringJoiner;
 
 /**
- * An immutable Molang array: the value type of {@code array.*} references and of queries that return collections, such
- * as {@code query.get_nearby_entities}. Elements are numbers (stored boxed), strings or entity references.
- * <p>
- * Molang arrays are references: assigning one to a variable shares it rather than copying it, and two arrays are only
- * equal if they are the same array. Molang can't modify them, so sharing is always safe.
- * </p>
- * <p>
- * Indexing follows Bedrock: the index is floored, a negative index reads element 0 and an index past the end wraps
- * around ({@code index = max(0, index) % size}). Indexing an empty array gives 0.
- * </p>
+ * Immutable Molang array of numbers, strings or entity references. Shared by reference and equal only to itself.
+ * Indexing follows Bedrock: {@code max(0, floor(index)) % size}, and an empty array reads 0.
  */
 public final class MolangArray {
 

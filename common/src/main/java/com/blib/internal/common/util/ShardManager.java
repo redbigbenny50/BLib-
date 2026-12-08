@@ -9,14 +9,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Maps keys to fixed-size shard indices for sharded persistence (one file per shard). Also tracks which shards have
- * unwritten changes — callers route mutations through {@link #markDirty} (or rely on {@link #remove}'s auto-mark) so
- * the next save knows which shard files to rewrite.
- * <p>
- * Per-shard dirty tracking matches save granularity (per shard file). Object-level dirty bits on individual entries are
- * still useful for "needs re-serialization" decisions, but the save loop should always consult this set to decide which
- * files to touch: an object-only dirty bit goes away with a deleted object, leaving the shard silently unwritten and
- * the deleted entry resurrecting from disk on next load.
+ * Maps keys to fixed-size shard indices (one file per shard) and tracks which shards have unwritten changes. The save
+ * loop must use this set, not per-object dirty bits: a deleted object takes its bit with it and would resurrect from
+ * disk.
  */
 @ApiStatus.Internal
 public class ShardManager<K> {
@@ -79,8 +74,8 @@ public class ShardManager<K> {
         var shardIndex = keyToShardIndex.remove(key);
 
         if (shardIndex != null) {
-            // The shard now lacks an entry that's on disk — mark it dirty so the next save rewrites the file without
-            // the deleted entry. This is the foolproof default: callers can't forget to mark dirty on deletion.
+            // The shard now lacks an entry that's on disk: mark it dirty so the next save rewrites the file without it.
+            // Doing it here means callers can't forget to mark dirty on deletion.
             dirtyShards.add(shardIndex);
             shardCounts.computeIfPresent(shardIndex, (k, v) -> v > 1 ? v - 1 : null);
         }

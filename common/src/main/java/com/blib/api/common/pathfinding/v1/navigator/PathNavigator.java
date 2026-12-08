@@ -13,13 +13,9 @@ import com.blib.api.common.pathfinding.v1.search.BLibPathFinder;
 import com.blib.api.common.pathfinding.v1.search.SegmentedPathPlanner;
 
 /**
- * Standalone path navigator. Manages path planning, following, stuck detection, and terrain transition callbacks. Does
- * not extend any Minecraft class.
- * <p>
- * The consuming code calls {@link #tick(double, double, double, float, float)} each tick with the entity's exact
- * position and bounding box dimensions. The navigator advances along the path and exposes the next waypoint through
- * {@link #getState()}. The calling code is responsible for actually moving the entity toward the waypoint.
- * </p>
+ * Standalone path navigator: planning, following and stuck detection. Call
+ * {@link #tick(double, double, double, float, float)} each tick and read the next waypoint from {@link #getState()};
+ * moving the entity is up to the caller.
  */
 public final class PathNavigator implements PathNavigatorApi {
 
@@ -43,7 +39,7 @@ public final class PathNavigator implements PathNavigatorApi {
 
     private final PathNavigationPlanningComponent planning;
 
-    /** Nov 9 - kept so the mob can switch the climbing pass on and off; see {@link #setSurfaceClimbAllowed}. */
+    /** Kept so the mob can switch the climbing pass on and off; see {@link #setSurfaceClimbAllowed}. */
     private final BLibPathFinder pathFinder;
 
     public PathNavigator(LevelReader level, PathNavigatorConfig config) {
@@ -176,7 +172,7 @@ public final class PathNavigator implements PathNavigatorApi {
 
         var entityAnchorPos = targets.entityAnchorPos(entityX, entityY, entityZ);
 
-        // Nov 11 - a body hanging from a ceiling is measured from where the route has it, not from where it hangs.
+        // A body hanging from a ceiling is measured from where the route has it, not from where it hangs.
         waypointFollower.advanceWaypoints(entityX, entityY - surfaceHangLift, entityZ, entityWidth, entityHeight);
 
         // After waypoint advancement, check again for segment transition.
@@ -209,8 +205,8 @@ public final class PathNavigator implements PathNavigatorApi {
     }
 
     /**
-     * Nov 10 - leaves one cell out of this navigator's searches for a while: a spot the mob tried to move into and
-     * could not. Call {@link #requestReplan} after it for a new route that goes round it.
+     * Leaves one cell out of this navigator's searches for a while: a spot the mob tried to move into and could not.
+     * Call {@link #requestReplan} after it for a new route that goes round it.
      *
      * @param pos   the cell
      * @param ticks for how many ticks
@@ -225,7 +221,7 @@ public final class PathNavigator implements PathNavigatorApi {
         surfaceHangLift = Math.max(0.0, lift);
     }
 
-    /** Nov 11 - how far above the hold it is heading for the body hangs under a ceiling, in blocks. */
+    /** How far above the hold it is heading for the body hangs under a ceiling, in blocks. */
     private double surfaceHangLift;
 
     public PathNavigationState getState() {
@@ -241,13 +237,9 @@ public final class PathNavigator implements PathNavigatorApi {
     }
 
     /**
-     * Nov 9 - allows or forbids climbing walls and ceilings for this navigator's searches. Climbing only ever happens
-     * for a mob whose evaluator config has a {@link com.blib.api.common.pathfinding.v1.evaluator.PathSurfaceConfig},
-     * and even then only when the ordinary search cannot reach the target or reaches one above only by a long detour -
-     * so a mob turns this on for the requests where climbing is the point (chasing something) and off otherwise.
-     * <p>
-     * Turning it ON replans at once, with any failure cooldown cleared: a target given up as unreachable on foot may be
-     * reachable by climbing. Turning it off replans only a route that actually climbs.
+     * Allows or forbids the wall/ceiling climbing pass, for mobs with a
+     * {@link com.blib.api.common.pathfinding.v1.evaluator.PathSurfaceConfig}. Turning it on replans at once with any
+     * failure cooldown cleared; turning it off replans only a route that climbs.
      *
      * @param allowed true to allow the climbing pass
      */
@@ -271,8 +263,8 @@ public final class PathNavigator implements PathNavigatorApi {
     }
 
     /**
-     * Nov 9 - aims this navigator's searches at a hold on a wall or ceiling - the requested target cell, or the nearest
-     * hold within three blocks above or below it - instead of the floor. Needs climbing allowed
+     * Aims this navigator's searches at a hold on a wall or ceiling - the requested target cell, or the nearest hold
+     * within three blocks above or below it - instead of the floor. Needs climbing allowed
      * ({@link #setSurfaceClimbAllowed}) to do anything. A change re-plans at once.
      *
      * @param preferred true to aim at a hold
@@ -287,8 +279,8 @@ public final class PathNavigator implements PathNavigatorApi {
     }
 
     /**
-     * Nov 10 - the level an aquatic mob prefers to swim at - [stated] aquamorphs swim "at the level of their hive when
-     * [they] have one". A soft preference applied to new searches; {@link Integer#MIN_VALUE} for none.
+     * Sets the level an aquatic mob prefers to swim at (for example its hive's). A soft preference applied to new
+     * searches; {@link Integer#MIN_VALUE} for none.
      *
      * @param y the preferred feet Y
      */
@@ -297,7 +289,7 @@ public final class PathNavigator implements PathNavigatorApi {
     }
 
     /**
-     * Nov 10 - turns climb logging on or off for this navigator's searches. The mob calls it with
+     * Turns climb logging on or off for this navigator's searches. The mob calls it with
      * {@code SurfaceClimbDebug.tagIfWatched(this)} whenever it refreshes its climb permission.
      *
      * @param tag      the mob's climb-log tag, or null when nobody is watching it
@@ -383,14 +375,10 @@ public final class PathNavigator implements PathNavigatorApi {
             return;
         }
 
-        // Nov 10 - STUCK ON A CLIMB: GO ROUND THE STEP IT CANNOT TAKE. A stuck re-plan from the same spot finds the
-        // same
-        // route, so a climber blocked on a wall re-planned straight back into the block in its way and then gave up
-        // ([tester] "if there is a block in their way as they ascend they are getting stuck still"). When the step it
-        // is
-        // stuck on is a climbing one (to or from a hold), that cell is left out of its searches for ten seconds, and
-        // the
-        // re-plan goes round it. Walking routes are untouched.
+        // Stuck on a climb: go round the step it cannot take. A stuck re-plan from the same spot finds the same route,
+        // so when
+        // the step it is stuck on is a climbing one (to or from a hold), that cell is left out of its searches for
+        // STUCK_CLIMB_AVOID_TICKS and the re-plan goes round it. Walking routes are untouched.
         var stuckOn = state.getCurrentNode();
         var path = state.getCurrentPath();
 

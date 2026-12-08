@@ -13,30 +13,12 @@ import com.blib.api.client.render.v1.item.BLibGeoBoneItemRenderer;
 import com.blib.api.client.render.v1.item.BLibItemTransforms;
 
 /**
- * A translation / rotation / scale to apply to a {@link PoseStack}, with an optional pivot point that rotation and
- * scale are applied around. Used by {@link BLibItemTransforms} to position a {@link BLibGeoBoneItemRenderer}'s rendered
- * bone for each {@link net.minecraft.world.item.ItemDisplayContext}.
- * <p>
- * Application order on the pose stack:
- * <ol>
- * <li>{@code translate(translation)} — moves the pose-stack origin to the configured anchor point.</li>
- * <li>{@code translate(pivot)} — shifts the pose-stack origin to the pivot point relative to that anchor.</li>
- * <li>{@code rotate(rotation)} — rotates around the pivot point. Z-Y-X intrinsic Euler (Bedrock convention, matching
- * {@code ModelerTransforms.applyBone}). The modeler gizmos compose drag-math matrices in the same order so what you
- * grab in the viewport is what you get when the item renders.</li>
- * <li>{@code scale(scale)} — scales around the pivot point.</li>
- * <li>{@code translate(-pivot)} — restores the pose-stack origin back to {@code translation} in the
- * now-rotated-and-scaled frame, so subsequent bone-walk transforms cascade from there.</li>
- * </ol>
- * Default pivot {@code (0, 0, 0)} keeps the rotation/scale anchored to the {@code translation} point. When used with
- * {@link BLibGeoBoneItemRenderer}, the renderer separately anchors the bone's authored pivot to pose-stack origin, so
- * {@code translation=(0,0,0)} and {@code pivot=(0,0,0)} already gives rotations that sweep around the bone's pivot —
- * set {@code pivot} only when the user wants a rotation center somewhere other than the bone pivot itself (e.g. nudge
- * the rotation center to the bottom of a hat).
+ * A translation, rotation and scale for a {@link PoseStack}, with an optional pivot. Used by {@link BLibItemTransforms}
+ * to place a {@link BLibGeoBoneItemRenderer}'s bone per {@link net.minecraft.world.item.ItemDisplayContext}. Applied as
+ * translate, translate(pivot), rotate (Z-Y-X, matching the modeler), scale, translate(-pivot).
  *
- * @param translation Translation in model space (blocks, where 1.0 = 16 pixels at scale 1.0).
- * @param rotation    Rotation in degrees. Composed as Z-Y-X intrinsic (Bedrock convention, matches the modeler's bone
- *                    math) so gizmo edits in the viewport apply 1:1 to the rendered orientation.
+ * @param translation Translation in blocks (1.0 = 16 pixels).
+ * @param rotation    Rotation in degrees, composed Z-Y-X like the modeler's bone math.
  * @param scale       Per-axis scale.
  * @param pivot       Offset from {@code translation} that rotation and scale are applied around.
  */

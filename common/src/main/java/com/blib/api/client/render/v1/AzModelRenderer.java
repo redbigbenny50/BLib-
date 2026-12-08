@@ -31,9 +31,8 @@ import com.blib.internal.client.model.MeshPolygons;
 import com.blib.internal.client.render.util.RenderUtil;
 
 /**
- * AzModelRenderer provides a generic and extensible base class for rendering models by processing hierarchical bone
- * structures recursively. It leverages a rendering pipeline and a layer renderer to facilitate advanced rendering
- * tasks, including layer application and animated texture processing.
+ * Base renderer that draws a baked model by walking its bone tree recursively, with a pipeline and a layer renderer for
+ * layers and animated textures.
  *
  * @param <K> The type of the key used to identify the animatable object. Typically, a UUID for items/entities and Long
  *            for BlockEntities.
@@ -95,7 +94,7 @@ public class AzModelRenderer<K, T> {
     }
 
     /**
-     * The actual render method that subtype renderers should override to handle their specific rendering tasks.<br>
+     * Draws the model for one pass. Subclasses override this for their specific rendering tasks.
      */
     protected void render(AzRendererPipelineContext<K, T> context, boolean isReRender) {
         var animatable = context.animatable();
@@ -135,9 +134,8 @@ public class AzModelRenderer<K, T> {
      * and bones hidden by the renderer's {@link BoneVisibilityFilter}.
      */
     protected boolean isBoneFiltered(AzRendererPipelineContext<K, T> context, AzBone bone) {
-        // Always-on dismemberment hide first so consumers don't need to remember to wire the filter onto every renderer
-        // — Dismemberable mobs auto-hide detached limb subtrees, non-Dismemberable animatables (items, block entities)
-        // early-return false inside the static check.
+        // Dismemberment hiding is always on, so consumers need not wire the filter onto every renderer. Animatables
+        // that are not Dismemberable (items, block entities) return false inside the check.
         if (DismembermentBoneVisibilityFilter.isDetachedBone(bone, context.animatable())) {
             return true;
         }
@@ -495,9 +493,8 @@ public class AzModelRenderer<K, T> {
     }
 
     /**
-     * Render the child bones of a given {@link AzBone}.<br>
-     * Note that this does not render the bone itself. That should be done through
-     * {@link AzModelRenderer#renderCubesOfBone} separately
+     * Renders the child bones of a given {@link AzBone}, not the bone itself (see
+     * {@link AzModelRenderer#renderCubesOfBone}).
      */
     protected void renderChildBones(AzRendererPipelineContext<K, T> context, AzBone bone, boolean isReRender) {
         if (bone.isHidingChildren())
@@ -642,10 +639,9 @@ public class AzModelRenderer<K, T> {
     }
 
     /**
-     * Override method for rendering a specific bone. This method can be customized to apply specific transformations,
-     * modify the bone's render properties, or override its rendering behavior entirely.
+     * Hook for custom rendering of a specific bone: extra transforms, changed render properties, or a full replacement.
      *
-     * @return A boolean indicating whether the bone's rendering behavior has been overridden successfully.
+     * @return whether the bone's rendering was overridden
      */
     public boolean boneRenderOverride(
         PoseStack poseStack,
@@ -740,14 +736,9 @@ public class AzModelRenderer<K, T> {
         MultiBufferSource bufferSource,
         RenderType renderType
     ) {
-        // Nov 30 - ⚠⚠ THE BLOCK-BREAKING CRACKS. A mob drawn in a spawner that is being broken writes through a pair:
-        // the crack overlay (a SheetedDecalTextureGenerator over the crumbling buffer) and the entity buffer. The old
-        // refresh below treated the overlay as always open and, when the entity half had closed, put a fresh PAIR in
-        // that half - an overlay inside an overlay, deeper with every refresh. Once the crumbling buffer was closed the
-        // stale overlay was written to anyway: "Not building!" (a player's crash breaking a yautja spawner with silk
-        // touch, Nov 30). Now any pair holding an overlay is fetched fresh from the current source, and an overlay
-        // whose
-        // buffer is closed is dropped: the mob loses its cracks for that moment instead of crashing the game.
+        // A mob in a spawner being broken writes through a crack-overlay pair; refreshing only one half nests overlays
+        // and
+        // crashes on a closed buffer. Fetch the pair fresh and drop a closed overlay (cracks vanish briefly instead).
         if (containsDecal(buffer) && needsBufferRefresh(buffer)) {
             var fresh = bufferSource.getBuffer(renderType);
             var clean = withoutClosed(fresh);
@@ -770,13 +761,9 @@ public class AzModelRenderer<K, T> {
     }
 
     /**
-     * Returns the equivalent of {@code renderType} for a different texture, used for bones with a texture override.
-     * <p>
-     * Render types can't be re-pointed at another texture directly, so this recognizes the standard entity render types
-     * and rebuilds the matching one for {@code newTexture}. Anything else falls back to
-     * {@link RenderType#entityCutout}. For full control over an overridden bone's render type, use the bone render type
-     * override provider instead, which takes precedence over this.
-     * </p>
+     * Rebuilds {@code renderType} for a different texture, for bones with a texture override. Recognizes the standard
+     * entity render types; anything else falls back to {@link RenderType#entityCutout}. A bone render type override
+     * takes priority.
      */
     protected RenderType retargetRenderType(
         @Nullable RenderType renderType,
@@ -822,7 +809,7 @@ public class AzModelRenderer<K, T> {
     protected boolean needsBufferRefresh(VertexConsumer buffer) {
         return switch (buffer) {
             case BufferBuilder builder -> isBufferInactive(builder);
-            // Nov 30 - the crack overlay is only as open as the buffer under it.
+            // The crack overlay is only as open as the buffer under it.
             case com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator decal ->
                 needsBufferRefresh(((com.blib.internal.mixin.SheetedDecalTextureGeneratorAccessor) decal).blib$delegate());
             case OutlineBufferSource.EntityOutlineGenerator outline -> needsBufferRefresh(outline.delegate());
@@ -832,9 +819,6 @@ public class AzModelRenderer<K, T> {
         };
     }
 
-    /**
-     * Determines if the given {@link BufferBuilder} is inactive (not currently building).
-     */
     /** {@return whether {@code buffer} has a block-breaking crack overlay anywhere in it} */
     protected boolean containsDecal(VertexConsumer buffer) {
         return switch (buffer) {
@@ -871,6 +855,9 @@ public class AzModelRenderer<K, T> {
         };
     }
 
+    /**
+     * Determines if the given {@link BufferBuilder} is inactive (not currently building).
+     */
     protected boolean isBufferInactive(BufferBuilder builder) {
         return !builder.building;
     }

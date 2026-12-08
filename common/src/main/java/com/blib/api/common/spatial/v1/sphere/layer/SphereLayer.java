@@ -31,16 +31,16 @@ public interface SphereLayer {
         var distToCenterSqr = pos.distanceSquaredTo(sphere.getCenter());
         var radius = sphere.getRadius();
 
-        var minSqr = Math.pow(radius * getMinNormalizedRadius(), 2);
-        var maxSqr = Math.pow(radius * getMaxNormalizedRadius(), 2);
+        // Squared distance to a boundary is (d - r)^2, not |d^2 - r^2|, which would rank the inner and outer boundary
+        // wrongly for NEAREST_BOUNDARY.
+        var distToCenter = Math.sqrt(distToCenterSqr);
+        var toInner = distToCenter - radius * getMinNormalizedRadius();
+        var toOuter = distToCenter - radius * getMaxNormalizedRadius();
 
         return switch (target) {
-            case INNER_BOUNDARY -> Math.abs(distToCenterSqr - minSqr);
-            case OUTER_BOUNDARY -> Math.abs(distToCenterSqr - maxSqr);
-            case NEAREST_BOUNDARY -> Math.min(
-                Math.abs(distToCenterSqr - minSqr),
-                Math.abs(distToCenterSqr - maxSqr)
-            );
+            case INNER_BOUNDARY -> toInner * toInner;
+            case OUTER_BOUNDARY -> toOuter * toOuter;
+            case NEAREST_BOUNDARY -> Math.min(toInner * toInner, toOuter * toOuter);
         };
     }
 }

@@ -45,11 +45,8 @@ public class AzAnimationPlayState<T> extends AzAnimationState<T> {
         if (hasAnimationFinished) {
             currentAnimation.playBehavior().onFinish(context);
 
-            // ⚠⚠ RE-READ THE CURRENT CLIP: onFinish may have HANDED OFF to a successor (PLAY_ONCE does, and resets the
-            // timer). Executing the captured local here drew the FINISHED clip at tick 0 — its opening pose — for one
-            // frame between the one-shot and the loop: the gauntlet door closed, snapped fully open, then drifted shut.
-            // Traced frame by frame Sep 12: root (4.63, -1.70, 0.26), arm 12.5 degrees, door -100 — close's t=0
-            // exactly.
+            // Re-read the current clip: onFinish may have handed off to a successor (PLAY_ONCE does, and resets the
+            // timer). Using the captured local would draw the finished clip's opening pose for one frame.
             currentAnimation = track.currentAnimation();
 
             if (currentAnimation == null) {
@@ -57,9 +54,8 @@ public class AzAnimationPlayState<T> extends AzAnimationState<T> {
             }
         }
 
-        // AzureLib 3.1.13: also return if the play behavior moved the track into a transition - the bones are already
-        // snapshotted for the next stage, so running the finished animation's keyframes now would flash its first
-        // frame for one update. (BLib's play-once hands off without a transition, so it is unaffected.)
+        // Also return if the play behavior moved the track into a transition: the bones are already snapshotted for the
+        // next stage, so running the finished animation's keyframes now would flash its first frame.
         if (context.stateMachine().isStopped() || context.stateMachine().isTransitioning()) {
             // Nothing more to do at this point since we can't play the animation again, so return.
             return;

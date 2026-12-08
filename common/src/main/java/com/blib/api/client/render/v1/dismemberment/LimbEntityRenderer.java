@@ -18,14 +18,9 @@ import com.blib.internal.mixin.MixinLivingEntityRenderer_Accessor;
 import com.blib.mod.BLib;
 
 /**
- * Generic renderer for {@link DismemberedLimbEntity}.
- * <p>
- * Resolves model/texture/render-type by looking up the source mob's own
- * {@link net.minecraft.client.renderer.entity.EntityRenderer} via the limb's resolved ghost — that way variant-specific
- * textures, render-type choices (e.g. {@code entityCutoutNoCull} for mobs with thin appendages like the warden's
- * tendrils or chicken's wings), and any other state captured in the source NBT carry through. The model renderer is
- * swapped to {@link LimbEntityModelRenderer} which dispatches to a vanilla {@code ModelPart} render path or to the geo
- * subtree path depending on whether the source's renderer is BLib geo or vanilla {@code LivingEntityRenderer}.
+ * Renderer for {@link DismemberedLimbEntity}. Takes model, texture and render type from the source mob's own
+ * {@link net.minecraft.client.renderer.entity.EntityRenderer} via the limb's ghost, so variants carry over;
+ * {@link LimbEntityModelRenderer} draws either the vanilla part or the geo subtree.
  */
 public class LimbEntityRenderer extends AzEntityRenderer<DismemberedLimbEntity> {
 
@@ -33,9 +28,8 @@ public class LimbEntityRenderer extends AzEntityRenderer<DismemberedLimbEntity> 
         .createLocation("geo/entity/dismembered_limb_fallback.geo.json");
 
     /**
-     * Used only for a limb whose source mob cannot be found. Dec 6 - this named a BLib texture that was never made, so
-     * the game logged a failed texture load the first time such a limb was drawn; the game's own plain white texture is
-     * always there. (The fallback model above is looked up with a "none" answer allowed, so it is silent.)
+     * Used only for a limb whose source mob cannot be found. Vanilla's plain white texture always exists, so this never
+     * logs a failed texture load.
      */
     private static final ResourceLocation FALLBACK_TEXTURE = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
 
@@ -98,13 +92,9 @@ public class LimbEntityRenderer extends AzEntityRenderer<DismemberedLimbEntity> 
     }
 
     /**
-     * Mirrors the source mob's render type so cull settings, transparency, and any other render-state choices the model
-     * author baked into its renderer carry over to the limb fragment. For vanilla mobs we ask the
-     * {@link net.minecraft.client.model.EntityModel} (which is what {@code LivingEntityRenderer.getRenderType}
-     * delegates to in the common case) — that's why a warden head limb shows tendrils on both sides, since
-     * {@code WardenModel}'s implicit render type is {@code entityCutoutNoCull}. For BLib geo sources we ask the
-     * source's render-type provider directly. Falls back to {@code entityCutoutNoCull} on the source's texture location
-     * if neither path resolves — a safer default than {@code entityCutout} for thin / single-sided geometry.
+     * Mirrors the source mob's render type so cull and transparency carry over (the
+     * {@link net.minecraft.client.model.EntityModel} for vanilla, the render-type provider for geo). Falls back to
+     * {@code entityCutoutNoCull}, which suits thin geometry.
      */
     private static RenderType resolveRenderType(DismemberedLimbEntity limb) {
         var ghost = limb.getOrCreateGhost();

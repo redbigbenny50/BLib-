@@ -13,13 +13,8 @@ import com.blib.internal.client.model.BoneStructure;
 import com.blib.internal.client.model.GeometryTree;
 
 /**
- * The model-space rest (bind) transform of every bone in a geometry file, built from the raw geometry data rather than
- * from live {@link AzBone} state.
- * <p>
- * Skinned meshes measure each joint's movement against this pose. Taking it straight from the file means it can't be
- * affected by whatever pose a bone happens to be in when a model is built or copied. Matrices follow
- * {@link AzSkinning#mulBoneLocal} with zero position offset and unit scale.
- * </p>
+ * The model-space bind transform of every bone, built from raw geometry data so live {@link AzBone} state can't affect
+ * it. Skinned meshes measure joint movement against it; matrices follow {@link AzSkinning#mulBoneLocal}.
  */
 public final class AzRestPose {
 

@@ -10,10 +10,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.blib.internal.common.perf.BLibPerfProfiler;
 
 /**
- * Oct 5 - times movement physics and collision ({@code LivingEntity.travel}) for {@code /blib perf}'s breakdown.
+ * Times movement physics and collision ({@code LivingEntity.travel}) for {@code /blib perf}'s breakdown.
  * <p>
- * ⚠ A mob whose class overrides travel without calling super is not timed here; its movement lands in the "other"
- * column instead. Optional injections ({@code require = 0}), one static boolean read each while no session runs.
+ * A mob whose class overrides travel without calling super is not timed here; its movement lands in the "other" column
+ * instead. Optional injections ({@code require = 0}), one static boolean read each while no session runs.
  * </p>
  */
 @Mixin(LivingEntity.class)

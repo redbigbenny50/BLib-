@@ -12,19 +12,8 @@ import com.blib.api.client.animation.v1.pose.AzPoseContext;
 import com.blib.api.client.animation.v1.pose.AzPoseModifier;
 
 /**
- * A pose modifier that turns a chain of bones (e.g. spine, neck, head) so the last one faces a target, spreading the
- * turn evenly along the chain. Unlike {@code AzPoseModifiers.headLook}, which follows the entity's own head rotation,
- * this aims at an arbitrary point such as another entity.
- *
- * <pre>{@code
- * modifiers.add(
- *     "stare",
- *     AzLookAt.<MyEntity>builder("neck", "head")
- *         .target(AzIkTargets.entityEyes(MyEntity::getTarget))
- *         .constraint(AzBoneConstraints.limit("head", -40, 40, -70, 70, 0, 0))
- *         .build()
- * );
- * }</pre>
+ * A pose modifier that turns a chain of bones so the last one faces a target, spreading the turn along the chain.
+ * Unlike {@code AzPoseModifiers.headLook}, it aims at any point, such as another entity.
  *
  * @param <T> the animatable type
  */

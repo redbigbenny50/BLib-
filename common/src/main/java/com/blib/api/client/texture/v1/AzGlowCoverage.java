@@ -10,18 +10,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.blib.api.client.render.v1.AzQuadFilter;
 
 /**
- * Which parts of a glowmask texture actually glow, so the glow layer can skip quads whose UV area is fully transparent
- * in the mask. Those quads draw nothing, but would otherwise still be replayed, depth-sorted and uploaded every frame.
- * <p>
- * Built once when the glowmask loads, as a summed-area table over the mask's non-transparent pixels, so testing a
- * quad's UV rectangle is four array reads. Large textures are reduced to a grid of at most {@value #MAX_CELLS} cells
- * per side first; a cell counts as glowing if any pixel in it does, so the reduction can keep extra quads but never
- * drops one that glows.
- * <p>
- * Animated glowmasks fold all their frames into one frame-sized coverage, so a pixel counts as glowing if it glows in
- * any frame.
- * <p>
- * {@code getPixelRGBA} returns ABGR on this version; alpha is the top byte either way.
+ * Which parts of a glowmask actually glow, so the glow layer can skip quads that would draw nothing. A summed-area
+ * table built once per mask (reduced to at most 512 cells per side, erring toward glowing), so a quad test is four
+ * array reads. Animated masks merge all frames. {@code getPixelRGBA} returns ABGR here; alpha is the top byte either
+ * way.
  */
 public final class AzGlowCoverage implements AzQuadFilter {
 
@@ -81,7 +73,7 @@ public final class AzGlowCoverage implements AzQuadFilter {
     }
 
     /**
-     * Nov 30 - coverage of any image's non-transparent pixels, for overlays made in code (the advanced blood damage
+     * Coverage of any image's non-transparent pixels, for overlays made in code (such as the advanced blood damage
      * look) that want the same quad skipping as a glowmask.
      */
     public static AzGlowCoverage forMask(NativeImage mask) {

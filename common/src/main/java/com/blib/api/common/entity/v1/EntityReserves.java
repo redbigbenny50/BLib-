@@ -13,9 +13,8 @@ import java.util.function.Predicate;
 public class EntityReserves {
 
     /**
-     * Saved as mob-type name to count. Dec 6 - a name that is no mob right now (its mod was removed) is skipped;
-     * before, one such name failed the whole table and every other reserve in it was lost with it. The saved form is
-     * unchanged.
+     * Saved as mob-type name to count. A name that is no mob right now (its mod was removed) is skipped, so one missing
+     * mob type never fails the whole table.
      */
     public static final Codec<EntityReserves> CODEC = Codec.unboundedMap(
         Codecs.STRING,

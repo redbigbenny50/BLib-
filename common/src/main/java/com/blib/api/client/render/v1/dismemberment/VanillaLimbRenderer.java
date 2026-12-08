@@ -24,19 +24,9 @@ import com.blib.internal.mixin.MixinLivingEntityRenderer_Accessor;
 import com.blib.internal.mixin.MixinModelPart_Accessor;
 
 /**
- * Renders the {@link ModelPart}s of a vanilla mob that make up a {@link DismemberedLimbEntity} — the limb's
- * {@code rootBoneName} subtree plus any companion bones declared on its {@link LimbDefinition} — used when the source
- * mob's visual is a vanilla {@link EntityModel} rather than a BLib geo bake.
- * <p>
- * The source entity's model is looked up via the {@link net.minecraft.client.renderer.entity.EntityRenderDispatcher}
- * cache, the named children of its root part are borrowed, and their local pose is temporarily zeroed so the fragment
- * doesn't inherit any animation state set during the source mob's last frame.
- * <p>
- * For mobs with a nested skeleton (warden, where {@code body} contains {@code head}/{@code arms} as children), the
- * subtree walk also <em>hides</em> any descendant that is itself another limb's {@code rootBoneName} on the same source
- * entity type. Without this, a body limb's recursive {@code ModelPart.render} would re-draw the head/arms that are
- * already separate fragments — you'd see the head riding on the body fragment in addition to the standalone head
- * fragment.
+ * Renders the vanilla {@link ModelPart}s that make up a {@link DismemberedLimbEntity} (root subtree plus companions
+ * from its {@link LimbDefinition}), with their pose zeroed. Descendants that are other limbs' roots are hidden, so a
+ * warden body fragment doesn't redraw its separate head and arms.
  */
 public final class VanillaLimbRenderer {
 

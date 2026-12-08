@@ -29,7 +29,7 @@ public record ModelProperties(
     @Nullable Boolean clipUvs
 ) {
 
-    /** AzureLib 3.2.10: the model description flag the AzureLib Blockbench plugin writes. */
+    /** The model description flag the AzureLib Blockbench plugin writes. */
     public static final String CLIP_UVS_KEY = "azurelib:clip_uvs";
 
     /** The same flag under BLib's own name; either one turns clipping on. */

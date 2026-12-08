@@ -10,21 +10,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * ⭐ ONE DESCRIPTION OF EVERY FACADE SHAPE, used for both the rendered faces and the collision.
- * <p>
- * <b>The standard pose</b> (block-local units 0..1): facing NORTH, right side up. "Back" is north (z = 0), "front" is
- * south (z = 1), "right" is east (x = 1). Tall sides sit at the back, like vanilla stairs, and corner/triangle features
- * sit at the back-right. {@link #transform} turns that pose to any facing and flips it for {@link Half#TOP}.
- * </p>
- * <p>
- * <b>Collision is stepped.</b> Minecraft collision is boxes only, so slopes and corners are built from a grid of
- * 2-pixel columns, each as tall as the highest point of the real surface above it (so nothing can sink into what you
- * see). A full slope rises 2 pixels per step and a half slope 1 pixel per step: far under any mob's step height, so
- * they walk up them like a gentle staircase. Every shape spans the whole block width and at least half its height, so
- * vanilla's {@code isSolid()} is true for all 11 and BLib's pathfinder treats each one as floor (see the Nov 4 note in
- * {@code UnifiedTerrainEvaluator.hasSupportAtTopUncached}).
- * </p>
- * Results are computed once per shape, facing and half, then cached.
+ * One description of every facade shape, used for both rendered faces and collision. Shapes are defined facing NORTH,
+ * upright, tall side at the back (z = 0) and features at back-right; {@link #transform} rotates and flips them.
+ * Collision steps slopes in 2-pixel columns, low enough to walk up, and every shape counts as {@code isSolid()} floor
+ * for pathfinding. Cached per shape, facing and half.
  */
 public final class FacadeGeometry {
 
@@ -40,13 +29,8 @@ public final class FacadeGeometry {
     private FacadeGeometry() {}
 
     /**
-     * How a face's texture is laid out.
-     * <ul>
-     * <li>{@code AXIS}: a flat face on one of the six block directions, textured like a vanilla face on that side.</li>
-     * <li>{@code SLOPE_FRONT}: a slope running down toward the front; the texture runs up the full slope length.</li>
-     * <li>{@code SLOPE_LEFT}: a slope running down toward the left (the second facet of a corner piece).</li>
-     * </ul>
-     * Slopes stretch one whole texture over their length, so neighbouring slope blocks line up seamlessly.
+     * How a face's texture is laid out: AXIS like a vanilla face on that side; SLOPE_FRONT and SLOPE_LEFT stretch one
+     * texture along the slope so neighbouring slopes line up.
      */
     public enum UvMode {
         AXIS,
@@ -93,15 +77,8 @@ public final class FacadeGeometry {
     }
 
     /**
-     * Nov 7 - [stated] "when you look at them the outline isnt following the edges it has weird step like shapes". The
-     * selection outline vanilla draws comes from the block's shape, and a shape is made of boxes - so a slope's is the
-     * staircase its collision is built from. This is the shape's REAL edges instead, from the same faces the model is
-     * drawn with: diagonal lines along a slope or a triangle.
-     * <p>
-     * Returned as line segments, six floats each (x1, y1, z1, x2, y2, z2) in block-local coordinates. An edge is kept
-     * where two faces meet at an angle or where a face has no neighbour; a seam between two pieces of the same flat
-     * surface (the inside corner's two-part floor) is left out, so no line crosses a flat face. Built once per pose.
-     * </p>
+     * The shape's real edges for the selection outline, so slopes don't show their stepped collision. Line segments of
+     * six floats each (x1, y1, z1, x2, y2, z2), block-local; seams inside a flat surface are left out. Cached per pose.
      */
     public static float[] outlineEdges(FacadeShape shape, Direction facing, Half half) {
         var index = cacheIndex(shape, facing, half);
@@ -137,9 +114,9 @@ public final class FacadeGeometry {
             }
         }
 
-        // ⚠ A seam can meet a neighbour at a T: one face's long edge alongside two shorter pieces of the next, so the
-        // edges never match exactly. So each edge is judged at its MIDPOINT by every face that touches that point: all
-        // in one plane is a seam across a flat surface (dropped); faces at an angle make a real edge (kept).
+        // A seam can meet a neighbour at a T (one face's long edge alongside two shorter pieces of the next), so edges
+        // never match exactly. Each edge is judged at its midpoint by every face that touches that point: all in one
+        // plane is a seam across a flat surface (dropped); faces at an angle make a real edge (kept).
         var lines = new java.util.ArrayList<float[]>();
 
         for (var edge : ends.values()) {
@@ -229,7 +206,7 @@ public final class FacadeGeometry {
 
     /**
      * Height of the top surface over standard-pose point (x, z), or a negative value where the shape has no footprint.
-     * Every shape is a height field over the floor: block, slab, stairs, both slopes, both corners and both triangles.
+     * Every shape is a height field over the floor.
      */
     static double height(FacadeShape shape, double x, double z) {
         var top = shape.isHalfHeight() ? 0.5d : 1.0d;
@@ -240,7 +217,7 @@ public final class FacadeGeometry {
             case BLOCK -> 1.0d;
             case SLAB -> 0.5d;
             case STAIRS -> z < 0.5d ? 1.0d : 0.5d;
-            // Dec 6 - a staircase turning a corner: the tall step is the back half plus the front-right quarter
+            // A staircase turning a corner: the tall step is the back half plus the front-right quarter
             // (inside corner), or only the back-right quarter (outside corner). The rest is the low step.
             case STAIRS_INNER -> z < 0.5d || x >= 0.5d ? 1.0d : 0.5d;
             case STAIRS_OUTER -> z < 0.5d && x >= 0.5d ? 1.0d : 0.5d;
@@ -249,8 +226,7 @@ public final class FacadeGeometry {
             case INSIDE_CORNER, HALF_INSIDE_CORNER -> top * (1.0d - Math.min(back, right));
             // Right-angle corner at the back-right; the diagonal runs from back-left to front-right.
             case TRIANGLE, SLAB_TRIANGLE -> z <= x ? top : -1.0d;
-            // Nov 5 - the vertical pieces: the back half, the back-right quarter, and the back half plus the right
-            // half.
+            // The vertical pieces: the back half, the back-right quarter, and the back half plus the right half.
             case VERTICAL_SLAB -> z <= 0.5d ? 1.0d : -1.0d;
             case VERTICAL_OUTSIDE_CORNER -> z <= 0.5d && x >= 0.5d ? 1.0d : -1.0d;
             case VERTICAL_INSIDE_CORNER -> z <= 0.5d || x >= 0.5d ? 1.0d : -1.0d;
@@ -285,7 +261,7 @@ public final class FacadeGeometry {
                 }
             }
             case STAIRS_INNER -> {
-                // Dec 6 - the inside corner of a staircase: tall along the back and the right, a low quarter at the
+                // The inside corner of a staircase: tall along the back and the right, a low quarter at the
                 // front-left. Back and right walls are whole; front and left are a low strip plus the tall part.
                 var h = 0.5f;
                 quad(polys, 0, -1, 0, UvMode.AXIS, p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1));
@@ -303,7 +279,7 @@ public final class FacadeGeometry {
                 quad(polys, -1, 0, 0, UvMode.AXIS, p(h, h, h), p(h, h, 1), p(h, 1, 1), p(h, 1, h));
             }
             case STAIRS_OUTER -> {
-                // Dec 6 - the outside corner of a staircase: a low slab with one tall quarter at the back-right.
+                // The outside corner of a staircase: a low slab with one tall quarter at the back-right.
                 var h = 0.5f;
                 quad(polys, 0, -1, 0, UvMode.AXIS, p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1));
                 quad(polys, 0, 0, 1, UvMode.AXIS, p(0, 0, 1), p(1, 0, 1), p(1, h, 1), p(0, h, 1));
@@ -355,7 +331,7 @@ public final class FacadeGeometry {
                 // The diagonal wall faces front-left.
                 quad(polys, -1, 0, 1, UvMode.AXIS, p(0, 0, 0), p(1, 0, 1), p(1, t, 1), p(0, t, 0));
             }
-            // Nov 5 - vertical pieces, all full height.
+            // Vertical pieces, all full height.
             case VERTICAL_SLAB -> box(polys, 0, 0, 0, 1, 1, 0.5f);
             case VERTICAL_OUTSIDE_CORNER -> box(polys, 0.5f, 0, 0, 1, 1, 0.5f);
             case VERTICAL_INSIDE_CORNER -> {
@@ -586,27 +562,9 @@ public final class FacadeGeometry {
         { { 1, 1, 1 }, { 1, 0, 1 }, { 1, 0, 0 }, { 1, 1, 0 } } };
 
     /**
-     * 🚨 Nov 19 - LISTS A FACE'S CORNERS IN THE ORDER VANILLA LISTS THEM. [tester screenshots] "the facade blocks have
-     * shading issues ... the outside is fine its just the ones on the inside of the structure": indoors, a wall of
-     * disguised facades showed a hard light step at every block edge - each block bright along one side and dark along
-     * the other - beside ordinary blocks that shaded smoothly.
-     * <p>
-     * Smooth lighting works out one light value for each of a face's four corners and hands them to the face BY CORNER
-     * NUMBER: vanilla's block renderer does, and so does Sodium for a face that covers its side of the block (read in
-     * both: {@code ModelBlockRenderer.AmbientOcclusionFace}, Sodium's {@code AoNeighborInfo.mapCorners}). Both take it
-     * that corner 0 is where vanilla's own block models put it. These faces were listed counter-clockwise, as they must
-     * be, but starting from whichever corner the shape was written from - so on most faces every corner wore another
-     * corner's light: the gradient across the block ran the wrong way, and met its neighbour's with a jump. (Measured
-     * before this: 36 of a full facade block's 48 faces over its 8 placements, 394 of all 512 four-cornered faces.)
-     * Outdoors by day the light is the same at every corner, which is why it only showed inside.
-     * </p>
-     * <p>
-     * So the corners are turned round - the same face, the same winding, each corner keeping its texture point - until
-     * they sit where vanilla has them. A TRIANGLE has three corners for four numbers: its three are put in their own
-     * places and the spare number repeats the corner beside it, so the triangle that is drawn wears the right light.
-     * Sloped faces are ordered by where their corners stand seen along {@code side}, which is how the light is handed
-     * out for them too.
-     * </p>
+     * Rotates a face's corners into vanilla's corner order for that side, keeping winding and texture points. Smooth
+     * lighting (vanilla and Sodium) hands out corner light by index, so any other start corner gets the wrong gradient.
+     * A triangle repeats one corner in the spare slot.
      *
      * @param xyz  the 4 corners, counter-clockwise seen from outside; reordered in place
      * @param uv   their texture points; reordered with them
@@ -723,7 +681,7 @@ public final class FacadeGeometry {
     }
 
     /**
-     * Reverses the 4 vertices while keeping a triangle's repeated vertex LAST: vertex 0 stays, then 3, 2, 1. For a
+     * Reverses the 4 vertices while keeping a triangle's repeated vertex last: vertex 0 stays, then 3, 2, 1. For a
      * triangle (v3 == v2) that gives v0, v2, v2, v1, a valid reversed triangle.
      */
     private static void reverse(float[] data, int stride) {

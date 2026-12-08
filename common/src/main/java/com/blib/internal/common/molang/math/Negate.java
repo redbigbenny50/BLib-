@@ -6,7 +6,7 @@
 package com.blib.internal.common.molang.math;
 
 /**
- * Negate operator class This class is responsible for negating given value
+ * Logical not, {@code !x}: 1 when the value is 0, otherwise 0.
  */
 public class Negate implements IValue {
 

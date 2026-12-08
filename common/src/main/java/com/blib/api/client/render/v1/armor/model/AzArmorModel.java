@@ -35,12 +35,10 @@ public class AzArmorModel<E extends LivingEntity> extends HumanoidModel<E> {
         var context = rendererPipeline.context();
         var currentEntity = context.currentEntity();
         var currentStack = context.currentStack();
-        // Dec 6 - WHILE THE CLASSIFICATION PASS RE-DRAWS ENTITIES, ARMOUR GOES INTO THAT PASS'S OWN BUFFER.
-        // The pass (shader pack or Veil active) draws every entity a second time into a private buffer and a private
-        // framebuffer. This method ignores the buffer the wearer was handed and takes the level's shared one, so the
-        // armour's second copy sat in the shared buffer after the world was finished and was drawn by the next flush:
-        // the first-person hand, which runs after the depth buffer is cleared and with the hand's own field of view.
-        // [tester] another player's armour seen through walls, shifted away from where he stood, in both vision modes.
+        // While the classification pass re-draws entities, armour goes into that pass's own buffer. The pass (shader
+        // pack or Veil active) draws every entity a second time into a private buffer and framebuffer. This method
+        // ignores the buffer it was handed and uses the level's shared one, so without this the second copy would be
+        // flushed with the first-person hand: drawn through walls and shifted by the hand's field of view.
         var passBufferSource = com.blib.internal.client.posteffect.BLibIrisClassificationPass.activeBufferSource();
         MultiBufferSource bufferSource = passBufferSource != null
             ? passBufferSource

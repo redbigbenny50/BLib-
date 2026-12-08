@@ -12,15 +12,9 @@ import org.joml.Vector3f;
 import com.blib.api.common.pathfinding.v1.node.PathNode;
 
 /**
- * Nov 9 - one mob's wall and ceiling climbing state: whether it holds a surface, which way that surface faces, how far
- * the body sits off it, and where it is in a mantle. The server owns it; the parts a renderer needs are synced through
- * entity data (see {@link Sync}) and kept with their previous-tick values on the client for interpolation.
- * <p>
- * Read it on the client with {@link #isAttached()}, {@link #getUp(float)}, {@link #getForward(float)},
- * {@link #getSurfaceDistance(float)}, {@link #getMantlePhase()} and {@link #getMantleProgress()}. On the server,
- * {@link #consumeLanding()} reports once when a mob that let go of a wall touches the ground - the moment for a land
- * animation.
- * </p>
+ * One mob's wall and ceiling climbing state, owned by the server and synced to the client through {@link Sync}.
+ * Renderers read {@link #isAttached()}, {@link #getUp(float)}, {@link #getForward(float)} and the mantle getters; on
+ * the server {@link #consumeLanding()} reports once when the mob lands after letting go.
  */
 public final class SurfaceClimbState {
 
@@ -38,9 +32,7 @@ public final class SurfaceClimbState {
 
     private static final byte FLAG_ATTACHED = 1;
 
-    /**
-     * Nov 9 - the body is lying flat (its crawl height): under a ceiling, or slipping off a wall into a low opening.
-     */
+    /** The body is lying flat (its crawl height): under a ceiling, or slipping off a wall into a low opening. */
     private static final byte FLAG_FLAT = 2;
 
     /** Changes smaller than this are not re-sent, so a body resting on one wall sends nothing. */
@@ -86,7 +78,7 @@ public final class SurfaceClimbState {
     @Nullable
     PathNode completedMantleNode;
 
-    /** Nov 10 - the ledge last reported as stepped across, so the climb log names each ledge once. */
+    /** The ledge last reported as stepped across, so the climb log names each ledge once. */
     @Nullable
     PathNode bridgeLoggedNode;
 
@@ -99,14 +91,14 @@ public final class SurfaceClimbState {
     boolean flatCapable;
 
     /**
-     * Nov 13 - how tall this mob's body is lying flat, in blocks, for the sums done before it has lain flat (after, its
-     * own box says). 0 until its route is first driven: then PathSurfaceConfig.flatHeight, or just under one block.
+     * How tall this mob's body is lying flat, in blocks, for the sums done before it has lain flat (after, its own box
+     * says). 0 until its route is first driven: then PathSurfaceConfig.flatHeight, or just under one block.
      */
     double flatBodyHeight;
 
     /**
-     * Nov 10 - the waypoint the body was last moved toward, kept moving toward between the ticks its route is driven -
-     * the way a walking mob's MoveControl keeps walking to its wanted position. Null when there is none.
+     * The waypoint the body was last moved toward, kept moving toward between the ticks its route is driven, the way a
+     * walking mob's MoveControl keeps walking to its wanted position. Null when there is none.
      */
     @org.jetbrains.annotations.Nullable
     Vec3 coastWaypoint;
@@ -120,21 +112,21 @@ public final class SurfaceClimbState {
     /** Whether that waypoint is a crawl-height opening off the wall. */
     boolean coastIntoCrawlSpace;
 
-    /** Nov 10 - where the body was on the last tick it was moved along a climb, to notice it is wedged. */
+    /** Where the body was on the last tick it was moved along a climb, to notice it is wedged. */
     @org.jetbrains.annotations.Nullable
     Vec3 lastClimbPosition;
 
     /** Consecutive driven ticks the body has not actually moved. */
     int wedgedTicks;
 
-    /** Nov 10 - times it eased off the face at (about) the same spot without getting past; three is a stall. */
+    /** Times it eased off the face at (about) the same spot without getting past; three is a stall. */
     int unwedgeTries;
 
     /** Where the last unwedge happened. */
     @org.jetbrains.annotations.Nullable
     Vec3 unwedgePosition;
 
-    /** Nov 10 - the crest hop: ticks left of the push onto the top, and the landing it is pushing toward. */
+    /** The crest hop: ticks left of the push onto the top. */
     int crestHopTicks;
 
     /** The point on top the crest hop is carrying the body to. */
@@ -151,9 +143,7 @@ public final class SurfaceClimbState {
     /** Crest hops in a row at about the same spot. */
     int crestHopRepeats;
 
-    /**
-     * Nov 12 - ticks left of a pass through a railing (SurfaceClimbController.tryPassRailing); 0 when there is none.
-     */
+    /** Ticks left of a pass through a railing (SurfaceClimbController.tryPassRailing); 0 when there is none. */
     int railingPassTicks;
 
     /** How many ticks that pass was given in all. */
@@ -172,14 +162,14 @@ public final class SurfaceClimbState {
     /** The mob's own no-collision flag as it was before the pass, put back when it ends. */
     boolean railingPassNoPhysicsBefore;
 
-    /** Nov 12 - where the last hop or vault was aimed, so only hops at the SAME top count toward "keeps failing". */
+    /** Where the last hop or vault was aimed, so only hops at the same top count toward "keeps failing". */
     @org.jetbrains.annotations.Nullable
     Vec3 lastCrestHopLanding;
 
-    /** Nov 10 - consecutive ticks the grip has asked for the other body shape (flat or upright); see applyShape. */
+    /** Consecutive ticks the grip has asked for the other body shape (flat or upright); see applyShape. */
     int shapeChangeTicks;
 
-    /** Nov 10 - the waypoint a stalled climb could not get to, for its route to avoid; cleared once handled. */
+    /** The waypoint a stalled climb could not get to, for its route to avoid; cleared once handled. */
     @org.jetbrains.annotations.Nullable
     Vec3 stalledWaypoint;
 
@@ -193,9 +183,7 @@ public final class SurfaceClimbState {
     /** Stalls in a row at about the same spot. */
     int stallRepeats;
 
-    /**
-     * Nov 10 - the waypoint a stall was last handed to the route for, and when: not pushed at again while it re-plans.
-     */
+    /** The waypoint a stall was last handed to the route for: not pushed at again while it re-plans. */
     @org.jetbrains.annotations.Nullable
     Vec3 handedOffWaypoint;
 
@@ -211,31 +199,26 @@ public final class SurfaceClimbState {
         return crestHopTicks > 0 || vaultTicks > 0;
     }
 
-    /** Nov 10 - the lip vault (see SurfaceClimbController#tryVault): ticks left of its outward swing. */
+    /** The lip vault (see SurfaceClimbController#tryVault): ticks left of its outward swing. */
     int vaultTicks;
 
     /** The vault's outward push, blocks per tick, held while it swings out and up. */
     Vec3 vaultPush = Vec3.ZERO;
 
-    /**
-     * Nov 11 - where the body was when it last got somewhere (half a block from the spot before), and for how long
-     * since.
-     */
+    /** Where the body was when it last got somewhere (half a block from the spot before). */
     @org.jetbrains.annotations.Nullable
     Vec3 progressAnchor;
 
-    /** See {@link #progressAnchor}. */
+    /** Ticks since {@link #progressAnchor} was set. */
     int noProgressTicks;
 
-    /**
-     * Nov 11 - ticks left of heading straight for the next hold's middle after being wedged, instead of along the face.
-     */
+    /** Ticks left of heading straight for the next hold's middle after being wedged, instead of along the face. */
     int straightTicks;
 
-    /** Nov 11 - a vault is owed a fresh route: asked for when the body next takes hold or lands, not in mid-air. */
+    /** A vault is owed a fresh route: asked for when the body next takes hold or lands, not in mid-air. */
     boolean replanAfterVault;
 
-    /** Nov 11 - game time a route out of step with the body last made it ask for a new one. */
+    /** Game time a route out of step with the body last made it ask for a new one. */
     long lastOutOfStepReplanTime;
 
     /** Where and when the last vault was, and how many in a row at about that spot. */
@@ -320,21 +303,8 @@ public final class SurfaceClimbState {
     // ---------------------------------------------------------------- eased orientation
 
     /**
-     * 🚨 Nov 13 - THE BODY TURNS, IT DOES NOT SNAP. [video, the pit] a drone on a stepped wall upright at 22.0 s,
-     * leaning at 22.3, twisted at 23.0, turned again at 24.3: the whole model swinging round as it climbed.
-     * <p>
-     * A climbing body is drawn by two directions: away from the face it holds, and the way it is going along it. Both
-     * were taken as they are this tick, eased only from last tick's - one twentieth of a second. On a stepped wall the
-     * face held changes every block and the way along it changes at every ledge, so the model was thrown to a new
-     * facing twenty times a second.
-     * </p>
-     * <p>
-     * Both now ease toward where they should be over several ticks: the face direction by a share of the difference
-     * each tick; the way along it by turning in the plane of the face, so going from "up" to "down" the wall the body
-     * turns round rather than flipping through itself. Kept on BOTH sides, stepped once a tick, because the limb
-     * hitboxes on the server use this same placement and must sit where the body is drawn. From the moment it takes
-     * hold it starts at the true directions - nothing is eased in from whatever it held last.
-     * </p>
+     * Eased orientation, so the body turns rather than snapping at every block of a stepped wall. Stepped once a tick
+     * on both sides, since the server's limb hitboxes use the same placement.
      */
     private final Vector3f easedUp = new Vector3f(0.0f, 1.0f, 0.0f);
 
@@ -451,10 +421,10 @@ public final class SurfaceClimbState {
     }
 
     /**
-     * {@return whether the climbing body is lying flat} Nov 9 - the slim climbing box: under a ceiling, or moving off a
-     * wall into a crawl-height opening, a mob that can crawl takes its crawl height instead of its standing height. A
-     * mob's dimensions code reads this (with {@link #isAttached()}) to shrink its box; BLib refreshes the box on both
-     * sides when it changes. Synced.
+     * {@return whether the climbing body is lying flat} Under a ceiling, or moving off a wall into a crawl-height
+     * opening, a mob that can crawl takes its crawl height instead of its standing height. A mob's dimensions code
+     * reads this (with {@link #isAttached()}) to shrink its box; BLib refreshes the box on both sides when it changes.
+     * Synced.
      */
     public boolean isFlat() {
         return (mob.getEntityData().get(sync.flags()) & FLAG_FLAT) != 0;
@@ -576,8 +546,9 @@ public final class SurfaceClimbState {
             mob.refreshDimensions();
         }
 
-        // ⚠ No allocation per tick: every xenomorph in view runs this every client tick, climbing or not. The previous
-        // values are copied in place, and skipped entirely once a body that is not climbing has settled.
+        // No allocation per tick: every climber in view runs this every client tick, climbing or not. The previous
+        // values are
+        // copied in place, and skipped entirely once a body that is not climbing has settled.
         if ((shape & FLAG_ATTACHED) == 0 && previousSettled) {
             return;
         }
@@ -622,7 +593,7 @@ public final class SurfaceClimbState {
      * The synced entity data a climbing mob's class defines once, in a static field, and registers in its
      * {@code defineSynchedData}.
      *
-     * @param flags           attached flag
+     * @param flags           attached and flat flags
      * @param up              the direction away from the held surface
      * @param forward         the direction of travel along it
      * @param surfaceDistance how far the box sits off it

@@ -20,8 +20,8 @@ import com.blib.api.common.dismemberment.v1.Dismemberable;
 
 /**
  * Skips rendering a held item on a parent body that already has its corresponding arm hidden by dismemberment. Without
- * this, {@link ItemInHandLayer} keeps drawing whatever the entity holds even after the arm subtree has been hidden —
- * which presents as a bow / sword / crossbow floating in mid-air where the arm used to be.
+ * this, {@link ItemInHandLayer} keeps drawing whatever the entity holds even after the arm subtree has been hidden,
+ * which shows up as a bow / sword / crossbow floating in mid-air where the arm used to be.
  * <p>
  * Detection goes through {@link ModelPartResolverRegistry} so {@code right_arm}/{@code left_arm} resolve consistently
  * across {@code HumanoidModel}, {@code IllagerModel}, and any other registered humanoid-shaped model.
@@ -40,10 +40,9 @@ public abstract class MixinItemInHandLayer_Dismemberment<T extends LivingEntity,
         int packedLight,
         CallbackInfo ci
     ) {
-        // ⚠⚠ ONLY WHEN THIS MOD HID THE ARM. An invisible arm part is not proof of dismemberment: other mods hide the
-        // vanilla arms to draw their own — Mekanism's MekaSuit chestplate sets both arms invisible for the whole
-        // render — and this cancel then made every held item vanish in third person ("gun models become invisible
-        // ... only the mekasuit chestplate"). A body with nothing detached is not ours to touch.
+        // Only when dismemberment hid the arm. An invisible arm part is not proof of that: other mods hide the vanilla
+        // arms to draw their own (Mekanism's MekaSuit chestplate hides both arms for the whole render), and cancelling
+        // then would make held items vanish in third person. A body with nothing detached is left alone.
         if (
             !(livingEntity instanceof Dismemberable dismemberable)
                 || dismemberable.getDismembermentManager() == null

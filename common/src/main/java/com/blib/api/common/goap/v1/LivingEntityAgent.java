@@ -18,7 +18,7 @@ public class LivingEntityAgent<T extends LivingEntity> {
     /**
      * How long an agent rests after its update threw, in ticks.
      * <p>
-     * ⚠ A failure is almost always deterministic - the same sensor throws on the same input every tick - so retrying at
+     * A failure is almost always deterministic - the same sensor throws on the same input every tick - so retrying at
      * once just pays for another exception and stack trace each tick. One second lets the world move on (a target dies,
      * a block changes) before trying again, while still recovering on its own if the cause was transient.
      * </p>
@@ -39,9 +39,8 @@ public class LivingEntityAgent<T extends LivingEntity> {
         T actor,
         UnaryOperator<Agent.Builder<T>> builderUnaryOperator
     ) {
-        // ⭐ Oct 5 - the executor is wrapped so every action that started also finishes. See FinishGuaranteePlanExecutor
-        // for the three paths just-goap skips onFinish on. It passes straight through while the game rule
-        // blibGoapFinishGuarantee is false, so the wrapper itself is the only permanent change.
+        // The executor is wrapped so every action that started also finishes. See FinishGuaranteePlanExecutor for the
+        // three paths just-goap skips onFinish on. It passes straight through while blibGoapFinishGuarantee is false.
         this.agent = Agent.builder(actor)
             .withPlanExecutor(
                 new FinishGuaranteePlanExecutor<>(
@@ -76,21 +75,15 @@ public class LivingEntityAgent<T extends LivingEntity> {
 
         var gameRules = actor.level().getGameRules();
 
-        // ⭐ Sep 27 — just-goap 0.4.1. Read every tick, so /gamerule blibGoapSensingOptimizations false takes effect on
-        // the next tick with no restart. A single rule lookup; the agent update after it costs orders of magnitude
-        // more.
-        // ⚠ FALLBACK TO just-goap 0.4.0: this statement is the ONLY BLib code that uses 0.4.1 API. Delete it (and the
-        // BLibGameRules import) when pointing just_goap_version back at 0.4.0, or common will not compile.
+        // Read every tick so /gamerule blibGoapSensingOptimizations takes effect at once; one rule lookup is nothing
+        // next to the update. This is the only BLib call into just-goap 0.4.1 API: remove it (and the BLibGameRules
+        // import) if just_goap_version ever goes back to 0.4.0, or common will not compile.
         agent.setSensingOptimizationsEnabled(gameRules.getBoolean(BLibGameRules.GOAP_SENSING_OPTIMIZATIONS));
 
-        // ⭐⭐ Oct 5 - ERROR ISOLATION. A throw from a sensor, the planner or an action used to escape into the entity
-        // tick, where vanilla turns it into a "Ticking entity" crash that takes the whole server down for one bad mob.
-        // Now it is logged once per cause, the plans are abandoned (so the finish guarantee cleans up after them) and
-        // this agent rests. ⚠ With blibGoapErrorIsolation false it is rethrown untouched - the old crash, on purpose,
-        // for when a crash report is the thing wanted.
-        // ⚠ OutOfMemoryError and other VirtualMachineErrors are deliberately NOT caught. StackOverflowError is: a
-        // runaway recursion in one mob's sensor is exactly the failure this exists for.
-        // Oct 6 - profiler v3: time this graph's sensors while a /blib perf session runs (no-op otherwise).
+        // Errors from sensors, the planner or actions are logged once per cause and the agent rests instead of
+        // crashing the server (blibGoapErrorIsolation false rethrows). StackOverflowError is caught; other VM
+        // errors are not.
+        // Times this graph's sensors while a /blib perf session runs (no-op otherwise).
         com.blib.internal.common.perf.TimedSensors.ensureWrapped(graph);
 
         try {
@@ -112,9 +105,9 @@ public class LivingEntityAgent<T extends LivingEntity> {
     }
 
     /**
-     * A dying actor stops updating, and its running plans used to stop with it - never finished. Any cleanup in those
-     * actions' onFinish (a reservation, a claimed egg, a carried flag) was simply lost. With the finish guarantee on,
-     * the plans are abandoned once, which runs onFinish for every action that had started.
+     * A dying actor stops updating, so its running plans would never finish and any cleanup in their onFinish (a
+     * reservation, a claimed egg, a carried flag) would be lost. With the finish guarantee on, the plans are abandoned
+     * once, which runs onFinish for every action that had started.
      */
     private void finishPlansOnDeath(T actor) {
         if (finishedOnDeath || actor.level().isClientSide()) {
@@ -135,17 +128,8 @@ public class LivingEntityAgent<T extends LivingEntity> {
     }
 
     /**
-     * Whether this agent currently has a plan it is executing.
-     * <p>
-     * ⭐ THE ONLY SAFE THING TO THROTTLE IS AN AGENT WITH NOTHING TO DO. Agent.update runs sensing, planning AND
-     * execution together and the phases are private, so skipping an update skips execution too - and execution is what
-     * drives BLib's navigator, block breaking and door handling. Throttling a working agent therefore slows walking and
-     * digging, which is exactly what two earlier attempts did.
-     * </p>
-     * <p>
-     * ⚠ With no plan, update does no execution at all - it only senses and looks for one. Running that at 5 Hz instead
-     * of 20 costs nothing anyone can see, and it is where an idle hive spends its time.
-     * </p>
+     * Whether this agent has a plan running. Only a planless agent is safe to throttle: update also drives execution
+     * (walking, digging, doors), while a planless update only senses and plans.
      */
     public boolean hasPlan() {
         return agent.hasPlan();

@@ -34,10 +34,10 @@ public class AzBoneCache {
     private int indexedVersion = -1;
 
     /**
-     * AzureLib 3.1.23 (ported Oct 17) - {@code atRest[i]}: bone {@code i} has finished easing back to its bind pose on
-     * every channel and nothing has changed it since, so {@link #update} skips it until something marks it changed
-     * again. The cost of a frame then scales with the bones that are actually animated, not the whole model. Rebuilt
-     * (all false) with {@link #indexedSnapshots}, so a model switch or {@link #restoreState} re-checks every bone once.
+     * {@code atRest[i]}: bone {@code i} has finished easing back to its bind pose on every channel and nothing has
+     * changed it since, so {@link #update} skips it until something marks it changed again. The cost of a frame then
+     * scales with the bones that are actually animated, not the whole model. Rebuilt (all false) with
+     * {@link #indexedSnapshots}, so a model switch or {@link #restoreState} re-checks every bone once.
      */
     private boolean[] atRest = new boolean[0];
 
@@ -86,13 +86,8 @@ public class AzBoneCache {
     }
 
     /**
-     * Whether an animation track moved this bone's rotation in the most recent animation update.
-     * <p>
-     * Intended for {@code AzAnimator#setCustomAnimations}, which runs right after that update. When this returns
-     * {@code true}, the bone's current rotation is this frame's animated value, so it is safe to add to it. When it
-     * returns {@code false}, the bone still holds whatever was set last frame (possibly by your own code), so set the
-     * rotation from {@link AzBone#getInitialAzSnapshot()} instead.
-     * </p>
+     * Whether an animation track set this bone's rotation in the latest update. If not, the rotation is last frame's,
+     * so a custom animation should start from {@link AzBone#getInitialAzSnapshot()} instead of adding to it.
      *
      * @param bone a bone from this cache's {@link #getBakedModel() baked model}
      */
@@ -165,9 +160,9 @@ public class AzBoneCache {
     }
 
     /**
-     * AzureLib 3.1.23 - forces the per-bone arrays to be rebuilt on the next {@link #update}. Call it after replacing
-     * or removing entries in {@link #getBoneSnapshotsByName()} directly; changing a snapshot's values does not need it.
-     * Every BLib path that swaps the model or the snapshot map already does this itself.
+     * Forces the per-bone arrays to be rebuilt on the next {@link #update}. Call it after replacing or removing entries
+     * in {@link #getBoneSnapshotsByName()} directly; changing a snapshot's values does not need it. Every BLib path
+     * that swaps the model or the snapshot map already does this itself.
      */
     public void invalidateBoneArrays() {
         snapshotsVersion++;
@@ -189,9 +184,9 @@ public class AzBoneCache {
         if (indexedFor != bakedModel || indexedVersion != snapshotsVersion) {
             var bones = bakedModel.getAllBones();
 
-            // ⚠ Unchanged index (same model object, same snapshot objects) - just accept the new version. Models with a
-            // re-render layer save/restore their state EVERY frame, which bumps the version every frame; without this
-            // they reallocated the index array each frame and reset every bone's rest flag.
+            // Unchanged index (same model, same snapshot objects): just accept the new version. Models with a re-render
+            // layer save/restore their state every frame, which bumps the version; rebuilding here would reallocate the
+            // index each frame and reset every bone's rest flag.
             if (indexedFor == bakedModel && sameSnapshots(bones)) {
                 indexedVersion = snapshotsVersion;
                 return indexedSnapshots;

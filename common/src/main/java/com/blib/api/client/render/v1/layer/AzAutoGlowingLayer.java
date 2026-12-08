@@ -19,32 +19,15 @@ import com.blib.api.client.texture.v1.AzGlowCoverage;
 import com.blib.api.common.color.v1.Color;
 
 /**
- * A {@link AzRenderLayer} dedicated to rendering the auto-generated glow layer. This utilizes texture files with the
- * <i>_glowmask</i> suffix to create glowing effects for models.
- * <p>
- * The glow can be tinted by passing a color (or a function of the render context) to the constructor:
- * </p>
- *
- * <pre>{@code
- * .addRenderLayer(new AzAutoGlowingLayer<>(Color.RED))
- * .addRenderLayer(new AzAutoGlowingLayer<>(context -> isAngry(context.animatable()) ? 0xFFFF4040 : 0xFFFFFFFF))
- * }</pre>
- * <p>
- * The tint is an ARGB color multiplied with the renderer's own color, so white leaves the glow untouched and lower
- * alpha fades the glow out. Tinting works best on white or gray glow textures, since the tint multiplies the texture's
- * colors.
- * </p>
- * <p>
- * Quads whose UV area is fully transparent in the glowmask are skipped (see {@link AzGlowCoverage}), and the layer is
- * skipped entirely when the glowmask has no visible pixels. Subclasses that override {@link #determineRenderType} opt
- * out of that filtering, since their texture may not be the glowmask.
- * </p>
+ * Renders the {@code _glowmask} texture as a glow layer, optionally tinted by an ARGB colour (or a function of the
+ * render context) multiplied with the renderer's colour. Quads fully transparent in the glowmask are skipped (
+ * {@link AzGlowCoverage}); subclasses that override {@link #determineRenderType} opt out of that filter.
  */
 public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
 
     /**
-     * AzureLib 3.2.3 (ported Oct 31) - the glow is drawn over the model's own surfaces, so sorting it with the model
-     * would only add a draw call per switch.
+     * The glow is drawn over the model's own surfaces, so sorting it with the model would only add a draw call per
+     * switch.
      */
     @Override
     public boolean sortsTranslucency() {
@@ -59,7 +42,7 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
     @Nullable
     private final ToIntFunction<AzRendererPipelineContext<K, T>> glowColor;
 
-    /** AzureLib 3.2.10: a glow texture of the caller's choosing (see {@link #withTexture}); null for the glowmask. */
+    /** A glow texture of the caller's choosing (see {@link #withTexture}); null for the glowmask. */
     private Function<AzRendererPipelineContext<K, T>, ResourceLocation> textureProvider;
 
     /** The texture this render's glow is drawn with; set by {@link #determineRenderType}, read by the quad filter. */
@@ -109,7 +92,7 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
             var prevRenderColor = context.renderColor();
             var prevPackedLight = context.packedLight();
 
-            // AzureLib 3.2.10: the context is put back even if the re-render throws.
+            // The context is put back even if the re-render throws.
             try {
                 if (renderType != null) {
                     var tint = getGlowColor(context);
@@ -164,8 +147,8 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
     }
 
     /**
-     * AzureLib 3.2.10: draws the glow with {@code texture} instead of the renderer texture's own {@code _glowmask}. The
-     * texture is used as it is (its own colours and transparency), every quad is drawn, and it may be animated.
+     * Draws the glow with {@code texture} instead of the renderer texture's own {@code _glowmask}. The texture is used
+     * as it is (its own colours and transparency), every quad is drawn, and it may be animated.
      */
     public AzAutoGlowingLayer<K, T> withTexture(ResourceLocation texture) {
         return withTexture(context -> texture);
@@ -244,8 +227,8 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
     }
 
     protected int getPackedLight(AzRendererPipelineContext<K, T> context) {
-        // Oct 14 (AzureLib port: "use full-bright lighting for auto-glowing layers") - FULL_SKY carried no block light,
-        // so with the lightmap now enabled for emissive render types a glowmask went dark at night and underground.
+        // Full bright, not FULL_SKY: FULL_SKY carries no block light, so with the lightmap enabled for emissive render
+        // types the glow would go dark at night and underground.
         return LightTexture.FULL_BRIGHT;
     }
 
@@ -259,14 +242,8 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
         }
 
         if (!(animatable instanceof Entity entity)) {
-            // ⚠⚠ EMISSIVE, NOT THE BASE TEXTURE. This branch handles BLOCK ENTITIES, and it used to return
-            // getRenderType(<base texture>) - the plain texture - while every entity branch below correctly uses the
-            // glow texture. The layer therefore redrew the WHOLE model with its base texture at FULL_SKY
-            // light, straight over the properly lit model. FULL_SKY carries no BLOCK light, so at night, indoors or
-            // in shade that overdraw is DARKER than the real lighting: every glowing block entity visibly dimmed the
-            // moment its glowmask existed, which for mode-switched textures meant "it goes dark when it turns on".
-            // Nov 28: for the automatic glowmask this is the very same call as before the 3.2.10 port
-            // (textureLocation is getEmissiveResource(<base texture>)), so block entities draw exactly as they did.
+            // Block entities: draw with the glow texture, never the base texture. Redrawing the whole model with its
+            // base texture over the lit model would darken it at night or indoors.
             return this.activeAutoGlowmask
                 ? AzAbstractTexture.getRenderType(textureLocation)
                 : AzAbstractTexture.getRenderTypeForTexture(textureLocation, false);

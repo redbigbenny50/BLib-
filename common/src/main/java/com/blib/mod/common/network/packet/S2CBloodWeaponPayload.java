@@ -11,8 +11,8 @@ import com.blib.api.common.codec.v1.BLibCodecs;
 import com.blib.mod.BLib;
 
 /**
- * Dec 6 - server to client: the blood already on a holder's weapon, sent when the holder comes into view (or, for a
- * player's own weapon, shortly after they join), so a bloody weapon is still bloody after logging back in.
+ * Server to client: the blood already on a holder's weapon, sent when the holder comes into view (or, for a player's
+ * own weapon, shortly after they join), so a bloody weapon is still bloody after logging back in.
  *
  * @param born the game time of the last hit that bloodied it
  */

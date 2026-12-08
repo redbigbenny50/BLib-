@@ -9,25 +9,8 @@ import com.blib.api.client.animation.v1.track.AzAnimationTrackContainer;
 import com.blib.api.client.animation.v1.track.AzTrackHandle;
 
 /**
- * The set of tracks an action applies to.
- * <p>
- * Construct via the static factories: {@link #track(String)}, {@link #tracks(String...)}, or {@link #allTracks()}. With
- * a static import these read naturally:
- * </p>
- *
- * <pre>{@code
- * import static com.blib.api.client.animation.v1.command.AzTarget.*;
- *
- * AzCommand.replay()
- *     .play(track("right_arm"), "claw_swipe", PLAY_ONCE)
- *     .setSpeed(allTracks(), 1.5f)
- *     .cancel(tracks("head", "tail"))
- *     .build();
- * }</pre>
- * <p>
- * Targets that name nonexistent tracks silently skip those entries — resolution happens at dispatch time against
- * whatever tracks the animator actually has.
- * </p>
+ * The set of tracks an action applies to, built with {@link #track(String)}, {@link #tracks(String...)} or
+ * {@link #allTracks()}. Names of tracks the animator doesn't have are skipped at dispatch time.
  */
 public sealed interface AzTarget {
 

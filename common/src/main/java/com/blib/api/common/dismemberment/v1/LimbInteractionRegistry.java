@@ -11,15 +11,9 @@ import java.util.function.Predicate;
 import com.blib.api.common.dismemberment.v1.entity.DismemberedLimbEntity;
 
 /**
- * Registry of right-click drop rules for {@link DismemberedLimbEntity}.
- * <p>
- * Each entry pairs a {@link Predicate} that decides whether a given limb is eligible with a {@link Function} that
- * produces the {@link ItemStack} to drop. {@link #tryProduce(DismemberedLimbEntity)} walks the entries in registration
- * order and returns the first non-empty stack — registration order doubles as priority, so more specific rules should
- * be registered before broader fallbacks.
- * <p>
- * Predicates run on every right-click attempt, so they should be cheap (e.g. tag/entity-type checks rather than NBT
- * deserialization). Producers may inspect the limb's source NBT to vary the drop by variant.
+ * Right-click drop rules for {@link DismemberedLimbEntity}. {@link #tryProduce(DismemberedLimbEntity)} returns the
+ * first non-empty stack in registration order, so register specific rules before broad ones. Predicates run on every
+ * right-click; keep them cheap.
  */
 public final class LimbInteractionRegistry {
 

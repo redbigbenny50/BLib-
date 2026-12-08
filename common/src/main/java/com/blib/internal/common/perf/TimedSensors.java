@@ -13,22 +13,10 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * Oct 6 - profiler v3: per-sensor timing, so the GOAP "(planning + sensors)" line splits into the sensors by name and
- * the planning that is left.
- * <p>
- * ⚠ HOW: just-goap resolves a sensed key by looking its sensor up in the graph's sensor map and calling {@code apply}
- * (read from the 0.4.1 bytecode of {@code SensingWorldState.getOrNull}, which calls {@code graph.getSensorMap()} each
- * time), so the first time a graph runs during a profiling session each sensor in it is swapped for a {@link Timed}
- * wrapper that times each {@code apply} (its own work only) and passes everything else through. One original keeps one
- * wrapper, so a sensor serving several keys stays one object (the debug overlay de-duplicates by identity and unwraps
- * for its labels). Graphs are only wrapped while a session runs; once wrapped they stay wrapped, at the cost of one
- * static read per sensor evaluation.
- * </p>
- * <p>
- * A sensor read from inside an action's perform is not charged here - that time is already in the action's line - and
- * each sensor is charged only for its own work, nested sensors subtracted (see CHILD_NANOS), so the lines partition the
- * time.
- * </p>
+ * Per-sensor timing, so the GOAP "(planning + sensors)" line splits into named sensors and the remaining planning.
+ * While a session runs, each graph's sensors are swapped once for {@link Timed} wrappers (one wrapper per original).
+ * Each sensor is charged only its own work, nested sensors subtracted, and reads inside an action's perform are left to
+ * that action, so the lines partition the time.
  */
 public final class TimedSensors {
 
@@ -36,11 +24,9 @@ public final class TimedSensors {
     private static final Map<Graph<?>, Boolean> WRAPPED = Collections.synchronizedMap(new WeakHashMap<>());
 
     /**
-     * Oct 6 - EXCLUSIVE timing. The first version charged a sensor that reads other keys for their time too, to
-     * whichever key happened to be asked first: a trivial "is the target in melee range" sensor showed 27 us a call
-     * because it was the one that triggered the nearby-target scan underneath it. Now each sensor is charged only for
-     * its own work - a stack of child-time accumulators subtracts nested sensors from their parent - so the scan shows
-     * under its own name. Index 0..depth-1 hold the time already spent in children of each open sensor.
+     * Exclusive timing: a sensor that reads other keys must not be charged for their sensors, or a trivial sensor that
+     * happens to trigger an expensive scan would look expensive. A stack of child-time accumulators subtracts nested
+     * sensors from their parent. Index 0..depth-1 hold the time already spent in children of each open sensor.
      */
     private static final long[] CHILD_NANOS = new long[64];
 
@@ -57,16 +43,9 @@ public final class TimedSensors {
     private static boolean sensorMapFieldResolved;
 
     /**
-     * Wraps {@code graph}'s sensors once, while a session is running. Server thread only.
-     * <p>
-     * ⚠⚠ Oct 6 correction: the first version assumed {@code getSensorMap()} handed out the graph's own HashMap and
-     * replaced entries in place. Read from the 0.4.1 bytecode afterwards: {@code Graph.Builder.build()} wraps it in
-     * {@code Collections.unmodifiableMap}, so every replace threw, was caught, and NOTHING was timed - the first v3
-     * report showed no sensor lines at all. Now the graph's private {@code sensorMap} field is swapped for an
-     * unmodifiable copy holding the wrappers. just-goap ships no module-info, so it is an automatic (open) module on
-     * NeoForge and plain classpath on Fabric, and the field is a non-static final on an ordinary class, which
-     * reflection may set. If any of that fails, it is logged once and sensing simply stays untimed.
-     * </p>
+     * Wraps {@code graph}'s sensors once, while a session is running. Server thread only. The sensor map is
+     * unmodifiable, so the private {@code sensorMap} field is swapped by reflection; on failure it logs once and
+     * sensing stays untimed.
      */
     @SuppressWarnings({ "rawtypes", "unchecked" })
     public static void ensureWrapped(Graph<?> graph) {

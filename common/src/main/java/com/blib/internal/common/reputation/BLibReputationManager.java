@@ -161,7 +161,7 @@ public class BLibReputationManager implements ReputationManager, EntityReference
 
     public void save(MinecraftServer server) {
         // No empty short-circuit: a session that deleted every entry still needs to flush the deletion-dirty shards
-        // so their files get rewritten (or removed via ReputationIO's empty-tag → delete path). Otherwise the next
+        // so their files get rewritten (or removed via ReputationIO's empty-tag-means-delete path). Otherwise the next
         // load would resurrect everything from disk.
         Map<Integer, List<ReputationData>> shardToEntries = new HashMap<>();
 
@@ -180,7 +180,7 @@ public class BLibReputationManager implements ReputationManager, EntityReference
         var dirtyShards = List.copyOf(shardManager.dirtyShards());
 
         for (var shardIndex : dirtyShards) {
-            // Shards with no surviving entries still get written — saveShard produces an empty rootTag in that case
+            // Shards with no surviving entries still get written: saveShard produces an empty rootTag in that case
             // and ReputationIO.writeCompressed deletes the file, ensuring deleted entries don't survive on disk.
             var entriesInShard = shardToEntries.getOrDefault(shardIndex, List.of());
             ReputationDataIO.saveShard(server, entriesInShard, shardIndex);

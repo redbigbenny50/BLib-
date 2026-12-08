@@ -8,13 +8,9 @@ import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 /**
- * Converts between an entity's model space (see {@link AzBoneChain}) and the world, the way the default entity renderer
- * places the model: at the entity's interpolated position, turned by its body yaw and scaled by its native scale and
- * the renderer's width and height scale.
- * <p>
- * Special render poses (dying, sleeping, spin attacks, upside-down names) are not accounted for. If your renderer
- * config scales the model ({@code AzEntityRendererConfig#setScale}), use {@link #scaled} with the same values.
- * </p>
+ * Converts between an entity's model space (see {@link AzBoneChain}) and the world, placed the way the default entity
+ * renderer does it. Special render poses (dying, sleeping) are ignored; if the renderer scales the model, use
+ * {@link #scaled} with the same values.
  */
 public final class AzEntityModelSpace {
 

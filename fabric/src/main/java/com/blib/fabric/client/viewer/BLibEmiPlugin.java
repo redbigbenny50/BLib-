@@ -42,8 +42,7 @@ public final class BLibEmiPlugin implements EmiPlugin {
             var icon = EmiStack.of(BLibViewers.safeIcon(category));
             var title = category.title();
             // EMI names a category from a lang key it builds from the id; ours carry their own title instead, so no
-            // lang
-            // file is needed and a tab never shows a raw key.
+            // lang file is needed and a tab never shows a raw key.
             var emiCategory = new EmiRecipeCategory(category.id(), icon, icon) {
 
                 @Override

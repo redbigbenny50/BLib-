@@ -44,13 +44,9 @@ public abstract class AzBakedModelFactory {
     }
 
     /**
-     * Binds every skinned mesh in the bone tree to the geometry's rest pose, replacing each mesh with its bound copy.
-     * Call this from {@link #constructGeoModel} once all bones are built; meshes left unbound don't render.
-     * <p>
-     * Joints the rest pose doesn't know (a name missing from the file) are bound to the owning bone's rest pose, which
-     * is also what {@link AzBakedModel} falls back to when it resolves the joint, so those vertices stay rigid with the
-     * owner.
-     * </p>
+     * Binds every skinned mesh in the bone tree to the rest pose; call from {@link #constructGeoModel} once all bones
+     * are built, as unbound meshes don't render. Joints missing from the rest pose bind to the owner bone, so they stay
+     * rigid.
      */
     public static void bindSkinnedMeshes(List<AzBone> topLevelBones, AzRestPose restPose) {
         ArrayDeque<AzBone> queue = new ArrayDeque<>(topLevelBones);
@@ -202,7 +198,7 @@ public abstract class AzBakedModelFactory {
         Direction.UP,
         Direction.DOWN };
 
-    /** AzureLib 3.2.10: as above, and with {@code clipUvs} each face is trimmed to the texture (see GeoQuad). */
+    /** As above, and with {@code clipUvs} each face is trimmed to the texture (see GeoQuad). */
     public GeoQuad[] buildQuads(
         UVUnion uvUnion,
         VertexSet vertices,

@@ -110,7 +110,7 @@ public class ClientTerritoryCache {
     }
 
     /**
-     * The factions whose claims SHOW here - Nov 9: filtered through {@link BLibClaimVisibility}, so a hidden faction's
+     * The factions whose claims show in this chunk, filtered through {@link BLibClaimVisibility}, so a hidden faction's
      * claims drop out of the map colour, the claimed test, the contest blink and the region hash all at once.
      */
     public List<ResourceLocation> getFactionIds(ResourceLocation dimension, ChunkPos pos) {
@@ -162,7 +162,7 @@ public class ClientTerritoryCache {
     }
 
     /**
-     * Read-only view of the underlying chunk → claimants map. Renderers iterate this each frame to draw claim overlays
+     * Read-only view of the underlying chunk -> claimants map. Renderers iterate this each frame to draw claim overlays
      * / map cells. Mutations go through {@link #updateChunk}; the view doesn't support direct edits.
      */
     public Map<ChunkPos, List<ResourceLocation>> factionsByChunk(ResourceLocation dimension) {

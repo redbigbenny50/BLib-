@@ -9,7 +9,7 @@ import com.blib.internal.common.molang.math.IValue;
 import com.blib.internal.common.molang.math.functions.Function;
 
 /**
- * Absolute value function
+ * Two-argument arc tangent {@code atan2(y, x)}, in radians.
  */
 public class ATan2 extends Function {
 

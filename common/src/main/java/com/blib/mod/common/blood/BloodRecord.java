@@ -8,13 +8,8 @@ import net.minecraft.resources.ResourceLocation;
 import com.blib.api.common.codec.v1.BLibCodecs;
 
 /**
- * Dec 6 - one thing that drew blood, kept by the server so every player sees the same blood and still sees it after
- * leaving and coming back. [stated] "everyone should have been able to see the blood before and still see it on relog".
- * <p>
- * The server does not work out stains: it keeps this small note of what happened (where the blow landed, which way it
- * went, how hard, what bled) and each player's game turns it into the same spray and stains, at once for a hit seen
- * live and instantly, at its real age, for one that happened while the player was away.
- * </p>
+ * One thing that drew blood, kept by the server so every player sees the same blood, even after coming back. Each
+ * client turns it into the spray and stains itself.
  *
  * @param id     unique per record on this server; 0 = never stored (a dry body's chips)
  * @param time   the level's game time when it happened

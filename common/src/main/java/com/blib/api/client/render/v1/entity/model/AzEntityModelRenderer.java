@@ -92,8 +92,8 @@ public class AzEntityModelRenderer<T extends Entity> extends AzModelRenderer<UUI
             return;
         }
 
-        // AzureLib 3.1.23 (ported Oct 17): a bone scaled to zero on every axis collapses itself and everything under it
-        // to a point, so skip the subtree instead of drawing degenerate geometry. While it is zero, its descendants'
+        // A bone scaled to zero on every axis collapses itself and everything under it to a point, so skip the
+        // subtree instead of drawing degenerate geometry. While it is zero, its descendants'
         // tracked matrices are not updated and per-bone render layers are not called for that subtree.
         if (bone.getScaleX() == 0f && bone.getScaleY() == 0f && bone.getScaleZ() == 0f) {
             return;
@@ -198,14 +198,8 @@ public class AzEntityModelRenderer<T extends Entity> extends AzModelRenderer<UUI
     }
 
     /**
-     * Nov 9 - turns the model so its underside presses onto the held face: model up becomes the face's outward
-     * direction, model forward the direction of travel along it, and the model's feet sit on the face at the height of
-     * the body box's middle. The placement comes from {@link SurfaceClimbPose}, the same one the limb hitboxes use. The
-     * collision box itself stays upright; only the drawing (and the limb volumes) turn.
-     * <p>
-     * ⚠ Replaces the yaw turn rather than adding to it: geo models face -Z and the ordinary path turns them by
-     * {@code 180 - yaw}, so applying that as well would turn the body twice.
-     * </p>
+     * Turns the model so its underside presses onto the held face, using the {@link SurfaceClimbPose} the limb hitboxes
+     * use; the collision box stays upright. Replaces the usual {@code 180 - yaw} turn rather than adding to it.
      */
     protected void applySurfaceClimbRotation(
         SurfaceClimbPose pose,
@@ -247,7 +241,7 @@ public class AzEntityModelRenderer<T extends Entity> extends AzModelRenderer<UUI
             rotationYaw += (float) (Math.cos(animatable.tickCount * 3.25d) * Math.PI * 0.4d);
         }
 
-        // Nov 9 - a mob holding a wall or ceiling is drawn flat against it instead of upright.
+        // A mob holding a wall or ceiling is drawn flat against it instead of upright.
         var climbPose = SurfaceClimbPose.of(animatable, partialTick);
 
         if (climbPose != null) {

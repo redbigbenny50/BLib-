@@ -10,35 +10,9 @@ import com.blib.api.client.animation.v1.command.sequence.AzSequence;
 import com.blib.internal.client.animation.track.state.machine.AzAnimationTrackStateMachine;
 
 /**
- * A play behavior that, whenever its animation finishes, picks the next animation from a weighted pool and plays it
- * with this same behavior, so the chain continues indefinitely.
- * <p>
- * The decision is made on the client at the moment the animation actually ends, using the length of the baked
- * animation. Nothing about animation length is hardcoded, so resource packs can freely retime or replace animations.
- * <p>
- * Only the pool's <em>name</em> travels over the network (via {@link AzPlayBehaviorRegistry}); the entries live in this
- * instance. The pool must therefore be built during common init so it is registered on both sides.
- *
- * <pre>{@code
- * public static final AzWeightedPoolBehavior XENO_IDLE = AzWeightedPoolBehavior.builder("mymod:xeno_idle")
- *     .add("idle", 6)
- *     .add("idle2", 3)
- *     .addNoRepeat("idle3", 1) // never plays twice in a row
- *     .build();
- *
- * // Server side, whenever the entity should be idling:
- * XENO_IDLE.sequence().toCommand("base").sendForEntity(this);
- * }</pre>
- *
- * Semantics:
- * <ul>
- * <li>The pool is meant to be the last stage of a sequence. If other stages are queued after it, it yields to them
- * after its first animation (behaves like {@code play_once}).</li>
- * <li>If a picked animation can't be found (e.g. a resource pack removed it), the next candidate is tried. If none
- * resolve, the current animation simply loops.</li>
- * <li>Picks are client-local, so two players watching the same entity may see different idles. That's usually what you
- * want for ambient variety; drive the choice from the server if it has to be in sync.</li>
- * </ul>
+ * A play behavior that, when its animation ends, picks the next one from a weighted pool and keeps chaining. Picks are
+ * client-local and use the baked animation length. Only the pool name is synced (via {@link AzPlayBehaviorRegistry}),
+ * so build pools during common init. Use it as the last stage of a sequence; otherwise it acts like {@code play_once}.
  */
 public final class AzWeightedPoolBehavior extends AzPlayBehavior {
 

@@ -23,33 +23,24 @@ final class PathNavigationFailureBackoff {
     /**
      * The first repeat of an unchanged partial path rests this long; each further repeat doubles it.
      * <p>
-     * 🚨 Oct 5 - THE STUCK-MOB CHURN, MEASURED BY {@code /blib perf}. A partial path ("get as close as you can")
-     * counted as a SUCCESS here, so it reset the failure backoff instead of feeding it. A mob whose target was out of
-     * reach - a yautja in a two-deep water pit - walked to the end of its partial path, the move finished, the plan
-     * re-ran, and it searched again: 589 searches in one minute, about 18 ms each, 9.5 ms of every server tick for one
-     * mob.
+     * A partial path ("get as close as you can") is not a failure, so without this a mob whose target is out of reach
+     * walks to the end of its partial path, finishes the move, and searches again, many times a second.
      * </p>
      */
     private static final int BASE_PARTIAL_STALL_COOLDOWN = 10;
 
-    /** Five seconds. Long enough to stop the churn, short enough that a trapped mob re-tries noticeably often. */
+    /** Five seconds: long enough to stop the churn, short enough that a trapped mob retries noticeably often. */
     private static final int MAX_PARTIAL_STALL_COOLDOWN = 100;
 
     /**
-     * How far (squared, in blocks) the target or the partial path's END must move before a partial result counts as NEW
+     * How far (squared, in blocks) the target or the partial path's end must move before a partial result counts as new
      * information. Two blocks, the same as the failure backoff's start-reset distance.
      */
     private static final double PARTIAL_STALL_RESET_DISTANCE_SQUARED = 4.0;
 
     /**
-     * How far (squared) the mob may be from the stalled path's end and still be refused a search. Three blocks.
-     * <p>
-     * ⚠⚠ THE START IS DELIBERATELY NOT COMPARED. Re-reviewed Oct 5 against the code path, not the intent: a mob that
-     * gets a partial path WALKS to its end before it asks again, so its next request starts at the old end - a start
-     * check would reset the stall on every cycle of exactly the churn it exists to stop (most visibly in a pit wider
-     * than two blocks). "No progress" is: same target, same best-reachable end, and the mob is standing at that end. A
-     * mob knocked or wandered away from the end is let through, so it can walk back.
-     * </p>
+     * How far (squared) the mob may be from the stalled path's end and still be refused a search: three blocks. The
+     * start is not compared, since a mob that walked to a partial path's end always asks again from there.
      */
     private static final double PARTIAL_STALL_AT_END_DISTANCE_SQUARED = 9.0;
 
@@ -103,10 +94,8 @@ final class PathNavigationFailureBackoff {
      * Whether a request from {@code entityStart} toward {@code searchTarget} should be refused because the last
      * searches toward that target kept ending at the same spot, and the mob is standing there.
      * <p>
-     * ⭐ Any real change clears it at once: the target moving two blocks, the mob being three blocks from the stalled
-     * end, a search ending somewhere new, or a search reaching (see {@link #recordPartial} and
-     * {@link #resetPartialStall}). So a trapped mob stops paying for identical searches, and a mob that has something
-     * new to path toward never waits.
+     * Any real change clears it at once: the target moving two blocks, the mob being three blocks from the stalled end,
+     * a search ending somewhere new, or a search reaching (see {@link #recordPartial} and {@link #resetPartialStall}).
      * </p>
      */
     boolean isInPartialStall(BlockPos entityStart, BlockPos searchTarget) {
@@ -127,7 +116,7 @@ final class PathNavigationFailureBackoff {
     }
 
     /**
-     * Records a usable path that does NOT reach its target. The first one is free; every repeat toward the same target
+     * Records a usable path that does not reach its target. The first one is free; every repeat toward the same target
      * that ends in the same place extends the rest - 10, 20, 40, 80, then 100 ticks. {@code entityStart} is accepted
      * for symmetry with the failure backoff but deliberately not compared (see PARTIAL_STALL_AT_END_DISTANCE_SQUARED).
      */
@@ -154,9 +143,7 @@ final class PathNavigationFailureBackoff {
         partialStallUntil = 0L;
     }
 
-    /**
-     * {@code /gamerule blibPathPartialBackoff false} restores the old search-every-time behaviour on the next request.
-     */
+    /** {@code /gamerule blibPathPartialBackoff false} turns the partial-path backoff off from the next request. */
     private boolean isPartialBackoffEnabled() {
         return !(level instanceof Level concreteLevel)
             || concreteLevel.getGameRules().getBoolean(BLibGameRules.PATH_PARTIAL_BACKOFF);

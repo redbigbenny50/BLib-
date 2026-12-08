@@ -17,13 +17,8 @@ import org.joml.Vector3f;
 import com.blib.api.common.blood.v1.BloodType;
 
 /**
- * Dec 6 - a chunk thrown from a body torn apart by an explosion or a very heavy blow: a small tumbling cube in the
- * body's blood colour that bounces, leaves a splat where it first strikes, lies for a few seconds and shrinks away. A
- * dry body (bone) throws chips of its own colour that leave no mark.
- * <p>
- * Drawn on the game's own block sheet as a plain cube, so it needs no texture of its own and a shader pack lights it
- * like any other block particle.
- * </p>
+ * A tumbling cube of gore thrown from a body torn apart: bounces, splats where it first hits, then shrinks away. Bone
+ * chips leave no mark. Drawn on the block sheet so it needs no texture and shader packs light it normally.
  */
 final class BloodChunkParticle extends Particle {
 

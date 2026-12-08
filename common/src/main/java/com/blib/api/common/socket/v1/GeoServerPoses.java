@@ -14,19 +14,9 @@ import com.blib.api.common.dismemberment.v1.hitbox.GeoHitboxProfile;
 import com.blib.api.common.dismemberment.v1.hitbox.GeoLimbHitboxes;
 
 /**
- * Where an entity type's model is on the SERVER, for bone sockets ({@link AzBoneSockets}).
- * <p>
- * The client knows every bone's pose because it renders the model. The server never does, so BLib reads the same geo
- * and animation files the client uses and poses them itself - the evaluator behind BLib's server-side limb hitboxes.
- * Nothing is synced. A mob gets server-side sockets in one of two ways:
- * </p>
- * <ul>
- * <li>It already has Geo limb hitboxes ({@link GeoLimbHitboxes#register}): nothing more to do, the sockets use the same
- * model and the same animation choice.</li>
- * <li>Any other mob: one line, {@link #registerModel}, naming its geo file and - optionally - its animation file and
- * how to tell which clip is playing. With no animation choice, sockets use the model's rest pose, which is exact for
- * anything that does not move relative to the body.</li>
- * </ul>
+ * Poses an entity type's model on the server for bone sockets ({@link AzBoneSockets}), from the same geo and animation
+ * files the client uses. Mobs with {@link GeoLimbHitboxes#register} are covered already; others call
+ * {@link #registerModel}. With no animation choice, sockets use the rest pose.
  */
 public final class GeoServerPoses {
 

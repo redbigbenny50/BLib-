@@ -71,7 +71,7 @@ public record GeoQuad(
     }
 
     /**
-     * AzureLib 3.2.10 (the {@code clip_uvs} model flag): trims a face to the part of it that lies on the texture. A
+     * For the {@code clip_uvs} model flag (AzureLib 3.2.10): trims a face to the part of it that lies on the texture. A
      * face whose UVs run past the texture's edge is cut back to the edge - its corners move in with it, so the kept
      * part is not stretched - and a face that lies wholly off the texture is dropped (null). A face already on the
      * texture comes back untouched.

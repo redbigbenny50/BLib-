@@ -9,8 +9,8 @@ import com.blib.mod.BLib;
 import com.blib.mod.common.network.packet.S2CLimbHitboxSettingsSyncPayload;
 
 /**
- * Nov 28 - keeps players' copies of the {@code blib_hitboxes} data files the same as the server's: sent on join, and
- * again to everyone after a data-pack reload (one number compared once a second).
+ * Keeps players' copies of the {@code blib_hitboxes} data files the same as the server's: sent on join, and again to
+ * everyone after a data-pack reload (one number compared once a second).
  */
 public final class LimbHitboxSettingsSync {
 

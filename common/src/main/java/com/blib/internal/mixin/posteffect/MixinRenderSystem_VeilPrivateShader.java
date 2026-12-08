@@ -14,8 +14,8 @@ import com.blib.internal.client.posteffect.BLibIrisClassificationPass;
 import com.blib.internal.client.posteffect.BLibVeilCompat;
 
 /**
- * Oct 8 - while the classification pass runs with Veil having replaced the patched entity programs, swap each entity
- * shader for BLib's private copy right after it is set. Outside that pass this is one boolean read per setShader. See
+ * While the classification pass runs with Veil having replaced the patched entity programs, swap each entity shader for
+ * BLib's private copy right after it is set. Outside that pass this is one boolean read per setShader. See
  * {@link BLibVeilCompat}.
  */
 @Mixin(RenderSystem.class)

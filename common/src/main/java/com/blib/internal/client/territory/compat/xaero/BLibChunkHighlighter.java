@@ -95,7 +95,7 @@ public class BLibChunkHighlighter extends ChunkHighlighter {
 
     @Override
     public boolean regionHasHighlights(ResourceKey<Level> dimension, int regionX, int regionZ) {
-        // ⚠ Aug 28 — the blibClaimMapOverlay gamerule, synced to the client, gates the whole overlay here.
+        // The blibClaimMapOverlay game rule, synced to the client, gates the whole overlay.
         if (!com.blib.internal.client.territory.BLibClaimHud.isClaimMapOverlayEnabled()) {
             return false;
         }
@@ -346,17 +346,8 @@ public class BLibChunkHighlighter extends ChunkHighlighter {
     }
 
     /**
-     * How much of a claim overlay texture's own opacity survives onto the map.
-     * <p>
-     * ⭐ 0.4 = 60% MORE TRANSPARENT THAN THE ARTWORK. [stated] players want to see the terrain underneath the claim
-     * veins rather than have them painted over. Applied here rather than in the art so it covers EVERY faction's
-     * overlay texture, including ones added later, and so the source textures stay usable at full strength anywhere
-     * else they are drawn.
-     * </p>
-     * <p>
-     * ⚠ SCALES the texture's existing alpha, it does not replace it: a vein that was already semi-transparent stays
-     * proportionally softer, and fully transparent pixels stay fully transparent instead of becoming a faint haze.
-     * </p>
+     * Multiplier on a claim overlay texture's own alpha, so terrain shows under the veins and the source art can stay
+     * full-strength.
      */
     private static final float CLAIM_OVERLAY_OPACITY = 0.4F;
 

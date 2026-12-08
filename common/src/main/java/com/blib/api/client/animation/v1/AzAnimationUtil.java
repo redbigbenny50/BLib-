@@ -11,8 +11,8 @@ import com.blib.api.client.animation.v1.track.AzTrackHandle;
 public class AzAnimationUtil {
 
     /**
-     * Composes a single command that broadcasts an animation across multiple track handles, one action per handle. The
-     * {@code <T>} parameter is the animatable type — all handles must agree on it, enforced by the type system.
+     * Composes a single command that broadcasts an animation across multiple track handles, one action per handle. All
+     * handles must share the same animatable type {@code <T>}.
      */
     public static <T> AzCommand<T> compose(
         List<? extends AzTrackHandle<? super T>> handles,

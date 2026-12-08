@@ -13,18 +13,8 @@ import com.blib.api.client.model.v1.AzBakedModel;
 import com.blib.api.client.model.v1.AzBone;
 
 /**
- * The procedural pose state of one animatable: per-modifier weights and state, and the bones the pose modifiers wrote
- * last frame. Obtain it with {@link AzAnimationContext#poseLayer()}.
- * <p>
- * Every {@code AzAnimator#animate} call does, in order:
- * </p>
- * <ol>
- * <li>{@link #restore()}: bones posed last frame get their animated pose back, unmarked, so controllers, the reset pass
- * and {@code setCustomAnimations} never see procedural offsets.</li>
- * <li>Controllers, the bone reset pass and {@code setCustomAnimations} run as before.</li>
- * <li>{@link #apply}: every modifier runs in order against that animated pose, then the result is written to the bones
- * without marking them changed.</li>
- * </ol>
+ * Procedural pose state for one animatable, from {@link AzAnimationContext#poseLayer()}. Each animate call runs
+ * {@link #restore()} first, so controllers never see procedural offsets, then {@link #apply} after the controllers.
  *
  * @param <T> the animatable type
  */

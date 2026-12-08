@@ -18,16 +18,9 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Client-side cache that interns transient "ghost" {@link LivingEntity} instances by ({@link EntityType}, NBT-content)
- * key, so multiple {@link DismemberedLimbEntity}s spawned from the same source mob share a single ghost rather than
- * each constructing their own.
- * <p>
- * Cache values are {@link WeakReference}s. Each limb that resolves a ghost holds its own strong reference (in
- * {@code DismemberedLimbEntity#cachedGhost}), so the ghost stays alive as long as any limb references it; once every
- * referencing limb is removed and GC'd, the weak reference clears and the ghost can be collected too.
- * <p>
- * The ghost itself is created via {@link EntityType#create(Level)} and is never added to the level — it exists purely
- * as a typed data carrier for the renderer to call {@code getTextureLocation} / {@code setupAnim} / etc. against.
+ * Client cache of ghost {@link LivingEntity} copies keyed by type and NBT, shared by limbs from the same source. Values
+ * are weak; each limb holds a strong reference, so a ghost lives while any limb uses it. Ghosts are never added to the
+ * level.
  */
 public final class LimbGhostCache {
 

@@ -8,20 +8,9 @@ import com.blib.api.client.model.v1.AzBone;
 import com.blib.internal.client.model.AzBoneSnapshot;
 
 /**
- * Eases bones that no track animated this frame back towards their bind pose.
- * <p>
- * AzureLib 3.1.23 (ported Oct 17): the {@link AzBoneSnapshot} overloads now return whether the channel has SETTLED (no
- * snapshot to ease from, or the reset has finished), so {@link com.blib.internal.client.animation.cache.AzBoneCache}
- * can stop visiting bones that are at rest. They return {@code false} when the bone was changed this frame or is still
- * easing back. The {@code Map} overloads look the snapshot up by name and are kept for compatibility.
- * </p>
- * <p>
- * BLib addition: a bone reset time of 0 or less snaps straight to the bind pose. It used to divide by it, and
- * {@code (animTime - lastReset) / 0} is NaN whenever the two are equal - which is every frame a bone STOPS being
- * animated, since stopping a channel stamps lastReset with this frame's animTime just above - so the bone went NaN.
- * Measured Oct 17: 55,398 NaN bone values over a 600-frame test run before, 0 after. Only reachable with
- * {@code AzAnimatorConfig.withBoneResetTime(0)}; the default is 1.
- * </p>
+ * Eases bones that no track animated this frame back towards their bind pose. The {@link AzBoneSnapshot} overloads
+ * return whether the channel has settled, so {@link com.blib.internal.client.animation.cache.AzBoneCache} can skip
+ * bones at rest. A reset time of 0 or less snaps straight to bind pose, avoiding a divide by zero.
  */
 public class AzCachedBoneUpdateUtil {
 

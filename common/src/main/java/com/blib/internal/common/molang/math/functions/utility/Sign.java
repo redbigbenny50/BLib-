@@ -4,7 +4,7 @@ import com.blib.internal.common.molang.math.IValue;
 import com.blib.internal.common.molang.math.functions.Function;
 
 /**
- * Sign function Returns -1 for negative values, 0 for zero, and 1 for positive values
+ * {@code sign(x)}: -1 for negative values, 0 for zero, 1 for positive values.
  */
 public class Sign extends Function {
 

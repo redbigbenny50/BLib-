@@ -1,6 +1,6 @@
 package com.blib.api.client.animation.v1.command.sequence;
 
-/** Receives the timed events of a playing {@link AzSequence} - ported from AzureLib 3.1.13. */
+/** Receives the timed events of a playing {@link AzSequence}. */
 @FunctionalInterface
 public interface AzSequenceEventListener {
 

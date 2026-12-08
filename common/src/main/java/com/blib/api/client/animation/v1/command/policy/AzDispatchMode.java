@@ -1,13 +1,8 @@
 package com.blib.api.client.animation.v1.command.policy;
 
 /**
- * How a track should interpret a dispatched play command relative to whatever it is currently doing.
- * <p>
- * Today's legacy behavior (when no policy is set on a command) is behavior-tag-driven: same-sequence re-dispatch
- * restarts when the current animation is {@code PLAY_ONCE}, and no-ops for settled behaviors ({@code LOOP},
- * {@code HOLD_ON_LAST_FRAME}, {@code FREEZE_ON_FRAME}). The modes below replace that implicit policy with an explicit
- * one chosen at the command's construction.
- * </p>
+ * How a track handles a play command relative to what it is already doing. Without a mode, re-dispatching the same
+ * sequence restarts {@code PLAY_ONCE} and does nothing for looping, holding or frozen behaviors.
  */
 public enum AzDispatchMode {
 

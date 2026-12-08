@@ -75,7 +75,7 @@ public final class WaterPathMovementController {
             return;
         }
 
-        // Nov 10 - aquatic and amphibious mobs swim in full 3D (see applyFullSwim).
+        // Aquatic and amphibious mobs swim in full 3D (see applyFullSwim).
         if (navigator.getRuntimeConfig().getConfig().getEvaluatorConfig().getAquaticConfig().fullSwim()) {
             applyFullSwim(actor, waypointCenter, speedMultiplier);
             return;
@@ -152,7 +152,7 @@ public final class WaterPathMovementController {
     }
 
     private static boolean usesWaterPathMovement(PathfinderMob actor, PathNavigatorApi navigator) {
-        // Nov 10 - in a swim fluid: water, or lava for a mob that swims in lava (the nether strains).
+        // In a swim fluid: water, or lava for a mob that swims in lava.
         var swimsInLava = navigator.getRuntimeConfig().getConfig().getEvaluatorConfig().getAquaticConfig().swimsInLava();
 
         return SwimFluids.isInSwimFluid(actor, swimsInLava)
@@ -170,9 +170,9 @@ public final class WaterPathMovementController {
     private static final double FULL_SWIM_ACCELERATION = 0.06;
 
     /**
-     * Nov 10 - FULL 3D SWIMMING for aquatic and amphibious mobs: steer the velocity toward the waypoint in all three
-     * axes at once, with momentum, and point the body along the swim - yaw to the heading, pitch to the climb or dive -
-     * so a renderer can tilt the model with it. No surface bobbing: up and down are as free as across.
+     * Full 3D swimming for aquatic and amphibious mobs: steer the velocity toward the waypoint in all three axes at
+     * once, with momentum, and point the body along the swim (yaw to the heading, pitch to the climb or dive) so a
+     * renderer can tilt the model with it. No surface bobbing: up and down are as free as across.
      */
     private static void applyFullSwim(PathfinderMob actor, Vec3 waypointCenter, double speedMultiplier) {
         var offset = waypointCenter.subtract(actor.position());

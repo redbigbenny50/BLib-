@@ -65,8 +65,8 @@ public class LimbEntityModelRenderer extends AzEntityModelRenderer<DismemberedLi
                     );
 
                     // Re-run the source mob's armor + held-item layers at the limb's pose so armor and any held item
-                    // follow the limb (e.g. helmet on a severed head, bow on a severed arm). Bone-only path is
-                    // preserved above; these passes use the buffer source.
+                    // follow the limb (e.g. helmet on a severed head, bow on a severed arm). These passes need the
+                    // buffer source.
                     if (context.multiBufferSource() != null) {
                         LimbArmorRenderer.render(
                             animatable,

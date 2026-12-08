@@ -32,7 +32,7 @@ public final class NeoForgeFacadeCoveredBakedModel extends FacadeCoveredBakedMod
 
     private static final ModelProperty<BlockState> COVER_DISGUISE = new ModelProperty<>();
 
-    /** Dec 1 - another mod's pipe hidden inside its disguised cover is not drawn. */
+    /** Another mod's pipe hidden inside its disguised cover is not drawn. */
     private static final ModelProperty<Boolean> HIDE_PIPE = new ModelProperty<>();
 
     public NeoForgeFacadeCoveredBakedModel(BakedModel base) {
@@ -46,7 +46,7 @@ public final class NeoForgeFacadeCoveredBakedModel extends FacadeCoveredBakedMod
     }
 
     /**
-     * Adds a cover's look to model data WITHOUT asking the pipe's own model. Used for a piston-moved pipe in flight,
+     * Adds a cover's look to model data without asking the pipe's own model. Used for a piston-moved pipe in flight,
      * where the pipe's model would be asked about a spot it is not at (some mods expect their block entity there).
      */
     public ModelData withCover(ModelData data, @Nullable FacadeCover cover, BlockState state, BlockAndTintGetter level, BlockPos pos) {
@@ -112,8 +112,8 @@ public final class NeoForgeFacadeCoveredBakedModel extends FacadeCoveredBakedMod
     }
 
     /**
-     * Dec 1 - other mods' pipes often decide their particle texture and shading from their model data (Create, Refined
-     * Storage, AE2), so the wrapper hands those questions straight to the pipe's own model.
+     * Other mods' pipes often decide their particle texture and shading from their model data (Create, Refined Storage,
+     * AE2), so the wrapper hands those questions straight to the pipe's own model.
      */
     @Override
     public net.minecraft.client.renderer.texture.TextureAtlasSprite getParticleIcon(ModelData data) {

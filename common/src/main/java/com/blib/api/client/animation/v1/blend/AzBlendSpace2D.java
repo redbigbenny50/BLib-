@@ -6,21 +6,8 @@ import java.util.List;
 import com.blib.api.client.animation.v1.animator.AzAnimator;
 
 /**
- * A blend space over two inputs, such as forward and strafe speed, or aim yaw and pitch. Samples can be placed
- * anywhere; weights use gradient band interpolation (see {@link AzBlendWeights#gradientBand}), so the input landing on
- * a sample plays exactly that sample and moving between samples blends smoothly.
- *
- * <pre>{@code
- * AzBlendSpace2D.builder(this, "strafe")
- *     .input((entity, partialTick) -> entity.strafeSpeed(), (entity, partialTick) -> entity.forwardSpeed())
- *     .sample(0, 0, "idle")
- *     .sample(0, 1, "walk_forward")
- *     .sample(0, -1, "walk_backward")
- *     .sample(-1, 0, "walk_left")
- *     .sample(1, 0, "walk_right")
- *     .build()
- *     .addTo(container);
- * }</pre>
+ * A blend space over two inputs, such as strafe and forward speed. Weights use gradient band interpolation
+ * ({@link AzBlendWeights#gradientBand}), so an input sitting on a sample plays exactly that sample.
  *
  * @param <T> the animatable type
  */

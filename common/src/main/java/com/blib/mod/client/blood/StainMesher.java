@@ -8,19 +8,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 
 /**
- * Nov 26 - turns a {@link Stain} into vertices. The sprite is laid on the face's plane and cut, block by block, to the
- * part of each block's top (or side) that is really at that plane and not covered by a full block in front - so blood
- * never hangs over an edge into the air, never shows through a block, and wraps no further than the surface it is on.
- * Each piece is a convex polygon of up to 8 corners, drawn as a fan.
- * <p>
- * The vertex format is the game's NEW_ENTITY, read by BLib's own blood_stain shader: UV1 holds the spread ramp's start
- * (ticks before the build, never positive) and length, Normal holds the spread levels the ramp goes from and to
- * (negative = the sprite doesn't spread) and the wetness.
- * <p>
- * Dec 6 - or, for the game's ordinary cutout material (drawn so a shader pack lights the stains), as a plain entity
- * vertex: no overlay, the face's real normal, and texture coordinates that pick the frame of the plain sheet showing as
- * much of the sprite as has spread (see {@link BloodSprites#plainTexture()}).
- * </p>
+ * Turns a {@link Stain} into vertices, clipped block by block to the real surface so blood never overhangs an edge or
+ * shows through a block. For the blood_stain shader, UV1 and Normal carry the spread ramp and wetness; for the plain
+ * cutout material (shader packs) it writes ordinary entity vertices, see {@link BloodSprites#plainTexture()}.
  */
 final class StainMesher {
 
@@ -40,7 +30,7 @@ final class StainMesher {
 
     private static float[] scratch = new float[48];
 
-    /** Dec 6 - set for the stain being written: plain entity vertices, and its face's normal. */
+    /** Set for the stain being written: plain entity vertices, and its face's normal. */
     private static boolean plain;
 
     private static float normalX;

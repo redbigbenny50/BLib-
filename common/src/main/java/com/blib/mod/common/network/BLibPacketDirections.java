@@ -19,7 +19,7 @@ public class BLibPacketDirections {
     private static final BLibNetworkRegistry REGISTRY = BLib.MOD.registries().createNetworkRegistry();
 
     public static void initialize() {
-        // Nov 30 - the settings screen.
+        // The settings screen.
         REGISTRY.registerPacketDirection(
             new PacketDirection.S2C<>(
                 com.blib.mod.common.network.packet.S2CSettingsPayload.TYPE,
@@ -32,8 +32,8 @@ public class BLibPacketDirections {
                 com.blib.mod.common.network.packet.C2SSettingsPayload.CODEC
             )
         );
-        // ⚠ ADDED: networked item animation. The whole feature lives in com.blib.mod.common.animation_sync;
-        // this line and the client handler registration are the only edits outside that package.
+        // Networked item animation. The feature lives in com.blib.mod.common.animation_sync; this line and the
+        // client handler registration are its only hooks outside that package.
         REGISTRY.registerPacketDirection(
             new PacketDirection.S2C<>(S2CItemAnimationPayload.TYPE, S2CItemAnimationPayload.CODEC)
         );
@@ -57,21 +57,21 @@ public class BLibPacketDirections {
             new PacketDirection.S2C<>(S2CPathfindingNavDebugPayload.TYPE, S2CPathfindingNavDebugPayload.CODEC)
         );
         REGISTRY.registerPacketDirection(new PacketDirection.C2S<>(C2SGOAPTrackPayload.TYPE, C2SGOAPTrackPayload.CODEC));
-        // Nov 28 - limb hitbox data files.
+        // Limb hitbox data files.
         REGISTRY.registerPacketDirection(
             new PacketDirection.S2C<>(
                 com.blib.mod.common.network.packet.S2CLimbHitboxSettingsSyncPayload.TYPE,
                 com.blib.mod.common.network.packet.S2CLimbHitboxSettingsSyncPayload.CODEC
             )
         );
-        // Dec 1 - facade covers on other mods' pipes.
+        // Facade covers on other mods' pipes.
         REGISTRY.registerPacketDirection(
             new PacketDirection.S2C<>(
                 com.blib.mod.common.network.packet.S2CExternalFacadeCoversPayload.TYPE,
                 com.blib.mod.common.network.packet.S2CExternalFacadeCoversPayload.CODEC
             )
         );
-        // Nov 26 - advanced blood.
+        // Advanced blood.
         REGISTRY.registerPacketDirection(
             new PacketDirection.S2C<>(
                 com.blib.mod.common.network.packet.S2CBloodTypesSyncPayload.TYPE,
@@ -84,7 +84,7 @@ public class BLibPacketDirections {
                 com.blib.mod.common.network.packet.S2CBloodHitPayload.CODEC
             )
         );
-        // Dec 6 - blood kept by the server: what a player missed, and the blood on weapons.
+        // Blood kept by the server: what a player missed, and the blood on weapons.
         REGISTRY.registerPacketDirection(
             new PacketDirection.S2C<>(
                 com.blib.mod.common.network.packet.S2CBloodRecordsPayload.TYPE,

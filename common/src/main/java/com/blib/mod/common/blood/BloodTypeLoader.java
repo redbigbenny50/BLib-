@@ -20,8 +20,8 @@ import com.blib.api.common.blood.v1.BloodTypeRegistry;
 import com.blib.mod.BLib;
 
 /**
- * Nov 26 - reads {@code data/<namespace>/blib_blood/<name>.json} into {@link BloodTypeRegistry#SERVER}. The format is
- * described on {@link BloodType}. A file that cannot be read is skipped with one log line; the rest still load.
+ * Reads {@code data/<namespace>/blib_blood/<name>.json} into {@link BloodTypeRegistry#SERVER}. The format is described
+ * on {@link BloodType}. A file that cannot be read is skipped with one log line; the rest still load.
  */
 public final class BloodTypeLoader extends SimplePreparableReloadListener<Map<ResourceLocation, JsonObject>> {
 

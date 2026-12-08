@@ -8,19 +8,11 @@ import com.blib.api.client.model.v1.AzBone;
 import com.blib.api.client.model.v1.AzRestPose;
 
 /**
- * Baked skinned polygon mesh, deformed every frame by the bones in {@link #joints()} with linear blend skinning.
+ * Baked skinned mesh, deformed each frame by {@link #joints()} with linear blend skinning (up to
+ * {@link #MAX_INFLUENCES} weights per position). Renders as part of its owner {@link AzBone}.
  * <p>
- * Rest positions are in model space. Each position has up to {@link #MAX_INFLUENCES} joint influences with weights that
- * sum to one. The mesh belongs to an owner {@link AzBone} (the Blockbench armature) and renders as part of it, so
- * hiding the owner hides the mesh.
- * </p>
- * <p>
- * Instances are immutable and shared between copies of a baked model: arrays are copied on construction, array
- * accessors return copies, and per-frame code reads through the indexed getters, which don't allocate. The inverse bind
- * matrices come from the geometry file's rest pose ({@link AzRestPose}), never from live bone state: the factory builds
- * an unbound mesh, then {@link #withBindPose} produces the bound one once the whole bone tree is known. An unbound mesh
- * does not render.
- * </p>
+ * Immutable and shared; use the indexed getters per frame. Inverse bind matrices come from the file's
+ * {@link AzRestPose} via {@link #withBindPose}; an unbound mesh doesn't render.
  */
 public final class GeoSkinnedMesh {
 

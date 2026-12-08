@@ -5,16 +5,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Nov 9 - where a climbing mob's MODEL sits while it holds a wall or ceiling: the one placement both the renderer and
- * the limb hitboxes use, so a shot lands where the body is drawn.
- * <p>
- * [stated] "when they crawl the hitbox rotates with them now right" - the per-limb hitboxes (the bone volumes the
- * dismemberment and the crest immunity use) were placed by the body's YAW only, while the climbing body is drawn turned
- * flat against the wall. Both now take their axes from here. The plain collision box stays an upright box, as designed.
- * </p>
+ * Where a climbing mob's model sits while it holds a wall or ceiling. The renderer and the limb hitboxes both use it,
+ * so a shot lands where the body is drawn. The collision box stays upright.
  *
- * @param offset from the entity's position (feet) to the model's origin, in world blocks: the model's feet sit on the
- *               held face at the height of the box's middle
+ * @param offset from the entity's feet to the model's origin, in world blocks
  * @param modelX the world direction of the model's +X
  * @param modelY the world direction of the model's +Y (away from the face)
  * @param modelZ the world direction of the model's +Z (backwards; geo models look along -Z)

@@ -13,36 +13,21 @@ import com.blib.api.client.render.v1.BLibTransform;
 import com.blib.internal.client.render.item.config.BLibItemRendererConfigs;
 
 /**
- * Configuration for a {@link BLibGeoBoneItemRenderer}. Identifies which bone subtree of which geo model to render,
- * where its texture lives, how to position it for each {@link net.minecraft.world.item.ItemDisplayContext}, and
- * (optionally) an alternate transform set to use when the holder is using the item as a shield.
+ * Configuration for a {@link BLibGeoBoneItemRenderer}: which bone of which geo model to draw, its texture, and
+ * per-{@link net.minecraft.world.item.ItemDisplayContext} transforms, with an optional set for shield blocking.
  *
- * @param geoModel           Resource location of the geo JSON to source bones from. Typically an existing entity's geo
- *                           (e.g. {@code "avp_alien:geo/entity/queen.geo.json"}) so the head doesn't duplicate
- *                           resources.
- * @param texture            Texture for the rendered bone subtree. Usually the same texture the source entity uses, so
- *                           UV layout already matches.
- * @param boneName           Name of the bone whose subtree should be rendered. Every bone whose ancestor chain does not
- *                           pass through this bone is hidden via the renderer's
- *                           {@link com.blib.api.client.render.v1.BoneVisibilityFilter}. The bone itself and all its
- *                           descendants stay visible.
- * @param hiddenBoneNames    Descendant bones to hide while rendering the selected bone subtree.
- * @param idleTransforms     Transforms applied per-context when the holder is not using the item as a shield (or
- *                           always, if {@code blockingTransforms} is null). Lookup falls back to
- *                           {@link BLibTransform#IDENTITY} for any context not explicitly set.
- * @param blockingTransforms Optional alternate transform set used when {@code isBlocking.test(stack)} returns true
- *                           (typically: holder is currently using the item as a shield). {@code null} means use
- *                           {@code idleTransforms} regardless of use state.
- * @param isBlocking         Predicate that decides per-frame whether to apply {@code blockingTransforms}. Called only
- *                           when {@code blockingTransforms} is non-null. Default checks the local client player's use
- *                           state, which is correct for first-person rendering of the local player only.
- * @param assetConfigId      Non-null when this config was constructed via {@link #fromAsset} — the id of the asset
- *                           entry in {@code assets/<ns>/blib/item_renderers/<id>.json} that the transforms snapshot was
- *                           lifted from. The transforms fields ({@code idleTransforms}, {@code blockingTransforms}) are
- *                           {@code BLibTunableItemTransforms} bound to a dynamic supplier in this case, so reloads of
- *                           the underlying asset propagate automatically — the {@code assetConfigId} marker is mainly
- *                           for the modeler inspector (so it knows the save target for auto-saved edits) and tooling.
- *                           Null for fully Java-built configs.
+ * @param geoModel           Geo JSON to take bones from, usually an existing entity's.
+ * @param texture            Texture for the bone subtree, usually the source entity's.
+ * @param boneName           Bone whose subtree is rendered; nothing outside it is drawn.
+ * @param hiddenBoneNames    Descendant bones to hide while rendering the subtree.
+ * @param idleTransforms     Per-context transforms when not blocking; missing contexts use
+ *                           {@link BLibTransform#IDENTITY}.
+ * @param blockingTransforms Transforms while {@code isBlocking} is true, or {@code null} to always use
+ *                           {@code idleTransforms}.
+ * @param isBlocking         Per-frame blocking check; the default reads the local player, so it suits first person
+ *                           only.
+ * @param assetConfigId      Asset id when built with {@link #fromAsset} (used by the modeler inspector); null
+ *                           otherwise.
  */
 public record BLibGeoBoneItemRendererConfig(
     ResourceLocation geoModel,
@@ -68,16 +53,9 @@ public record BLibGeoBoneItemRendererConfig(
     }
 
     /**
-     * Build a config whose transforms come from a JSON asset entry rather than Java code. The asset (already loaded by
-     * {@code BLibItemRendererConfigLoader} on resource reload) supplies geo model id, texture, bone name, and both
-     * transform sets. Transform reads consult the live registry every frame via
-     * {@link BLibTunableItemTransforms#wrapDynamic}, so resource-pack reloads (and inspector edits written into the
-     * per-project resource pack) propagate without re-instantiating the renderer.
-     * <p>
-     * The {@code itemId} is the {@link net.minecraft.world.item.Item}'s registry id; it's needed at construction time
-     * because {@code BLibTunableItemTransforms} keys overrides and bases by item id. The renderer's structural fields
-     * (model / texture / bone) are baked at construction — if the asset isn't loaded yet they're left as placeholders,
-     * which only matters in pathological cases (item registered to a config id that no pack ships).
+     * Builds a config from a JSON asset entry loaded by {@code BLibItemRendererConfigLoader}. Transforms are read live
+     * via {@link BLibTunableItemTransforms#wrapDynamic}, so reloads apply without a new renderer; model, texture and
+     * bone are fixed at construction. {@code itemId} is the item's registry id.
      */
     public static BLibGeoBoneItemRendererConfig fromAsset(
         ResourceLocation itemId,

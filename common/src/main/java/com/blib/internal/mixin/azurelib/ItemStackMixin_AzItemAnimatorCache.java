@@ -37,12 +37,11 @@ public abstract class ItemStackMixin_AzItemAnimatorCache implements AzAnimatorAc
     }
 
     /**
-     * The stack's own id when it has one (an item in use); otherwise ONE shared key per item.
+     * The stack's own id when it has one (an item in use); otherwise one shared key per item.
      * <p>
-     * Oct 29: identity items only carry an id while equipped now (see AzItemIdentity), so the same item drawn as an
-     * inventory icon, in a storage screen or on the ground has none. Without a key it would get a brand-new animator -
-     * with its own deep-copied model - on every frame it is drawn. One shared animator per item avoids that; it is also
-     * an improvement for animated items that never had an id at all, which rebuilt every frame before.
+     * Identity items only carry an id while equipped (see AzItemIdentity), so an item drawn as an inventory icon, in a
+     * storage screen or on the ground has none. Without a key it would get a new animator, with its own deep-copied
+     * model, on every frame it is drawn.
      */
     private static @Nullable UUID cacheKey(ItemStack stack) {
         if (stack.isEmpty()) {

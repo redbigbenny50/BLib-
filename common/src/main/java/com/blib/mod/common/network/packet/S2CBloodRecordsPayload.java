@@ -12,8 +12,8 @@ import com.blib.mod.BLib;
 import com.blib.mod.common.blood.BloodRecord;
 
 /**
- * Dec 6 - server to client: blood that was spilled near here while this player was not there to see it (they had logged
- * out, were elsewhere, or had only just arrived). The client lays the stains down at once, at their real age.
+ * Server to client: blood that was spilled near here while this player was not there to see it (they had logged out,
+ * were elsewhere, or had only just arrived). The client lays the stains down at once, at their real age.
  */
 public record S2CBloodRecordsPayload(
     List<BloodRecord> records

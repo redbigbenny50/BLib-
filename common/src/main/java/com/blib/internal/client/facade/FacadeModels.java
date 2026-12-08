@@ -27,15 +27,11 @@ import com.blib.api.common.block.v1.facade.FacadeCoverable;
 import com.blib.api.common.block.v1.facade.FacadeShape;
 
 /**
- * Swaps every {@link FacadeBlock}'s baked models (each block state, plus its inventory item) for a facade model, and
- * gives disguised facades their disguise's tint. Driven by each loader's client hooks: NeoForge
- * {@code ModelEvent.ModifyBakingResult} + {@code RegisterColorHandlersEvent.Block}, Fabric
- * {@code ModelModifier.AfterBake} + {@code ColorProviderRegistry}.
+ * Swaps every {@link FacadeBlock}'s baked models (block states and item) for a facade model and tints disguised
+ * facades, driven by each loader's model-bake and colour-handler hooks.
  * <p>
- * Each loader installs its own model class through {@link #setModelFactory}, because reading a disguise at render time
- * is loader-specific (NeoForge model data, Fabric's renderer API). The table of facade model locations is rebuilt at
- * every resource reload from the block registry, so any mod's facade blocks are covered with no extra code.
- * </p>
+ * Each loader supplies its model class through {@link #setModelFactory}, since reading a disguise at render time is
+ * loader-specific. Locations are rebuilt from the block registry on every reload, so other mods' facades are covered.
  */
 @ApiStatus.Internal
 public final class FacadeModels {
@@ -71,14 +67,14 @@ public final class FacadeModels {
         var table = new HashMap<ModelResourceLocation, FacadeShape>();
         var covered = new HashSet<ModelResourceLocation>();
 
-        // Dec 1 - covers on other mods' pipes: client regions must find their level, and the pipes' colour handlers
+        // Covers on other mods' pipes: client regions must find their level, and the pipes' colour handlers
         // must answer the cover's disguise tint.
         com.blib.mod.client.facade.ExternalFacadeCoversClient.install();
         wrapExternalColors();
 
         for (var block : BuiltInRegistries.BLOCK) {
-            // Dec 1 - another mod's pipe or cable: EVERY state can carry a cover (it is kept beside the block, not in
-            // its state), so every state gets the covered model. Without a cover it draws exactly as before.
+            // Another mod's pipe or cable: every state can carry a cover (it is kept beside the block, not in its
+            // state), so every state gets the covered model. Without a cover it draws as normal.
             if (com.blib.api.common.block.v1.facade.ExternalFacadeCovers.isCoverable(block)) {
                 for (var state : block.getStateDefinition().getPossibleStates()) {
                     covered.add(BlockModelShaper.stateToModelLocation(state));
@@ -139,10 +135,10 @@ public final class FacadeModels {
     }
 
     /**
-     * Dec 1 - wraps each coverable other-mod pipe's OWN colour handler (or none) so it also answers a disguised cover's
-     * tint, which arrives with {@link FacadeCoveredBakedModel#EXTERNAL_TINT_OFFSET} added. Registering a handler of our
-     * own would throw the pipe's away. Done at each model bake, after every mod has registered its handlers; a pipe
-     * already wrapped is left alone.
+     * Wraps each coverable other-mod pipe's own colour handler (or none) so it also answers a disguised cover's tint,
+     * which arrives with {@link FacadeCoveredBakedModel#EXTERNAL_TINT_OFFSET} added. Registering a handler of our own
+     * would throw the pipe's away. Done at each model bake, after every mod has registered its handlers; a pipe already
+     * wrapped is left alone.
      */
     private static void wrapExternalColors() {
         var access = colorAccess;
@@ -213,9 +209,9 @@ public final class FacadeModels {
     }
 
     /**
-     * Every facade block and every block that can carry a facade cover, for colour registration. ⚠ A coverable block
-     * gets BLib's handler, so it must not rely on a colour handler of its own (avp_human's pipes and cables have none;
-     * their own faces are untinted, and this handler leaves untinted faces alone).
+     * Every facade block and every block that can carry a facade cover, for colour registration. A coverable block gets
+     * BLib's handler, so it must not rely on a colour handler of its own (avp_human's pipes and cables have none; their
+     * own faces are untinted, and this handler leaves untinted faces alone).
      */
     public static Block[] facadeBlocks() {
         var blocks = new ArrayList<Block>();

@@ -3,18 +3,10 @@ package com.blib.api.client.animation.v1.animator;
 import net.minecraft.world.item.ItemDisplayContext;
 
 /**
- * Identifies which of an {@link net.minecraft.world.item.ItemStack ItemStack}'s animators is being used. <br>
- * By default every item stack has a single animator ({@link #DEFAULT}) shared by every {@link ItemDisplayContext}. When
- * a renderer opts in with {@code AzItemRendererConfig.Builder#useSeparateFirstPersonAnimator()}, the first-person hand
- * contexts get their own animator ({@link #FIRST_PERSON}) with its own controllers, bone state and timer, so the
- * first-person and third-person views of the same stack can play different animations at the same time. <br>
- * <br>
- * The view being rendered is tracked per thread while an item renders, so anything that looks the stack's animator up
- * during that render (render layers, the model provider, custom pipeline code) gets the animator for the view being
- * drawn. Outside of rendering the current view is always {@link #DEFAULT}.
- * <p>
- * Ported from AzureLib (Azure, Oct 12 2026: "Add separate first-person item animators"). BLib dispatches item commands
- * client-side only, so AzureLib's network codec for this enum is not needed here.
+ * Which of an {@link net.minecraft.world.item.ItemStack ItemStack}'s animators is in use. Every stack has one
+ * {@link #DEFAULT} animator unless its renderer opts into a separate {@link #FIRST_PERSON} one, so first- and
+ * third-person views can play different animations. The view is tracked per thread while rendering and is
+ * {@link #DEFAULT} otherwise.
  */
 public enum AzItemAnimatorView {
 

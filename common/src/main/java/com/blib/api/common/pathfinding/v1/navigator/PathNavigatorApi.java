@@ -26,9 +26,9 @@ public interface PathNavigatorApi extends PathNavigationCommands, PathNavigation
     PathNavigationRuntimeConfig getRuntimeConfig();
 
     /**
-     * Nov 10 - leaves one cell out of this navigator's searches for a while: a spot the mob tried to move into and
-     * could not. Follow it with {@link PathNavigationCommands#requestReplan} for a route that goes round it. Does
-     * nothing by default.
+     * Leaves one cell out of this navigator's searches for a while: a spot the mob tried to move into and could not.
+     * Follow it with {@link PathNavigationCommands#requestReplan} for a route that goes round it. Does nothing by
+     * default.
      *
      * @param pos   the cell
      * @param ticks for how many navigator ticks
@@ -36,9 +36,9 @@ public interface PathNavigatorApi extends PathNavigationCommands, PathNavigation
     default void avoidCellFor(net.minecraft.core.BlockPos pos, int ticks) {}
 
     /**
-     * Nov 11 - tells the route how far ABOVE the hold it is heading for this body is hanging, in blocks (0 for none). A
-     * body under a ceiling hangs hard up against it, which over a cell with headroom is most of a block above where the
-     * route has that cell's hold; without this the hold was never counted as reached from up there.
+     * Tells the route how far above the hold it is heading for this body is hanging, in blocks (0 for none). A body
+     * under a ceiling hangs hard up against it, which over a cell with headroom is most of a block above the route's
+     * hold; without this the hold would never count as reached from up there.
      *
      * @param lift how far above its hold the body hangs, in blocks
      */

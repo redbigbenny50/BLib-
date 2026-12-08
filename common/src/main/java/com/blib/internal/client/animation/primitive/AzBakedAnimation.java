@@ -7,8 +7,8 @@ import com.blib.internal.client.animation.track.keyframe.AzBoneAnimation;
  *
  * @param defaults    playback defaults authored in the animation JSON ({@code loop}, {@code repeat_times},
  *                    {@code freeze_at}), used when a command doesn't say otherwise
- * @param poseWeights AzureLib 3.2.7 (ported Nov 26) - pose modifier weights the animation sets while it plays, authored
- *                    in the animation JSON's {@code azurelib:pose_weights}; see AzPoseWeights
+ * @param poseWeights pose modifier weights the animation sets while it plays, authored in the animation JSON's
+ *                    {@code azurelib:pose_weights}; see AzPoseWeights
  */
 public record AzBakedAnimation(
     String name,

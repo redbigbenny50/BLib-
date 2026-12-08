@@ -4,7 +4,7 @@ import com.blib.internal.common.molang.math.IValue;
 import com.blib.internal.common.molang.math.functions.Function;
 
 /**
- * Min angle function Wraps an angle in degrees into the range [-180, 180)
+ * {@code min_angle(a)}: wraps an angle in degrees into the range [-180, 180).
  */
 public class MinAngle extends Function {
 

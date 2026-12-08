@@ -16,31 +16,10 @@ import com.blib.api.common.mod.v1.BLibMod;
 import com.blib.internal.client.service.BLibInternalClientServices;
 
 /**
- * Armor from other mods on an Az entity: anything that has no {@link AzArmorRenderer} but does supply its own humanoid
- * model - GeckoLib armor first and foremost, and on NeoForge any mod using the loader's armor-model hook.
- * <p>
- * ⚠⚠ WHY THIS EXISTS. {@code AzArmorLayer} had two paths: an Az renderer if one was registered, else the material's raw
- * {@code _layer_1/_layer_2} textures on the vanilla humanoid parts. GeckoLib armor draws its own geo model and often
- * ships only one of those two textures (Fracture Point's plate and shoulder pads have no layer 2, its backpack no layer
- * 1), so on a marine it rendered as vanilla's magenta-and-black missing texture. This is the third path.
- * <p>
- * HOW A GECKOLIB PIECE IS DRIVEN - copied from GeckoLib's own {@code InternalUtil.tryRenderGeoArmorPiece}, the code
- * path vanilla's {@code HumanoidArmorLayer} goes through on both loaders, plus the per-part restriction its
- * {@code ItemArmorGeoLayer} uses when GeckoLib entities wear armor:
- * <ol>
- * <li>{@code GeoRenderProvider.of(item).getGeoArmorRenderer(entity, stack, slot, baseModel)} - the renderer, which IS a
- * {@code HumanoidModel}.</li>
- * <li>{@code prepForRender(entity, stack, slot, baseModel, bufferSource, partialTick, limbSwing, ...)} then
- * {@code baseModel.copyPropertiesTo(renderer)} - without the prep the renderer has no entity and logs an error instead
- * of drawing.</li>
- * <li>{@code applyBoneVisibilityByPart(slot, part, baseModel)} - only the geo bones belonging to the one vanilla part
- * being drawn, since Az draws armor bone by bone.</li>
- * <li>{@code renderToBuffer(pose, null, light, overlay, color)} - it binds its own texture and buffers, so the consumer
- * passed is ignored, exactly as BLib's own Az path passes null.</li>
- * </ol>
- * THE GUARD IS THE INNER CLASS. Every GeckoLib type lives in {@link GeckoLib}, loaded only once {@code geckolib} is
- * confirmed present, so nothing here resolves it on an install without GeckoLib. GeckoLib is a {@code compileOnly}
- * dependency of the common module for that reason alone.
+ * Draws armor from other mods that has no {@link AzArmorRenderer} but its own humanoid model, mainly GeckoLib armor,
+ * one vanilla part at a time, following GeckoLib's {@code InternalUtil.tryRenderGeoArmorPiece}. Skip
+ * {@code prepForRender} and the renderer logs an error instead of drawing. GeckoLib types stay inside the inner
+ * {@link GeckoLib} class so nothing loads them when GeckoLib is absent.
  */
 public final class AzForeignArmor {
 

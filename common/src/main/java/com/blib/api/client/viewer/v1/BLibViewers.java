@@ -7,17 +7,9 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Recipe-viewer pages for any mod, without the mod depending on JEI, REI or EMI.
- * <p>
- * [stated] Oct 24 - the AVP mods' recipe-viewer work: drops for every mob and block, infections and more, in JEI, REI
- * and EMI. A mod registers {@link ViewerCategory categories} and lazy page suppliers here during CLIENT setup; BLib's
- * own JEI, REI and EMI plugins draw every registered page the same way. So a mod with no viewer dependency at all -
- * avp_alien, avp_predator - still gets full JEI, REI and EMI support, and all three viewers always show the same thing.
- * </p>
- * <p>
- * Suppliers run when the viewer (re)loads its recipes - after the player has joined, so the level, its registries and
- * the synced tags are all available. They must be quick and must never throw; a failing supplier is logged and skipped.
- * </p>
+ * Recipe-viewer pages for any mod without a JEI, REI or EMI dependency: register {@link ViewerCategory categories} and
+ * page suppliers here during client setup and BLib's plugins draw them in all three. Suppliers run on each viewer
+ * reload after the player joins; keep them quick. A throwing supplier is logged and skipped.
  */
 public final class BLibViewers {
 

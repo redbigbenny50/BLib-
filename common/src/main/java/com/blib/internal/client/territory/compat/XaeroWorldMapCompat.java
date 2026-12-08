@@ -55,15 +55,10 @@ public class XaeroWorldMapCompat {
     /**
      * Whether Xaero's highlighter API is present and usable.
      * <p>
-     * ⚠⚠ CATCHES THROWABLE ON PURPOSE, AND NARROWING IT WILL BRING THE CRASH BACK. Loading a class runs the mixin
-     * transformer over it, so this probe executes every OTHER mod's mixins that target Xaero. If one of those is broken
-     * - a redirect whose target method no longer exists after a Xaero update, say - mixin throws
-     * {@code MixinTransformerError}, which is an {@code Error} but NOT a {@code LinkageError}, so the narrower catch
-     * that used to be here let it straight through. The result was a hard load failure blamed on BLib, in a stack where
-     * BLib's only involvement was asking whether a class existed.
-     * <p>
-     * This is a feature-availability question and nothing more. Any answer other than "yes" means the same thing to us,
-     * so every failure gets the same reply and the game keeps loading.
+     * Catches {@code Throwable} on purpose; don't narrow it. Loading a class runs the mixin transformer, so this probe
+     * also runs every other mod's mixins that target Xaero. A broken one throws {@code MixinTransformerError}, an
+     * {@code Error} that is not a {@code LinkageError}, and would otherwise crash the game with BLib in the stack. Any
+     * failure just means the integration is unavailable.
      */
     private static boolean isHighlighterApiAvailable() {
         try {

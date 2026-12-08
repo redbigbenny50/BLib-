@@ -41,7 +41,7 @@ public class TickingLightBlockEntity extends BlockEntity {
         var block = level.getBlockState(getBlockPos()).getBlock();
 
         if (block instanceof TickingLightBlock) {
-            // Dec 1 - quietly: no neighbour updates for a muzzle flash going out (DynamicBlockLighting).
+            // Quietly: no neighbour updates when a muzzle flash goes out.
             com.blib.api.common.block.v1.DynamicBlockLighting.remove(level, getBlockPos());
         } else {
             setRemoved();

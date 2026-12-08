@@ -9,17 +9,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.blib.internal.common.perf.BLibPerfProfiler;
 
 /**
- * Oct 5 - splits a mob's vanilla AI step for {@code /blib perf}'s "where the time goes" table: sensing and the target
- * and goal selectors, then path following, then the mob's own customServerAiStep, then the move/look/jump controls.
- * <p>
- * The boundaries are the calls Mob.serverAiStep makes, in the order they appear in its 1.21.1 bytecode (checked):
- * sensing, target and goal selectors, {@code navigation.tick()}, {@code customServerAiStep()}, then
- * {@code moveControl.tick()} and the look and jump controls. Every injection is optional ({@code require = 0}): a
- * profiler must never be the reason the game will not start.
- * </p>
- * <p>
- * Costs one static boolean read per boundary while no session runs.
- * </p>
+ * Splits a mob's vanilla AI step for {@code /blib perf} at the calls Mob.serverAiStep makes: sensing and selectors,
+ * navigation, customServerAiStep, then the controls. All injections are {@code require = 0}: a profiler must never stop
+ * the game starting.
  */
 @Mixin(Mob.class)
 public abstract class MixinMob_PerfBreakdown {

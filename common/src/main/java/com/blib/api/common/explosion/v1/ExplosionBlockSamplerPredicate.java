@@ -9,15 +9,12 @@ public interface ExplosionBlockSamplerPredicate {
     boolean test(Explosion explosion, BlockPos pos);
 
     /**
-     * The order of these two tests matters and is not cosmetic.
+     * Distance is tested before the block state, and the order matters for speed.
      * <p>
-     * The cursors sweep cubic walls, but an explosion's shape is an ellipsoid, so a large blast offers up several times
-     * more positions than it will ever destroy — for a 128-block radius, roughly 11.5 million considered against 3
-     * million kept. Testing the block state first meant a chunk lookup for every one of those rejects. The distance
-     * test is pure integer arithmetic on values the caller already has, so it now runs first and the state lookup only
-     * happens for positions that are genuinely inside the blast.
-     * <p>
-     * The set of blocks that pass is unchanged.
+     * The cursors sweep cubic walls, but an explosion's shape is an ellipsoid, so a large blast offers several times
+     * more positions than it will ever destroy (for a 128-block radius, roughly 11.5 million considered against 3
+     * million kept). The distance test is pure integer arithmetic, so running it first means the chunk lookup for the
+     * block state only happens for positions inside the blast.
      */
     ExplosionBlockSamplerPredicate DEFAULT = (explosion, pos) -> {
         var centerPos = explosion.config().centerBlockPosition();

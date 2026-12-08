@@ -16,7 +16,6 @@ public class UnequipItemAction {
     ) {
         var targetSlotItemStack = livingEntityWithInventory.getItemBySlot(equipmentSlot);
 
-        // Remove the item from the entity's inventory.
         var result = livingEntityWithInventory.getInventory().addItemStack(targetSlotItemStack);
 
         return switch (result) {

@@ -16,13 +16,8 @@ import com.blib.internal.client.profiling.profile.ReportWriter;
 import com.blib.mod.BLib;
 
 /**
- * The {@code /blib_render_profiler} client command, built over the loader's command source type:
- * <ul>
- * <li>{@code start} / {@code start jfr}: begin a session, optionally with a JFR recording alongside</li>
- * <li>{@code stop [label]}: end the session and write reports to {@code <game dir>/azurelibprofiler/}</li>
- * <li>{@code reset}: discard data collected so far and keep going</li>
- * <li>{@code status}: show elapsed time and entry count</li>
- * </ul>
+ * The {@code /blib_render_profiler} client command: {@code start [jfr]}, {@code stop [label]} (reports go to
+ * {@code <game dir>/azurelibprofiler/}), {@code reset} and {@code status}.
  */
 @ApiStatus.Internal
 public final class BLibRenderProfilerCommands {

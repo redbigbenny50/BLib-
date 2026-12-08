@@ -1,7 +1,7 @@
 package com.blib.internal.common.molang.math;
 
 /**
- * Negative operator class This class is responsible for inverting given value
+ * Unary minus, {@code -x}.
  */
 public class Negative implements IValue {
 

@@ -21,14 +21,9 @@ import com.blib.api.common.nbt.v1.model.NBTSerializable;
 import com.blib.mod.common.registry.init.BLibDataSyncKeys;
 
 /**
- * Per-entity component tracking which limbs have been detached.
- * <p>
- * The authoritative state lives on the server. The same set is mirrored to watching clients through
- * {@code BLibDataSyncKeys.ENTITY_DETACHED_LIMBS} so the renderer's bone visibility filter can hide the corresponding
- * bones.
- * <p>
- * NBT persistence is handled directly here (rather than through {@code DataContainer}) because the underlying container
- * only persists primitive values today.
+ * Per-entity record of detached limbs. Server-authoritative, mirrored to clients through
+ * {@code BLibDataSyncKeys.ENTITY_DETACHED_LIMBS} to hide the bones. Saved to NBT here because DataContainer only
+ * persists primitives.
  */
 public final class DismembermentManager implements NBTSerializable {
 

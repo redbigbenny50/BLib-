@@ -16,24 +16,9 @@ import java.util.List;
 import com.blib.api.common.tag.v1.BLibMobEffectTags;
 
 /**
- * Lets a downstream mod opt an effect out of milk's effect-wipe by tagging it into
- * {@link BLibMobEffectTags#MILK_IMMUNE}. Vanilla {@code MilkBucketItem.finishUsingItem} indiscriminately removes every
- * active effect; we want stealth cloaks, curses, and other lore-bound effects to survive an unrelated drink.
- * <p>
- * Implementation strategy: snapshot every active effect whose holder is in the tag at HEAD, let {@code finishUsingItem}
- * run its wipe (whatever form that takes), then re-apply the snapshot at RETURN. The re-applied instances preserve
- * their original duration, amplifier, ambient flag, and visibility flags, so the user-visible behavior is "milk no-ops
- * against tagged effects" rather than "milk refreshes their timer."
- * <p>
- * Loader-agnostic by design — vanilla calls {@code LivingEntity.removeAllEffects()} from {@code finishUsingItem};
- * NeoForge patches the same method to call {@code LivingEntity.removeEffectsCuredBy(EffectCures.MILK)} instead. Either
- * internal call wipes the tagged effects, but the HEAD-snapshot / RETURN-restore pair survives both implementations
- * because both injection points exist on both loaders. The earlier {@code @Redirect}-based version targeted only the
- * vanilla call site and crashed NeoForge with a "Scanned 0 target(s)" injection failure.
- * <p>
- * Snapshot state lives in a {@link ThreadLocal} stack so nested {@code finishUsingItem} calls (vanishingly unlikely,
- * but cheap to defend against) don't interfere with each other. Each HEAD inject pushes a fresh list and the matching
- * RETURN inject pops it.
+ * Effects tagged {@link BLibMobEffectTags#MILK_IMMUNE} survive milk: snapshot them at HEAD of {@code finishUsingItem},
+ * restore them unchanged at RETURN. Don't redirect the inner wipe call instead: vanilla and NeoForge call different
+ * methods. Snapshots sit on a {@link ThreadLocal} stack in case of nested calls.
  */
 @Mixin(MilkBucketItem.class)
 public abstract class MixinMilkBucketItem_PreserveTaggedEffects {

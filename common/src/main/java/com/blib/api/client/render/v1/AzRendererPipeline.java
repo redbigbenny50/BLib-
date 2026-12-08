@@ -12,7 +12,7 @@ import com.blib.api.client.profiling.v1.AzProfiler;
 
 public abstract class AzRendererPipeline<K, T> implements AzPhasedRenderer<K, T> {
 
-    /** AzureLib 3.2.3 (ported Oct 31) - used only when the config turns translucency sorting on. */
+    /** Used only when the config turns translucency sorting on. */
     private final AzTranslucencySorter translucencySorter = new AzTranslucencySorter();
 
     protected final AzRendererConfig<K, T> config;
@@ -51,8 +51,8 @@ public abstract class AzRendererPipeline<K, T> implements AzPhasedRenderer<K, T>
     ) {
         AzProfiler.begin(AzProfileStage.RENDER, animatable);
 
-        // AzureLib 3.2.3 (ported Oct 31) - opt-in translucency sorting: everything this render draws goes through the
-        // sorter, which draws the translucent part back to front at the end.
+        // Opt-in translucency sorting: everything this render draws goes through the sorter, which draws the
+        // translucent part back to front at the end.
         var originalBufferSource = bufferSource;
         var sortFilter = config.translucencySortFilter();
         var sorting = sortFilter != null && !translucencySorter.isActive();
@@ -100,7 +100,7 @@ public abstract class AzRendererPipeline<K, T> implements AzPhasedRenderer<K, T>
             layerRenderer.applyRenderLayers(context);
             AzProfiler.end(AzProfileStage.RENDER_LAYERS);
 
-            // Nov 26 - advanced blood on a held weapon drawn with a BLib model (vanilla-model items get theirs from
+            // Advanced blood on a held weapon drawn with a BLib model (vanilla-model items get theirs from
             // MixinItemRenderer_WeaponBlood). Only items; nothing happens unless the weapon is bloody.
             if (animatable instanceof net.minecraft.world.item.ItemStack) {
                 com.blib.mod.client.blood.WeaponBlood.renderAz(context);

@@ -23,7 +23,8 @@ public class BLibPropertySchema {
 
     private BLibPropertySchema(boolean alignPropertyValues, List<Line> lines) {
         this.alignPropertyValues = alignPropertyValues;
-        this.lines = Collections.unmodifiableList(lines);
+        // A copy, not a view: a builder used again after build() does not change this schema's lines.
+        this.lines = Collections.unmodifiableList(new java.util.ArrayList<>(lines));
         this.pathToPropertyMap = lines.stream()
             .filter(line -> line instanceof Line.Property<?>)
             .map(line -> {

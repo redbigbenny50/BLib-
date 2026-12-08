@@ -22,22 +22,10 @@ import com.blib.mod.common.network.packet.S2CClaimHudEventPayload;
 import com.blib.mod.common.registry.init.BLibGameRules;
 
 /**
- * ⚠ Aug 28 — the server-side brain of the claim HUD, replacing the old every-10-ticks action-bar spam with
- * EDGE-TRIGGERED notices, exactly as he ruled it:
- * <ul>
- * <li>Entering a faction's territory: one "Entering X territory" notice, faction name coloured by standing — green
- * friendly, yellow neutral, red hostile — then it fades. Leaving: one "Leaving X territory". Crossing between two
- * claimed chunks of the SAME faction fires nothing.</li>
- * <li>Awareness tiers by standing: friendly territory stays silent; neutral territory says the faction is taking notice
- * when a member actually SEES the player; hostile territory says the faction is aware of the trespassing when seen or
- * targeted, as a flashing red title.</li>
- * <li>Re-arm is ESCAPE-BASED, never a timer (his ruling: timers are annoying): after a genuine escape — no member sees
- * the player and none is targeting them for a few seconds — the next detection fires again.</li>
- * <li>"Seen" = a member of that faction within {@link #SEEN_RANGE} blocks with line of sight, consulting
- * {@link BLibPerception} so a cloaked player is not seen by anything the cloak works on.</li>
- * </ul>
- * Polled once a second per player. The {@code blibClaimHudMessages} gamerule silences every notice;
- * {@code blibClaimMapOverlay} rides to the client in the settings sync and gates the map highlighter there.
+ * Server side of the claim HUD: one-shot "Entering/Leaving X territory" notices coloured by standing, plus "taking
+ * notice" (neutral) or flashing trespass (hostile) when a member within {@code SEEN_RANGE} sees the player (respecting
+ * {@link BLibPerception} cloaks). Re-arms only after a real escape, never on a timer. Polled once a second per player;
+ * the {@code blibClaimHudMessages} game rule silences it all.
  */
 public final class ClaimAwarenessTracker {
 
@@ -73,7 +61,7 @@ public final class ClaimAwarenessTracker {
         var hudMessages = level.getGameRules().getBoolean(BLibGameRules.CLAIM_HUD_MESSAGES);
         var mapOverlay = level.getGameRules().getBoolean(BLibGameRules.CLAIM_MAP_OVERLAY);
 
-        // Settings ride to the client on join and whenever a gamerule flips — the client cannot read gamerules.
+        // Settings ride to the client on join and whenever a gamerule flips; the client cannot read gamerules.
         var settingsBits = (mapOverlay ? 1 : 0) | (hudMessages ? 2 : 0);
 
         if (settingsBits != state.lastSettingsBits) {
@@ -82,7 +70,7 @@ public final class ClaimAwarenessTracker {
         }
 
         var claimantsHere = BLib.MOD.territory().getClaimants(level, new ChunkPos(player.blockPosition()));
-        // Nov 9 - a hidden faction (BLibClaimVisibility) is not announced, noticed or tracked as "inside".
+        // A hidden faction (BLibClaimVisibility) is not announced, noticed or tracked as "inside".
         var factionsHere = new java.util.ArrayList<ResourceLocation>();
 
         for (var factionId : claimantsHere) {
@@ -99,8 +87,8 @@ public final class ClaimAwarenessTracker {
             }
 
             for (var factionId : state.inside) {
-                // Nov 9 - a claim that was just HIDDEN while the player still stands in it drops out silently; it is
-                // not a "leaving X territory".
+                // A claim that was just hidden while the player still stands in it drops out silently; it is not a
+                // "leaving X territory".
                 if (!factionsHere.contains(factionId) && !claimantsHere.contains(factionId)) {
                     send(player, event(S2CClaimHudEventPayload.KIND_LEAVE, level, player, factionId));
                 }
@@ -111,12 +99,9 @@ public final class ClaimAwarenessTracker {
         state.inside.addAll(factionsHere);
 
         // Awareness only applies inside someone's territory, and never in friendly territory.
-        // ⚠⚠ A CREATIVE OR SPECTATOR PLAYER IS NOT THERE AS FAR AS A FACTION IS CONCERNED. Mobs cannot target them
-        // and nothing is ever dispatched at them, so reporting that a hive has 'taken note' of one is simply wrong -
-        // and it reads exactly like a spawn trigger to anyone testing, which cost real time chasing a phantom.
-        //
-        // ⚠ The ENTER/LEAVE notifications above are left alone on purpose: knowing whose ground you are standing on
-        // is useful in creative, and unlike this it makes no claim about being seen.
+        // Creative and spectator players are not there as far as a faction is concerned: mobs cannot target them, so
+        // an awareness notice would be false (and looks like a spawn trigger when testing). The enter/leave notices
+        // above still fire for them; they make no claim about being seen.
         if (player.isCreative() || player.isSpectator()) {
             return;
         }
@@ -164,7 +149,7 @@ public final class ClaimAwarenessTracker {
                     state.armed.put(factionId, Boolean.FALSE);
                 }
             } else if (!armed) {
-                // His re-arm rule: a genuine escape, not a timer — unseen AND unaggroed for a few clean polls.
+                // Re-arm on a genuine escape, not a timer: unseen and unaggroed for a few clean polls.
                 var polls = state.escapePolls.merge(factionId, 1, Integer::sum);
 
                 if (polls >= ESCAPE_POLLS) {
@@ -189,10 +174,9 @@ public final class ClaimAwarenessTracker {
     }
 
     /**
-     * The player's standing with a faction. A faction the player belongs to, or one ALLIED with any of the player's
-     * factions, is friendly; HOSTILE to any of them is hostile; a factionless player reads the faction's posture from
-     * whether its members are targeting anyone — kept simple here: factionless defaults to the faction-to-faction
-     * NEUTRAL, and the aware tier still fires if members target the player.
+     * The player's standing with a faction. A faction the player belongs to, or one allied with any of the player's
+     * factions, is friendly; hostile to any of them is hostile; otherwise (including a factionless player) neutral. The
+     * aware tier still fires if members target the player.
      */
     private static RelationshipState standingFor(ServerLevel level, ServerPlayer player, ResourceLocation factionId) {
         var playerFactions = BLibFactionManager.INSTANCE.getFactionIds(player.getUUID());

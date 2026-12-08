@@ -9,11 +9,9 @@ import com.blib.internal.client.territory.compat.XaeroWorldMapCompat;
 public final class BLibClaimHud {
 
     /**
-     * ⚠ Aug 28 — THE 10-TICK ACTION-BAR SPAM IS GONE. His ruling: edge-triggered notices instead — one "Entering X
-     * territory" / "Leaving X territory" with the faction name coloured by standing, plus the awareness tiers — all
-     * decided SERVER-side in ClaimAwarenessTracker (the server knows relationships and who can actually see you) and
-     * displayed by BLibClientListener.handleClaimHudEvent. This class now only hosts the two client-side switches the
-     * settings sync writes, and keeps the contested-blink refresh.
+     * Client-side switches written by the settings sync. The "Entering/Leaving X territory" notices themselves are
+     * decided server-side in ClaimAwarenessTracker (it knows relationships and who can see you) and shown by
+     * BLibClientListener.handleClaimHudEvent; this class only holds the switches and the map refreshes.
      */
     private static volatile boolean claimMapOverlayEnabled = true;
 
@@ -45,7 +43,7 @@ public final class BLibClaimHud {
         refreshClaimVisibility();
     }
 
-    /** Nov 9 - the difficulty the overlay was last drawn for. Claim visibility rules commonly turn on it. */
+    /** The difficulty the overlay was last drawn for. Claim visibility rules commonly turn on it. */
     private static net.minecraft.world.Difficulty lastDifficulty;
 
     /**

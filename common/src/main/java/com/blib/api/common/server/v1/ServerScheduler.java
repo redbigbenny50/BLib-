@@ -10,25 +10,11 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
- * Runs deferred tasks on the server thread.
+ * Runs deferred tasks on the server thread, with delays counted in server ticks so pausing does not fire a backlog.
  * <p>
- * This class is ticked from {@code postLevelTick}, which fires for <em>every</em> level on <em>both</em> logical sides.
- * In a single-player session the client and the integrated server share one JVM, and therefore one copy of the static
- * task queue below, so every guard in {@link #tick(Level)} matters:
- * <ul>
- * <li>Client levels are rejected outright. Without this the render thread drains the same queue as the server thread
- * and runs server-side work — block writes, particle broadcasts, entity removal — off the server thread, on data
- * structures (chunk storage, the lighting engine, chunk map player tracking) that are single-thread-affine. That is how
- * a scheduled task can hang a client indefinitely while the server carries on ticking underneath it.</li>
- * <li>Only one drain happens per server tick, not one per level. A server with three dimensions calls this method three
- * times a tick.</li>
- * <li>Due tasks are collected first and run afterwards. A task that schedules a follow-up task — which is exactly what
- * a multi-cycle explosion does — must not have that follow-up picked up by the same drain. Mutating the backing
- * collection mid-traversal is what made scheduled delays unreliable before.</li>
- * </ul>
- * <p>
- * Delays are counted in server ticks rather than wall-clock milliseconds, so a delay no longer keeps elapsing while the
- * game is paused and does not fire a backlog of tasks all at once on unpause.
+ * Ticked from {@code postLevelTick} for every level on both sides, so {@link #tick(Level)} skips client levels (the
+ * render thread must never run server work), drains once per server tick, and runs tasks queued during a drain next
+ * time.
  */
 public class ServerScheduler {
 

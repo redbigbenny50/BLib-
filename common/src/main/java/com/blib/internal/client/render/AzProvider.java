@@ -34,7 +34,6 @@ public class AzProvider<K, T> {
     }
 
     public @Nullable AzBakedModel provideBakedModel(@Nullable Entity entity, @NotNull T animatable) {
-        // Always have a safe fallback
         var modelLocation = modelLocationProvider.apply(entity, animatable);
         var shared = AzBakedModelCache.getInstance().getOrNull(modelLocation);
 
@@ -45,20 +44,20 @@ public class AzProvider<K, T> {
         // Try to return the per-instance model if an animator/context already exists
         var animator = AzAnimatorAccessor.getOrNull(animatable);
         if (animator == null) {
-            return shared; // <- avoid NPE: animator not created yet
+            return shared; // animator not created yet
         }
 
         var ctx = animator.context();
         if (ctx == null) {
-            return shared; // <- avoid NPE: context not set yet this frame
+            return shared; // context not set yet this frame
         }
 
         var cache = ctx.boneCache();
         if (cache == null || cache.isEmpty()) {
-            return shared; // <- cache isn't initialized yet
+            return shared; // cache isn't initialized yet
         }
 
-        return cache.getBakedModel(); // <- the deep-copied, per-instance model
+        return cache.getBakedModel(); // the deep-copied, per-instance model
     }
 
     /**
@@ -101,7 +100,7 @@ public class AzProvider<K, T> {
         var cachedAnimator = animatorSupplier.get();
 
         if (cachedAnimator != null) {
-            // AzureLib 3.1.22: bind the animatable now, so replayed commands below see a non-null context animatable.
+            // Bind the animatable now, so replayed commands below see a non-null context animatable.
             var ctx = cachedAnimator.getOrCreateContext(UUIDProvider.apply(animatable), animatable);
 
             if (shared != null) {
@@ -110,7 +109,7 @@ public class AzProvider<K, T> {
 
             cachedAnimator.registerTracks(cachedAnimator.getAnimationTrackContainer());
             accessor.setAnimator(cachedAnimator);
-            // AzureLib 3.1.22: replay anything dispatched before this animator existed - AFTER the tracks are
+            // Replay anything dispatched before this animator existed. This must run after the tracks are
             // registered (a command targets a track by name) and the accessor is set (a replayed command that
             // dispatches again must find this animator, not queue again). Item stacks are flushed inside setAnimator
             // by AzIdentifiableItemStackAnimatorCache, per view; this covers entities and block entities.

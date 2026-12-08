@@ -12,9 +12,9 @@ import com.blib.api.common.blood.v1.BloodTypeRegistry;
 import com.blib.mod.BLib;
 
 /**
- * Nov 26 - a hurt player sees blood creep in from the edges of the screen: a flash with each wound that fades, and a
- * slow pulse while their health is low. Tinted with the player's own blood. After Cruor's (raiiiden, with permission);
- * the vignette texture is BLib's own.
+ * A hurt player sees blood creep in from the edges of the screen: a flash with each wound that fades, and a slow pulse
+ * while their health is low. Tinted with the player's own blood. Modelled on Cruor (by raiiiden, with permission); the
+ * vignette texture is BLib's own.
  */
 public final class BloodVignette {
 

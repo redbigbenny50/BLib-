@@ -50,7 +50,7 @@ public class Explosion {
     /**
      * Restarts an explosion that was interrupted mid-carve, from a snapshot taken by {@link #saveState()}.
      * <p>
-     * Unlike {@link #explode()} this deliberately does NOT fire {@code onExplosionStart}. That callback is where the
+     * Unlike {@link #explode()} this deliberately does not fire {@code onExplosionStart}. That callback is where the
      * one-off work of an explosion lives, such as damaging entities, applying knockback and spawning effects, and for a
      * resumed explosion all of it has already happened. Firing it again would re-run the whole event every time the
      * world reloaded. Keeping that decision here rather than in the caller means a caller cannot get it wrong.

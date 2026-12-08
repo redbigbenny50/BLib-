@@ -22,18 +22,9 @@ import com.blib.api.common.block.v1.facade.FacadeGeometry;
 import com.blib.api.common.block.v1.facade.FacadeShape;
 
 /**
- * ⭐ THE GENERATED FACADE MODEL. Slopes, corners and triangles need angled and triangular faces, which JSON block models
- * cannot express (elements are boxes, rotated only in 22.5 degree steps), so the faces are built in code from
- * {@link FacadeGeometry}.
- * <p>
- * BLib swaps this in automatically for every {@link FacadeBlock} at model bake, on both loaders. The mod only supplies
- * an ordinary blockstate file pointing at a simple cube model whose {@code particle} texture is the frame texture.
- * </p>
- * <p>
- * <b>Two looks.</b> {@link #getQuads(BlockState, Direction, RandomSource)} is the plain frame, which is all vanilla's
- * model API can ask for. The disguise needs the block's position, so each loader's subclass reads it from the world and
- * calls {@link #getDisguiseQuads}: NeoForge through model data, Fabric through its renderer API.
- * </p>
+ * The facade model, built in code from {@link FacadeGeometry} because JSON models can't express slopes and triangles.
+ * BLib swaps it in for every {@link FacadeBlock} at bake. {@link #getQuads(BlockState, Direction, RandomSource)} gives
+ * the plain frame; loader subclasses read the position and call {@link #getDisguiseQuads} for the disguise.
  */
 public class FacadeBakedModel implements BakedModel {
 
@@ -95,7 +86,7 @@ public class FacadeBakedModel implements BakedModel {
     /** facing * 2 + half; the item (no state) uses the pose vanilla's stairs item uses: facing east, right side up. */
     private static int pose(@Nullable BlockState state) {
         if (state != null && state.getBlock() instanceof FacadeBlock facade) {
-            // Dec 6 - the facing the shape is posed with, which for a stair bent left is not the state's own.
+            // The facing the shape is posed with, which for a stair bent left is not the state's own.
             return facade.geometryFacing(state).get2DDataValue() * 2 + (state.getValue(FacadeBlock.HALF) == Half.TOP ? 1 : 0);
         }
 
@@ -200,14 +191,9 @@ public class FacadeBakedModel implements BakedModel {
     }
 
     /**
-     * One face as a quad in vanilla's BLOCK vertex layout: position (3 floats), colour, texture u/v, light, normal.
-     * Triangles repeat one vertex, which every renderer draws as a triangle.
-     * <p>
-     * ⚠ Nov 19 - the corners are written in the order {@link FacadeGeometry} hands them over, which is the order
-     * vanilla's own block models use for that side. Do not reorder them here: smooth lighting gives each corner its
-     * light by its number (see {@code FacadeGeometry.inVanillaCornerOrder} - a facade wall indoors showed a light step
-     * at every block edge when that order was wrong).
-     * </p>
+     * One face as a quad in vanilla's block vertex layout; triangles repeat one vertex. Keep the corner order
+     * {@link FacadeGeometry} gives: smooth lighting lights corners by index, so a wrong order shows seams at block
+     * edges.
      */
     public static BakedQuad bake(FacadeGeometry.FacadeFace face, TextureAtlasSprite sprite, int tintIndex, boolean shade) {
         var data = new int[32];

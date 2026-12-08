@@ -33,12 +33,9 @@ public final class AzAnimationTransitionState<T> extends AzAnimationState<T> {
         var hasFinishedTransitioning = trackTimer.getAdjustedTick() >= transitionLength;
 
         if (hasFinishedTransitioning) {
-            // If we've exceeded the amount of time we should be transitioning, then switch to play state.
-            // AzureLib 3.1.22 (ported Oct 17): AND RUN THE PLAY STATE NOW. Returning here left this frame with no
-            // keyframes applied, so the bone cache eased every bone back to its bind pose and the model rendered in a
-            // T-pose for one frame - every time a transition finished, and always on the first frame of a track with a
-            // transition length of 0. Only on an APPLIED switch: if play() were ever refused the machine would still be
-            // in this state and update() would re-enter here forever.
+            // Transition done: switch to play and run it this frame, or the frame gets no keyframes and the model shows
+            // its bind pose (T-pose). Only on an applied switch; if play() were refused, update() would re-enter here
+            // forever.
             if (stateMachine.play() instanceof AzTransitionResult.Applied) {
                 stateMachine.update();
             }

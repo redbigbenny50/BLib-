@@ -16,14 +16,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.blib.api.common.shield.v1.BLibShieldItem;
 
 /**
- * Wires vanilla-shield-style use semantics into items that implement {@link BLibShieldItem}, so each shield
- * implementation doesn't need to override {@code Item.use}, {@code Item.getUseAnimation}, and
- * {@code Item.getUseDuration} just to behave like a shield. Each injection cancels at HEAD so the implementing class
- * doesn't need to call {@code super}.
- * <p>
- * Caveat: a {@code BLibShieldItem} subclass that itself overrides any of these methods without calling {@code super}
- * will bypass these injections — that's intentional, so a custom item can opt into the shield pipeline while keeping
- * its own {@code use} behavior (e.g. a sword that throws on right-click but still blocks while held).
+ * Gives {@link BLibShieldItem} items vanilla shield use, use animation and duration without overriding them. Injections
+ * cancel at HEAD; a subclass that overrides these without {@code super} bypasses them on purpose, keeping its own
+ * {@code use}.
  */
 @Mixin(Item.class)
 public abstract class MixinItem_BLibShieldItem {

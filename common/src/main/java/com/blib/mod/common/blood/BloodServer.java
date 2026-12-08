@@ -28,20 +28,9 @@ import com.blib.mod.common.network.packet.S2CBloodWeaponPayload;
 import com.blib.mod.common.registry.init.BLibGameRules;
 
 /**
- * Nov 26 - the server's part in advanced blood: when the {@code advancedBlood} game rule is on, every hurt that draws
- * blood sends one small packet to the players who can see it, and each player's own game draws the spray and stains.
- * <p>
- * Dec 6 - the server now also KEEPS a note of each of those hurts for as long as a stain lasts ({@link BloodStore}),
- * and hands the notes for the chunks around a player to anyone who was not there to see them: a player who logs back
- * in, walks up afterwards or changes dimension. [stated] "everyone should have been able to see the blood before and
- * still see it on relog so this is a good gap to fix if theres other relog gaps as well fix those too." The same goes
- * for the trail a wounded mob leaves and the blood on weapons.
- * </p>
- * <p>
- * It still works out no stains and traces no drops: a note is a few numbers, kept in a list by chunk. Per tick it does
- * nothing at all while nothing has bled; otherwise one pass over the bleeding mobs every half second, one pass over the
- * chunks that hold notes per player per second, and a clean-up every ten seconds.
- * </p>
+ * Server side of advanced blood: with the {@code advancedBlood} game rule on, each bleeding hurt sends one small packet
+ * to viewers, and a note is kept in {@link BloodStore} for players who arrive later. The server traces nothing; while
+ * nothing bleeds it only tracks player positions once a second.
  */
 public final class BloodServer {
 
@@ -58,8 +47,8 @@ public final class BloodServer {
     );
 
     /**
-     * A single blow this hard that kills also tears the body apart - [stated] "heavy weapons too". It must also be most
-     * of the victim's health, so the last bullet into a queen does not burst her.
+     * A single blow this hard that kills also tears the body apart. It must also be most of the victim's health, so the
+     * last bullet into a queen does not burst her.
      */
     private static final float HEAVY_DAMAGE = 18.0F;
 

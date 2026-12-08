@@ -23,21 +23,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Mob and block drop pages built from a mod's own loot tables.
- * <p>
- * Recipe viewers cannot see loot tables - they are server data the client never receives. The client does have every
- * mod's jar, so the tables are read straight from it (through the mod's own class, so it works on both loaders) and
- * worked out the way the game rolls them: pools and their rolls, entry weights, random chances, set counts, nested
- * tables, tag entries, and the alternatives a block's table chooses between.
- * </p>
- * <h2>Blocks: Silk Touch and shears</h2> [stated] Oct 24 - "make sure if something is silktouch only like the vats it
- * also has a tab for that". Each block table is worked out three times - mined with an ordinary tool, with Silk Touch,
- * and with shears - by reading the tool conditions in the table itself. The page then says plainly what happens:
- * "Requires Silk Touch", "Silk Touch or shears", or both outcomes when they differ (an ore: Silk Touch keeps the ore,
- * an ordinary pickaxe gives raw ore). A block that simply drops itself gets no page - that is not worth a tab entry,
- * and there are hundreds of them.
- * <h2>What is approximated</h2> Looting and Fortune are left out (the unenchanted chance is shown), and conditions a
- * viewer cannot judge - a block state, the killer's weapon - count as met. Mob pages assume a player kill.
+ * Mob and block drop pages built from a mod's loot tables, read straight from its jar since the client never receives
+ * them. Block tables are evaluated for an ordinary tool, Silk Touch and shears so the page can say which is needed;
+ * blocks that just drop themselves get no page. Looting and Fortune are ignored, conditions a viewer can't judge count
+ * as met, and mob pages assume a player kill.
  */
 public final class LootViewerPages {
 
@@ -189,7 +178,7 @@ public final class LootViewerPages {
     // ---- reading ----
 
     /**
-     * A loot table as JSON. In single player the game's OWN loaded table is used - so data packs, and other mods that
+     * A loot table as JSON. In single player the game's own loaded table is used - so data packs, and other mods that
      * change loot tables as they load (Fabric's loot events), show exactly as they will play. On a server the client
      * has no loot tables at all, so the mod's own file from its jar is used instead.
      */
@@ -459,9 +448,8 @@ public final class LootViewerPages {
     private static boolean passes(JsonObject condition, Tool tool) {
         var type = condition.has("condition") ? condition.get("condition").getAsString() : "";
         return switch (type) {
-            // Only a tool test can be judged here; "NOT <something a viewer cannot see>" (a yautja's tier, say) is
-            // shown as
-            // possible, the same as the test itself would be - never hidden.
+            // Only a tool test can be judged here; "NOT <something a viewer cannot see>" is shown as possible, the
+            // same as the test itself would be - never hidden.
             case "minecraft:inverted" -> !judgesTool(condition.getAsJsonObject("term")) || !passes(condition.getAsJsonObject("term"), tool);
             case "minecraft:any_of", "minecraft:alternative" -> {
                 var terms = condition.getAsJsonArray("terms");

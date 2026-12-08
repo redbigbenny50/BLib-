@@ -31,18 +31,10 @@ import com.blib.api.common.storage.v1.DataStore;
 import com.blib.api.common.storage.v1.DataStoreType;
 
 /**
- * ⚠⚠ EVERY MAP AND SET IN HERE IS CONCURRENT ON PURPOSE — DO NOT "SIMPLIFY" THEM BACK TO HashMap.
+ * Per-chunk data stores, saved in region files of 32x32 chunks per namespace.
  * <p>
- * Vanilla loads and saves chunks on the SERVER THREAD, so plain maps were safe. **C2ME EXISTS TO MOVE THAT WORK ONTO
- * WORKER THREADS, and it is standard on servers** — so the chunk load/save path this manager hangs off can no longer be
- * assumed single-threaded. Concurrent {@code computeIfAbsent} on a {@code HashMap} can corrupt the table or spin during
- * a resize, and a spinning resize on the chunk path presents as a MULTI-SECOND FREEZE while walking into new chunks —
- * indistinguishable from ordinary worldgen lag, and blamed on whichever mod is most visible.
- * <p>
- * ⭐ INSURANCE, NOT A DIAGNOSIS: it was never proven that C2ME reaches these maps off-thread. It is here because the
- * cost is unmeasurable and the failure it prevents is silent, intermittent and near-impossible to attribute from a bug
- * report. ⚠ The NESTED maps matter as much as the outer ones — the inner {@code computeIfAbsent} calls are the hot
- * path.
+ * All maps and sets (nested ones too) stay concurrent: mods like C2ME load and save chunks off the server thread, and a
+ * racing HashMap can corrupt or spin.
  */
 @ApiStatus.Internal
 class BLibChunkDataStoreManager {
@@ -55,12 +47,10 @@ class BLibChunkDataStoreManager {
 
     private static final String REGION_SIZE_KEY = "region_size";
 
-    // Region size: 32x32 chunks per region file
-    // Using bit shift for efficient coordinate conversion
-    // To support other power-of-2 sizes in the future, change these constants
-    private static final int REGION_SHIFT = 5; // log2(32) = 5
+    // 32x32 chunks per region file; must stay a power of two.
+    private static final int REGION_SHIFT = 5;
 
-    private static final int REGION_MASK = (1 << REGION_SHIFT) - 1; // 31, for modulo operation
+    private static final int REGION_MASK = (1 << REGION_SHIFT) - 1;
 
     // Chunk stores: dimension -> chunk pos -> store id -> store
     private final Map<ResourceKey<Level>, Map<ChunkPos, Map<ResourceLocation, DataStore>>> stores = new ConcurrentHashMap<>();
@@ -220,14 +210,8 @@ class BLibChunkDataStoreManager {
     }
 
     /**
-     * Nov 26 - lets go of the data of chunks that are not loaded, once it is on disk. Claims are added, removed and
-     * transferred on chunks nobody is standing in (a hive claiming or giving up land, a transfer, a decay), and that
-     * created an entry here - plus a cached copy of its whole region file - that no chunk-unload event would ever
-     * remove, because the chunk was never loaded. On a long-running server those piled up for good, and every autosave
-     * wrote all of them out again. Dropping them is safe: the next read loads them back from disk.
-     * <p>
-     * Only called right after the chunks were saved and their regions written. A region cache is kept while a loaded
-     * chunk still counts on it or while it holds changes not yet on disk.
+     * Drops data of unloaded chunks once it is on disk; nothing else would free entries written for chunks that were
+     * never loaded. Safe because the next read reloads from disk. Call only right after the regions were written.
      */
     private void releaseUnloadedChunks(ServerLevel level, Iterable<ChunkPos> positions) {
         var levelKey = level.dimension();
@@ -398,8 +382,11 @@ class BLibChunkDataStoreManager {
             return;
         }
 
-        writeRegionToDisk(getRegionPath(level, namespace, regionKey), regionTag);
-        clearRegionDirty(level.dimension(), namespace, regionKey);
+        // The region stays dirty (and cached) when the write fails, so the next save tries again instead of the data
+        // being dropped.
+        if (writeRegionToDisk(getRegionPath(level, namespace, regionKey), regionTag)) {
+            clearRegionDirty(level.dimension(), namespace, regionKey);
+        }
     }
 
     private CompoundTag getCachedRegion(ResourceKey<Level> levelKey, String namespace, long regionKey) {
@@ -612,7 +599,17 @@ class BLibChunkDataStoreManager {
         markRegionDirty(level.dimension(), namespace, regionKey);
     }
 
-    private void writeRegionToDisk(Path path, CompoundTag regionTag) {
+    /**
+     * Writes one region file, or deletes it when the region is empty.
+     * <p>
+     * The file is written beside the real one first and then moved over it, so a crash or full disk part-way through
+     * leaves the old file whole instead of a truncated one that no longer loads.
+     *
+     * @param path      the region file
+     * @param regionTag the region's data
+     * @return true when the file on disk now matches the data
+     */
+    private boolean writeRegionToDisk(Path path, CompoundTag regionTag) {
         if (regionTag.isEmpty()) {
             if (Files.exists(path)) {
                 try {
@@ -620,18 +617,45 @@ class BLibChunkDataStoreManager {
                     LOGGER.debug("Deleted empty region file {}", path);
                 } catch (IOException e) {
                     LOGGER.error("Failed to delete empty region file {}", path, e);
+                    return false;
                 }
             }
-        } else {
+
+            return true;
+        }
+
+        var temp = path.resolveSibling(path.getFileName() + ".tmp");
+
+        try {
+            Files.createDirectories(path.getParent());
+            regionTag.putInt(REGION_SIZE_KEY, REGION_SIZE);
+            NbtIo.writeCompressed(regionTag, temp);
+
             try {
-                Files.createDirectories(path.getParent());
-                regionTag.putInt(REGION_SIZE_KEY, REGION_SIZE);
-                NbtIo.writeCompressed(regionTag, path);
-                regionTag.remove(REGION_SIZE_KEY);
-                LOGGER.debug("Saved region file {}", path);
-            } catch (IOException e) {
-                LOGGER.error("Failed to save region file {}", path, e);
+                Files.move(
+                    temp,
+                    path,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                );
+            } catch (java.nio.file.AtomicMoveNotSupportedException notAtomic) {
+                Files.move(temp, path, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
+
+            LOGGER.debug("Saved region file {}", path);
+            return true;
+        } catch (IOException e) {
+            LOGGER.error("Failed to save region file {} - it stays queued and will be tried again on the next save", path, e);
+
+            try {
+                Files.deleteIfExists(temp);
+            } catch (IOException ignored) {
+                // nothing more to do; the next save overwrites it
+            }
+
+            return false;
+        } finally {
+            regionTag.remove(REGION_SIZE_KEY);
         }
     }
 
@@ -768,7 +792,11 @@ class BLibChunkDataStoreManager {
 
                     if (namespaceRegions.containsKey(regionKey)) {
                         flushDirtyRegion(level, namespace, regionKey);
-                        namespaceRegions.remove(regionKey);
+
+                        // Kept in memory if the write failed, so the next save can still write it.
+                        if (!isRegionDirty(levelKey, namespace, regionKey)) {
+                            namespaceRegions.remove(regionKey);
+                        }
                     }
 
                     if (namespaceRegions.isEmpty()) {

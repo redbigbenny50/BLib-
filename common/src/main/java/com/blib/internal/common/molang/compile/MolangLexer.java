@@ -5,13 +5,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Splits a Molang expression into {@link MolangToken}s. Names may contain dots ({@code query.anim_time},
- * {@code math.cos}, {@code v.x}); numbers may have a fraction, a leading dot and an exponent.
- * <p>
- * Molang is case-insensitive except for strings, so names are lower-cased here and string contents are kept exactly as
- * written. Strings are delimited by single quotes as in Bedrock ({@code 'minecraft:zombie'}, {@code ''} is empty);
- * double quotes are accepted too. There are no escape sequences.
- * </p>
+ * Splits a Molang expression into {@link MolangToken}s. Names (which may contain dots) are lower-cased; strings use
+ * single or double quotes, keep their case and have no escape sequences.
  */
 final class MolangLexer {
 

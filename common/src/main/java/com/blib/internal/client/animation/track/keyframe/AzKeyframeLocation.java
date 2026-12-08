@@ -1,9 +1,8 @@
 package com.blib.internal.client.animation.track.keyframe;
 
 /**
- * Mutable named pair that stores a {@link AzKeyframe} and the animation tick time at the start of that keyframe.
- * Previously an immutable record; converted to a mutable class so the single scratch instance on
- * {@link AzAbstractKeyframeExecutor} can be reused every frame without allocating a new object per axis per bone.
+ * Mutable pair of a {@link AzKeyframe} and the animation tick at the start of that keyframe. Mutable so the single
+ * scratch instance on {@link AzAbstractKeyframeExecutor} can be reused every frame without allocating.
  */
 public final class AzKeyframeLocation<T extends AzKeyframe<?>> {
 

@@ -30,25 +30,15 @@ import com.blib.mod.BLib;
  * two {@link BLibPostEffectFramebuffers} targets while compositing, and blits the final result back to the MainTarget's
  * color attachment.
  * <p>
- * No-ops when Iris is active (Iris owns post-processing) or when no effects are active.
+ * No-ops when no effects are active, or when a shader pack is active and the Iris classification framebuffer isn't
+ * ready.
  */
 @ApiStatus.Internal
 public final class BLibPostEffectPipeline {
 
     /**
-     * FIELD DIAGNOSTIC, OFF UNLESS {@code -Dblib.postEffect.maskProbe=true} IS SET. Logs the classification byte at
-     * screen centre roughly once a second, alongside the fog distances in force.
-     * <p>
-     * ⚠⚠ AN EARLIER VERSION OF THIS SHIPPED UNGATED IN 0.3.5-fork and cost every player a framebuffer create/destroy
-     * and a render-thread {@code glReadPixels} every second, plus a log line forever. It stays behind a flag now — but
-     * it stays, because it is the ONLY instrument that reaches a user's machine, and it is what identified a mask full
-     * of values that are not categories at all.
-     * <p>
-     * READING IT: valid categories are 255 entity, 223 held item, 128 terrain, 64 particle, 16 celestial, 0 sky. ⭐
-     * ANYTHING ELSE MEANS THE MASK ITSELF IS WRONG, and no amount of shader tuning will help — look for whatever is
-     * writing to or resizing the attachments. Fog start/end are logged beside it because a "no fog" resource pack
-     * (Polytone, {@code fog_radius: 10000000}) was confirmed to break the vision, and this is the cheapest way to see
-     * whether absurd fog distances are reaching the shaders.
+     * Debug probe ({@code -Dblib.postEffect.maskProbe=true}): logs the mask byte at screen centre and fog distances
+     * about once a second. Valid values: 255 entity, 223 held item, 128 terrain, 64 particle, 16 celestial, 0 sky.
      */
     private static void blib$probeMaskAtCentre() {
         if (!Boolean.getBoolean("blib.postEffect.maskProbe")) {
@@ -100,9 +90,8 @@ public final class BLibPostEffectPipeline {
             );
 
             var category = pixel.get(0) & 0xFF;
-            // Oct 10 - the mask's G channel is the background-entity lane flag; the material-id attachment is read too.
-            // Together they show what each vision mode will decide about the mob under the crosshair, so a wrong
-            // "shows in both modes" can be traced to the values BLib wrote rather than guessed at.
+            // The mask's G channel is the background-entity lane flag; with the material id it shows what each vision
+            // mode will decide about the mob under the crosshair.
             var backgroundFlag = pixel.get(1) & 0xFF;
             var materialId = blib$readCentreRed(BLibMainTargetMRT.entityMaterialIdTextureId(), target);
 
@@ -124,7 +113,7 @@ public final class BLibPostEffectPipeline {
         }
     }
 
-    /** Oct 10 - DIAGNOSTIC ONLY (maskProbe): the red byte at the screen centre of an attachment texture, or -1. */
+    /** Diagnostic only (maskProbe): the red byte at the screen centre of an attachment texture, or -1. */
     private static int blib$readCentreRed(int textureId, com.mojang.blaze3d.pipeline.RenderTarget target) {
         if (textureId <= 0) {
             return -1;
@@ -169,18 +158,15 @@ public final class BLibPostEffectPipeline {
     }
 
     public static void run(DeltaTracker deltaTracker) {
-        // ⚠ Aug 28 — whatever happens below (vision active, inactive, disabled, foreign pipeline), the level-pass
-        // aux-write window CLOSES here: everything after this point in the frame is UI-era rendering, and its aux
-        // outputs must be discarded. See BLibMainTargetMRT.setLevelPassActive.
+        // Whatever happens below, the level-pass aux-write window closes here: the rest of the frame is UI rendering
+        // and its aux outputs must be discarded. See BLibMainTargetMRT.setLevelPassActive.
         try {
             com.blib.internal.client.posteffect.BLibMainTargetMRT.setLevelPassActive(false);
         } catch (Throwable ignored) {}
 
-        // ⭐⭐ STAGE 2: THE PIPELINE NO LONGER STANDS DOWN JUST BECAUSE A SHADER PACK IS RUNNING.
-        // BLibIrisClassificationPass draws the classification into a private framebuffer during the level pass, and
-        // BLibMainTargetMRT's accessors hand back those same textures, so every sampler binding below works unchanged.
-        // The stand-down now means what it should have meant all along: stand down only if a pack owns the pipeline AND
-        // we have no classification of our own to read.
+        // Under a shader pack, BLibIrisClassificationPass draws the classification into a private framebuffer and
+        // BLibMainTargetMRT's accessors return those textures, so the samplers below work unchanged. Stand down only
+        // when a pack is active and that framebuffer isn't ready.
         if (BLibIrisCompat.isShaderPackActive() && !BLibIrisAuxTarget.INSTANCE.isReady()) {
             return;
         }
@@ -208,11 +194,8 @@ public final class BLibPostEffectPipeline {
             return;
         }
 
-        // ⚠⚠ BIND THE MAINTARGET EXPLICITLY BEFORE TOUCHING ANYTHING. This runs from GameRenderer.render, and other
-        // mods hook the very same method to run their OWN post-processing — Polytone binds its post-shader targets
-        // there. Mixin ordering between two mods at one injection point is ARBITRARY, so "vanilla left the MainTarget
-        // bound" is an assumption we do not get to make. Everything below reads the MainTarget's attachments and blits
-        // back into it; starting from someone else's framebuffer corrupts both their frame and ours.
+        // Bind the MainTarget explicitly: other mods (Polytone, for one) run their own post-processing from the same
+        // GameRenderer.render hook in arbitrary order, so it may not be bound now.
         mainTarget.bindWrite(false);
 
         // Repair the terrain mask immediately before it is consumed. See BLibTerrainMaskFixup.
@@ -228,13 +211,13 @@ public final class BLibPostEffectPipeline {
             return;
         }
 
-        // Save GL state we plan to perturb. (We rely on MC's RenderSystem state being consistent on the way in.)
+        // Set the GL state the passes need. Relies on RenderSystem state being consistent on the way in.
         GlStateManager._disableDepthTest();
         GlStateManager._depthMask(false);
         GlStateManager._disableBlend();
         GlStateManager._colorMask(true, true, true, true);
 
-        // Stage 0: copy MainTarget color → targetA via an FBO blit.
+        // Stage 0: copy MainTarget color -> targetA via an FBO blit.
         blitColor(mainTarget, targetA);
 
         var source = targetA;
@@ -250,10 +233,8 @@ public final class BLibPostEffectPipeline {
         // Final stage: copy whatever ended up in `source` back to MainTarget color.
         blitColor(source, mainTarget);
 
-        // Restore main framebuffer binding for subsequent GUI render. Critically, also restore MainTarget's
-        // glDrawBuffers state to [0, 1, 2] — `blitColor` left it as [0] only, which would silently drop writes
-        // to attachments 1 and 2 in subsequent frames and "freeze" the entity mask/lightmap at whatever was last
-        // populated.
+        // Rebind the main framebuffer for the GUI and restore its full draw-buffer list: blitColor left only buffer 0
+        // enabled, which would silently drop writes to the aux attachments in later frames.
         GlStateManager._glBindFramebuffer(GL30.GL_FRAMEBUFFER, mainTarget.frameBufferId);
         BLibMainTargetMRT.restoreDrawBuffers();
         RenderSystem.viewport(0, 0, mainTarget.width, mainTarget.height);
@@ -284,13 +265,9 @@ public final class BLibPostEffectPipeline {
         }
 
         if (inputs.contains(BLibPostEffectInput.DEPTH_TEXTURE)) {
-            // The snapshot, not the live attachment: vanilla clears depth for the item in hand before post-processing
-            // runs, so the live one describes only the held item. Falls back to the live attachment if the capture
-            // never happened. See BLibDepthSnapshot.
-            // The snapshot, not the live attachment: vanilla clears depth for the item in hand before post-processing
-            // runs, so the live one describes only the held item. That holds under a shader pack too — pointing this
-            // at the live main-target depth produced a completely flat thermal view. The snapshot is taken at the end
-            // of the level pass, where the depth is real, and is now captured with or without a pack.
+            // The snapshot, not the live attachment: vanilla clears depth for the item in hand before post-processing,
+            // so the live one holds only the held item (with or without a shader pack). Falls back to the live
+            // attachment if no capture has happened. See BLibDepthSnapshot.
             shader.setSampler("depthtex0", BLibDepthSnapshot.textureId());
         }
 
@@ -385,7 +362,7 @@ public final class BLibPostEffectPipeline {
 
     /**
      * Pushes {@link BLibPostEffectUniform.Float4Array} values directly to the bound program. Vanilla's
-     * {@code ShaderInstance} has no array uniform support — {@code getUniform} returns null for one — so the location
+     * {@code ShaderInstance} has no array uniform support - {@code getUniform} returns null for one - so the location
      * is resolved by name against the program id and uploaded with {@code glUniform4fv}. A location of -1 means the
      * shader does not declare it (or the linker dropped it as unused), which is not an error.
      */
@@ -418,9 +395,8 @@ public final class BLibPostEffectPipeline {
     /**
      * Resolves an array uniform's location, trying the bare name first and then {@code name[0]}.
      * <p>
-     * ⚠ The GL spec allows querying an array by its bare name, but not every driver obliges — some only resolve the
-     * subscripted form, and AMD is the usual place this shows up. A silently unresolved location makes an array uniform
-     * look like a feature that simply does nothing, so the miss is logged once per name.
+     * The GL spec allows the bare name, but some drivers (often AMD) only resolve the subscripted form. A miss is
+     * logged once per name, since an unresolved array uniform otherwise just silently does nothing.
      */
     private static int resolveArrayLocation(int programId, String name) {
         var location = GL20.glGetUniformLocation(programId, name);

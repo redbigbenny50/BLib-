@@ -44,8 +44,7 @@ public record LimbHitboxVolume(
     }
 
     /**
-     * The original nine-value form, kept so every existing caller (and every mod compiled against it) still works.
-     * Creates a volume with no tags.
+     * The nine-value form without tags, kept for existing callers and mods compiled against it.
      */
     public LimbHitboxVolume(
         ResourceLocation limbId,

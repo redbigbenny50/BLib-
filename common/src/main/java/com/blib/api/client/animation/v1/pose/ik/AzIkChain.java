@@ -12,19 +12,8 @@ import com.blib.api.client.animation.v1.pose.AzPoseContext;
 import com.blib.api.client.animation.v1.pose.AzPoseModifier;
 
 /**
- * A pose modifier that solves an IK chain towards a target every frame, after the authored animation. The solved
- * rotations are blended in by the modifier's weight, so IK can be faded in and out per animatable.
- *
- * <pre>{@code
- * modifiers.add(
- *     "left_leg_ik",
- *     AzIkChain.<MyEntity>builder("left_thigh", "left_shin", "left_foot")
- *         .solver(AzIkSolvers.twoBone())
- *         .target(AzIkTargets.ground(0.5f, 0.75f))
- *         .constraint(AzBoneConstraints.hingeX("left_shin", -150, 0))
- *         .build()
- * ).priority(50);
- * }</pre>
+ * A pose modifier that solves an IK chain towards a target every frame, after the authored animation. The result is
+ * blended in by the modifier's weight, so IK can be faded in and out.
  *
  * @param <T> the animatable type
  */

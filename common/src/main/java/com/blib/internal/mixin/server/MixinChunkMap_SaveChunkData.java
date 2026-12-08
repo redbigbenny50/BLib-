@@ -22,7 +22,7 @@ public abstract class MixinChunkMap_SaveChunkData {
 
     @Inject(at = @At("RETURN"), method = "save")
     private void blib$onSave(ChunkAccess chunk, CallbackInfoReturnable<Boolean> ci) {
-        // Sep 28 - diagnostic kill switch (-Dblib.chunkEvents=false); see BLibDiagnosticSwitches. Default: on.
+        // Diagnostic kill switch (-Dblib.chunkEvents=false), on by default; see BLibDiagnosticSwitches.
         if (!BLibDiagnosticSwitches.CHUNK_EVENTS_ENABLED) {
             return;
         }

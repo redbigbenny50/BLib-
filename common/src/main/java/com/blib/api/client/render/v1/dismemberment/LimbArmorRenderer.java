@@ -18,13 +18,9 @@ import com.blib.internal.mixin.MixinEntityRenderDispatcher_Accessor;
 import com.blib.internal.mixin.MixinLivingEntityRenderer_Accessor;
 
 /**
- * Re-runs the source mob's {@link HumanoidArmorLayer} at a {@link DismemberedLimbEntity}'s pose so armor pieces follow
- * the body part they were attached to (helmet on a severed head, leggings on a severed leg, etc.).
- * <p>
- * Strategy: temporarily mask the entity model so only the body part matching the limb's {@code rootBoneName} is
- * visible, then call {@code armorLayer.render(...)} on the limb's ghost. Vanilla's armor layer iterates all four armor
- * slots; the visibility mask plus {@code MixinHumanoidArmorLayer_Dismemberment} (which mirrors parent visibility onto
- * the armor model) ensures only the slot whose parts cover the visible bone actually draws.
+ * Re-runs the source mob's {@link HumanoidArmorLayer} at a {@link DismemberedLimbEntity}'s pose so armor follows the
+ * severed part. The model is masked to the limb's root bone, and {@code MixinHumanoidArmorLayer_Dismemberment} makes
+ * only the matching slot draw.
  */
 public final class LimbArmorRenderer {
 
@@ -116,8 +112,8 @@ public final class LimbArmorRenderer {
         poseStack.scale(-1.0F, -1.0F, 1.0F);
 
         // Snapshot visibility/pose for parts we're going to mutate, mask down to just the limb's part, then call the
-        // armor layer once. The Bug 1 mixin ensures the armor model honors parent visibility, so non-matching slots
-        // self-suppress.
+        // armor layer once. MixinHumanoidArmorLayer_Dismemberment makes the armor model honor parent visibility, so
+        // non-matching slots draw nothing.
         var snapshot = HumanoidPartSnapshot.capture(humanoidModel);
 
         try {

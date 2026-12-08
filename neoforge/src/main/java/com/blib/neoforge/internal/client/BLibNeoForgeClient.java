@@ -25,15 +25,15 @@ public class BLibNeoForgeClient {
 
     public BLibNeoForgeClient(IEventBus modEventBus, net.neoforged.fml.ModContainer container) {
         BLibClient.initialize();
-        // Nov 30 - [stated] "have configurator and other config mods bring up this screen": the mod list's Config
-        // button (and Configured, which reads the same hook) opens the settings screen on this module's page.
+        // The mod list's Config button (and Configured, which reads the same hook) opens the settings screen on this
+        // module's page.
         container.registerExtensionPoint(
             net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
             (ignoredContainer, parent) -> com.blib.api.client.settings.v1.SettingsScreen.forConfigButton("blib", parent)
         );
         NeoForge.EVENT_BUS.<ClientTickEvent.Post>addListener(event -> BLibClaimHud.tick());
         BLibNeoForgeShaders.register(modEventBus);
-        // ⭐ Nov 4 - facade models: every FacadeBlock's state and item models become generated facade models at bake.
+        // Facade models: every FacadeBlock's state and item models become generated facade models at bake.
         // ModifyBakingResult fires on each resource reload, so the facade table is rebuilt every time. The NeoForge
         // model reads a facade's disguise through model data; disguised facades take their disguise's tint.
         FacadeModels.setModelFactory(NeoForgeFacadeBakedModel::new);

@@ -10,20 +10,10 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Nov 30 - one set of rules for every way a player catches a mob: shackles, a capture chain, a capture cord, a lead.
- * <ul>
- * <li><b>Rules</b> say which mobs can't be caught right now, by which tool, and why. Each mod registers the rules for
- * its own mobs (avp_predator: only the shackles catch a yautja, at 15% health or under or while frozen solid; Hunters
- * and Champions never). Every capture tool asks {@link #allow} with its own id (see the TOOL constants) before it takes
- * hold.</li>
- * <li><b>Bindings</b> are the ways a mob can be held. Each tool registers its own, so a mod can free a mob from all of
- * them at once ({@link #breakOut}) without knowing which tools are installed. The lead is registered here.</li>
- * <li><b>The frozen note.</b> [stated] a yautja frozen solid can be caught at any health, but if it thaws above 15% it
- * breaks out. One caught before it froze stays caught. {@link #noteFrozen} records, at the moment of freezing, whether
- * it was already held.</li>
- * </ul>
- * A mob that is already held by anything may always be given another hold (a lead on a shackled yautja, say): it is
- * already caught, and the new hold only moves it.
+ * Shared rules for every way a player catches a mob (shackles, capture chain, capture cord, lead). Every capture tool
+ * checks {@link #allow} with its TOOL id first; bindings let {@link #breakOut} free a mob from all tools at once.
+ * {@link #noteFrozen} records whether a mob was already held when frozen solid, since one caught only while frozen
+ * breaks out if it thaws above its health limit. A mob already held may always take another hold.
  */
 public final class CaptureRules {
 
@@ -111,7 +101,7 @@ public final class CaptureRules {
 
     /**
      * Whether {@code player} may catch {@code mob} now with this tool. When not, the reason is shown above their hotbar
-     * and the caller should stop. ⚠ Always true on the client: health is synced but status effects on mobs are not, so
+     * and the caller should stop. Always true on the client: health is synced but status effects on mobs are not, so
      * only the server can tell whether a mob is frozen. The server's answer is the one that counts.
      */
     public static boolean allow(Player player, Mob mob, String tool) {

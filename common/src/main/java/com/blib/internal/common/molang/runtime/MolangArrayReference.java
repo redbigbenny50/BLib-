@@ -7,13 +7,9 @@ import java.util.function.Supplier;
 import com.blib.internal.common.molang.MolangArray;
 
 /**
- * A read-only {@code array.*} name. Bedrock defines these in render controllers; AzureLib has none, so code supplies
- * them through {@link com.blib.internal.common.molang.MolangParser#registerArray}. The supplier is called each time the
- * array is read, so it can return a different array per animatable. An unregistered name reads as an empty array.
- * <p>
- * For per-animatable arrays without a global supplier, store a {@link MolangArray} in a {@code variable.*} instead
- * ({@code context.molangScope().setObject("v.skins", array)}).
- * </p>
+ * A read-only {@code array.*} name, supplied by code through
+ * {@link com.blib.internal.common.molang.MolangParser#registerArray}. The supplier runs on every read, so it can vary
+ * per animatable. An unregistered name reads as an empty array.
  */
 public final class MolangArrayReference implements MolangObjectValue {
 

@@ -7,17 +7,9 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Stores a triplet of {@link AzKeyframe Keyframes} in an ordered stack, along with a baked {@link AzKeyframeChannel}
- * per axis that the animation runtime samples from.
- * <p>
- * Previously a record. It is now a class so it can hold the baked channels next to the keyframe lists; its
- * constructors, accessors, {@code equals} and {@code hashCode} behave the same as before.
- * </p>
- * <p>
- * Channels are immutable snapshots of the keyframe lists. A stack built from lists bakes them immediately; a stack made
- * with the no-argument constructor bakes them the first time they're needed, so its lists can still be filled before
- * then. Once a stack's channels are baked, changing its lists has no effect on playback.
- * </p>
+ * Stores a triplet of {@link AzKeyframe Keyframes} plus a baked {@link AzKeyframeChannel} per axis for playback.
+ * {@code equals}/{@code hashCode} use the lists only. Channels are baked at construction (or on first use for the
+ * no-argument constructor); changing the lists after that doesn't affect playback.
  */
 @SuppressWarnings("unused")
 public final class AzKeyframeStack<T extends AzKeyframe<?>> {

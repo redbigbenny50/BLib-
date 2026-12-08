@@ -12,14 +12,8 @@ import com.blib.internal.client.animation.track.keyframe.AzKeyframe;
 import com.blib.internal.common.molang.math.Constant;
 
 /**
- * The {@link AzEasingType} created by {@link AzEasingTypeRegistry#register(String, Function)} and
- * {@link AzEasingTypeRegistry#registerStateless(String, Double2DoubleFunction)}.
- * <p>
- * Stateless types (sine, quad, cubic, ...) hold one curve, built up front and shared by every keyframe. Parameterized
- * types (back, elastic, bounce, step) build a curve per argument value and reuse it. Either way, when a keyframe's
- * argument is a constant, its curve is also baked into the keyframe channel when the animation loads (see
- * {@link #resolveTransformer}), so playback skips the lookup entirely.
- * </p>
+ * The {@link AzEasingType} created by the {@link AzEasingTypeRegistry} register methods. Curves are built once (or once
+ * per argument value) and shared; constant-argument curves are baked into the keyframe at load.
  */
 final class AzTransformerEasingType implements AzEasingType {
 

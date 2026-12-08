@@ -8,7 +8,7 @@ package com.blib.internal.common.molang.math;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Ternary operator class This value implementation allows to return different values depending on given condition value
+ * {@code condition ? a : b} on numbers: {@code a} when the condition is non-zero, otherwise {@code b}.
  */
 public record Ternary(
     IValue condition,

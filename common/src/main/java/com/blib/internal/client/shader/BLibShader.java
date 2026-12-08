@@ -10,13 +10,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.function.Supplier;
 
 /**
- * Cross-loader-friendly handle to a custom GLSL shader.
- * <p>
- * Each {@link BLibShader} is declared once at startup (added to {@link BLibShaders#ALL}) and is then resolved by the
- * loader-specific shader-registration glue at the appropriate point in the resource-load lifecycle. The
- * {@link ShaderInstance} reference is populated by the loader code via {@link #setInstance(ShaderInstance)}; consumers
- * read it via {@link #instance()} (returning {@code null} until the first registration completes — guard your render
- * paths accordingly).
+ * Handle to a custom GLSL shader, declared in {@link BLibShaders#ALL} and filled in by loader code via
+ * {@link #setInstance(ShaderInstance)}. {@link #instance()} is {@code null} until registration completes.
  */
 @ApiStatus.Internal
 public final class BLibShader {

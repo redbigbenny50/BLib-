@@ -6,20 +6,11 @@ import com.google.gson.JsonPrimitive;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Playback defaults authored into an animation file (for example from the AzureLib Blockbench plugin), used when the
- * code that plays the animation doesn't choose a play behavior itself.
+ * Playback defaults authored into an animation file ({@code loop}, {@code repeat_times}, {@code freeze_at}), used when
+ * the code playing the animation doesn't pick a play behavior.
  *
- * <pre>{@code
- * "attack": {
- *   "loop": "repeat_x_times",   // true | false | "hold_on_last_frame" | "ping_pong" | "repeat_x_times" | "freeze_on_frame"
- *   "repeat_times": 3,          // only read for repeat_x_times
- *   "freeze_at": 1.25           // seconds, only read for freeze_on_frame
- * }
- * }</pre>
- *
- * @param playBehavior a {@link com.blib.api.client.animation.v1.command.play_behavior.AzPlayBehaviorRegistry} name, or
- *                     {@code null} if the file doesn't specify {@code loop}. Kept as a name and resolved when the
- *                     animation is queued, so behaviors registered after resources load (e.g. weighted pools) work.
+ * @param playBehavior a {@link com.blib.api.client.animation.v1.command.play_behavior.AzPlayBehaviorRegistry} name
+ *                     resolved at queue time, or {@code null} if the file has no {@code loop}
  * @param repeatTimes  the authored repeat count, or {@code 0} if none
  * @param freezeTick   the authored freeze point in ticks, or {@code -1} if none
  */

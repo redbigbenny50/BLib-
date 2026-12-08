@@ -4,8 +4,8 @@ import com.blib.internal.common.molang.math.IValue;
 import com.blib.internal.common.molang.math.functions.Function;
 
 /**
- * Inverse lerp function Returns the interpolation factor (0 to 1) that would produce the given value between start and
- * end
+ * {@code inverse_lerp(start, end, value)}: the interpolation factor that gives {@code value} between {@code start} and
+ * {@code end}.
  */
 public class InverseLerp extends Function {
 

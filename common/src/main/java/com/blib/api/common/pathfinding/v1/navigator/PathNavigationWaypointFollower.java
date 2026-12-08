@@ -25,12 +25,8 @@ final class PathNavigationWaypointFollower {
 
     private static final double WIDE_FOOTPRINT_REACH_XZ = 0.45;
 
-    // Path nodes carry an integer Y, but partial-height support blocks let a mob rest below that integer floor: a mob
-    // standing on a bottom slab settles exactly 0.5 below its own node's Y. The vertical reach tolerance therefore has
-    // to exceed a half block, or the follower can never register a slab waypoint as reached and the mob spins in place
-    // trying to close a purely vertical gap (this is most visible at slab<->full-block transitions, where the same-Y
-    // skip-ahead heuristic is disabled and cannot mask the miss). Kept below a full block (1.0) so genuine full-height
-    // steps still require the mob to actually climb before the waypoint counts as reached.
+    // Over half a block, so a mob settled 0.5 below its node on a slab still counts as reached (else it spins in
+    // place); under a full block, so real steps must still be climbed.
     private static final double WAYPOINT_REACH_Y = 0.6;
 
     // Upper bound for the grounded vertical-reach fallback. Must stay below a full block (1.0) so real full-height
@@ -135,13 +131,9 @@ final class PathNavigationWaypointFollower {
                 markFeatureUsed(PathfindingFeature.STEPPED_FOOTPRINT_SUPPORT);
             }
 
-            // Grounded fallback for composite/partial-block footing. A node stores one Y and the target center one
-            // surface height, but a stair's tread height varies across its own footprint, so a mob standing on the
-            // low tread can sit further below the node than the flat reach tolerance allows and never register the
-            // waypoint as reached -> spins in place. If the mob is physically resting on a surface here (not falling
-            // or mid-climb) and is less than a full block off the node, it is standing at that node's level as
-            // closely as it ever will, so accept the vertical reach. Gated below a full block so genuine full-height
-            // steps still require the mob to climb, and the horizontal reach check below still applies.
+            // Grounded fallback: a stair's tread height varies, so a mob resting on a surface less than a full block
+            // off
+            // the node counts as reached vertically. The horizontal check still applies.
             if (
                 !awaitingDropEntry
                     && !withinVerticalReach
@@ -180,15 +172,8 @@ final class PathNavigationWaypointFollower {
                 markFeatureUsed(PathfindingFeature.DESCENDING_STAIR_EDGE_REACH);
             }
 
-            // Corner-overshoot rescue. Skip-ahead is deliberately disabled at corner waypoints, which forces a
-            // precision landing inside the reach box at every 90-degree bend. A fast mob steered by vanilla
-            // MoveControl (limited turn rate, always at full speed) overshoots that tight target, the target flips
-            // behind it, and it orbits the corner point forever -> spin-in-place on zigzag full-block runs where
-            // every node is a corner, and at stair/room corners. If the mob has already crossed the plane through
-            // the waypoint perpendicular to the incoming path direction (the waypoint is behind it along the path)
-            // while staying inside the path corridor and within vertical reach, the waypoint is done - advance
-            // instead of orbiting. Intermediate waypoints only; the final node is the destination and keeps its
-            // precision requirement.
+            // Corner-overshoot rescue: a fast mob overshoots a tight corner waypoint and orbits it forever. Once it has
+            // crossed the waypoint's plane while still in the corridor, advance. Not for the final node.
             var passedThroughWaypoint = !withinReach
                 && !awaitingDropEntry
                 && !descendingStairEdgeReached
@@ -240,12 +225,8 @@ final class PathNavigationWaypointFollower {
 
         var center = nodeTargetCenter(node, entityWidth, entityHeight);
 
-        // Ground nodes store an integer feet Y, but a partial-height support (slab, closed trapdoor, ...) lets the
-        // entity settle below it. This target center drives the vertical-reach test and the move-control wanted
-        // position, so anchoring its Y to the real surface is what keeps a mob on a partial block from being unable
-        // to "reach" its own waypoint (and spinning in place while the move controller aims at a point overhead).
-        // Only the current-node target is adjusted; path geometry and smoothing keep using the integer node Y via
-        // nodeTargetCenter, so step/drop direction detection is unaffected.
+        // Anchor Y to the real surface on partial blocks, or the mob cannot reach its own waypoint and spins in place.
+        // Only this target moves; path geometry keeps the integer node Y via nodeTargetCenter.
         if (node.getTerrainType() != TerrainType.GROUND) {
             return center;
         }
@@ -262,8 +243,7 @@ final class PathNavigationWaypointFollower {
     Vec3 nodeTargetCenter(PathNode node, float entityWidth, float entityHeight) {
         var center = nodeCenter(node);
 
-        // Nov 9 - a surface node is a hold in mid-air beside a wall or under a ceiling: there is no floor shape to aim
-        // at.
+        // A surface node is a hold in mid-air beside a wall or under a ceiling: there is no floor shape to aim at.
         if (
             !activePathfindingFeatures().collisionShapeWaypoints()
                 || node.getTerrainType() == TerrainType.WATER
@@ -345,7 +325,7 @@ final class PathNavigationWaypointFollower {
             case WATER -> activeFeatures.waterPathfinding() && activeFeatures.waterAnyAngleSmoothing()
                 ? PathfindingFeature.WATER_ANY_ANGLE_SMOOTHING
                 : null;
-            // Nov 9 - a climb is never straight-lined: cutting the corner of a wall or ceiling route leaves the face.
+            // A climb is never straight-lined: cutting the corner of a wall or ceiling route leaves the face.
             case SURFACE -> null;
         };
     }
@@ -457,7 +437,7 @@ final class PathNavigationWaypointFollower {
     private boolean isSmoothableNodeRange(int fromIndex, int toIndex) {
         var from = currentPath().getNode(fromIndex);
 
-        // Oct 18: a leap is never smoothed away either - straight-lining take-off to landing walks off the edge.
+        // A leap is never smoothed away either: straight-lining take-off to landing walks off the edge.
         if (from.hasDropEntryWaypoint() || from.isLeap()) {
             return false;
         }
@@ -572,14 +552,8 @@ final class PathNavigationWaypointFollower {
     }
 
     /**
-     * True when the entity has already moved past the current waypoint along the path's incoming direction — the
-     * waypoint sits behind it along the path — while remaining inside the path corridor. Geometry: take the horizontal
-     * direction from the previous waypoint to the current one; project the entity's offset from the current waypoint
-     * onto that direction. A positive along-track component up to one block means the entity crossed the waypoint's
-     * perpendicular plane this leg; the cross-track (lateral) component must stay within the reach box plus half the
-     * entity's width, so a mob that wandered off the corridor never advances this way. Applies only to intermediate
-     * waypoints with a known incoming leg; drop entries and posture changes keep their precision requirements. Vertical
-     * reach is enforced by the caller.
+     * True when the entity has crossed the current waypoint's plane along the incoming leg (by up to one block) while
+     * staying within the reach box plus half its width sideways. The caller checks vertical reach.
      */
     private boolean hasPassedWaypointPlane(
         double entityX,
@@ -603,7 +577,7 @@ final class PathNavigationWaypointFollower {
         if (
             previousNode.hasDropEntryWaypoint() || currentNode.hasDropEntryWaypoint()
                 || previousNode.isLeap() || currentNode.isLeap()
-                // Nov 9 - a climb's waypoints are holds on a wall: each one is reached, never passed by a plane test.
+                // A climb's waypoints are holds on a wall: each one is reached, never passed by a plane test.
                 || previousNode.isSurface() || currentNode.isSurface()
                 || previousNode.isMantle() || currentNode.isMantle()
         ) {
@@ -787,11 +761,11 @@ final class PathNavigationWaypointFollower {
         var currentNode = currentPath().getCurrentNode();
         var nextNode = currentPath().getNode(nextIndex);
 
-        // Oct 18: never skip ahead onto or past a leap - the take-off has to be reached first.
+        // Never skip ahead onto or past a leap: the take-off has to be reached first.
         if (
             currentNode.hasDropEntryWaypoint() || nextNode.hasDropEntryWaypoint()
                 || currentNode.isLeap() || nextNode.isLeap()
-                // Nov 9 - never skip a hold on a wall or a mantle: the body has to be where the route says it is.
+                // Never skip a hold on a wall or a mantle: the body has to be where the route says it is.
                 || currentNode.isSurface() || nextNode.isSurface()
                 || currentNode.isMantle() || nextNode.isMantle()
         ) {

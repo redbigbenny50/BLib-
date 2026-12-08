@@ -15,58 +15,12 @@ import java.nio.ByteBuffer;
 import com.blib.mod.BLib;
 
 /**
- * Repairs the auxiliary attachments for Sodium-rendered terrain.
+ * Repairs the aux attachments for Sodium terrain, whose shaders write only colour: stamps the terrain category into the
+ * mask and zero into the rest (undefined values could read as heat). Runs after opaque terrain, before entities.
  * <p>
- * Sodium draws terrain with its own shaders, which write only a colour. Every auxiliary attachment therefore keeps
- * whatever was already in it for terrain fragments — and an unpatched fragment shader that declares a single
- * {@code out vec4 fragColor} while several draw buffers are bound leaves those attachments as spec-undefined writes,
- * which on some drivers is structured garbage rather than zero. That is the same hazard the
- * {@code BLibEntityShaderPatcher.Category.PASSTHROUGH} path exists to prevent for sky shaders, and this pass is its
- * equivalent for terrain: it stamps the terrain category into the mask and deterministic zero into the rest.
- * <h2>Why zeroing the rest matters as much as the category</h2> Measurement settled this. With the mask alone repaired,
- * a read-back at the centre of the screen returned the terrain category both immediately after this pass <em>and</em>
- * again at post-effect time — the classification was correct end to end — while the view still rendered terrain as
- * though it were hot. The thermal post computes {@code terrainHeat = blockLight + 1.50 * emission}, taking
- * {@code blockLight} from {@code entityDrawData.g} and {@code emission} from {@code entitySpecular.a}. Those are
- * attachments 4 and 5, equally unwritten by Sodium. A pixel classified perfectly can still render as a heat source if
- * the numbers feeding its heat are garbage.
- * <p>
- * This also accounts for the horizon-shaped boundary that made the bug look like a screen-space artifact: the sky pass
- * writes the auxiliary attachments across the region it covers, terrain never overwrites them, and the discontinuity
- * left behind sits exactly at the horizon and travels with the camera.
- * <h2>Ordering</h2> The pass runs after the terrain layers and before entities and particles, so an unconditional write
- * is safe — entities and particles draw afterwards and write their own categories and lighting over the top.
- * <p>
- * ⚠ Translucent terrain (water, glass, ice) is drawn <em>later</em> than this pass and is equally unwritten by Sodium,
- * so those surfaces are not repaired here.
- * <h2>Two implementations of the geometry test</h2> <b>SAMPLE (default).</b> Binds a scratch framebuffer carrying the
- * six auxiliary textures, samples the main target's depth texture explicitly, and discards where depth is at the far
- * plane. No depth test, no depth func, no {@code glDrawBuffers} remap of the main target, and no reliance on
- * multiple-render-target write semantics.
- * <p>
- * This is not the feedback loop the original implementation avoided. That hazard is sampling an attachment <em>of the
- * bound framebuffer</em>: here the attachments are written but never sampled, and the depth texture is sampled but is
- * not attached to the scratch target.
- * <p>
- * <b>DEPTH_TEST (rollback).</b> The original mechanism, unchanged: a fullscreen quad at {@code z = 1.0} drawn with
- * {@code GL_GREATER} into attachment 1 of the main MRT, mask only. Kept verbatim so the previous behaviour is one JVM
- * argument away rather than a jar swap.
- * <h2>Switches</h2>
- * <ul>
- * <li>{@code -Dblib.terrainMaskFixup=false} — disable the pass entirely.</li>
- * <li>{@code -Dblib.terrainMaskFixup.mode=depthtest} — roll back to the original mechanism.</li>
- * <li>{@code -Dblib.terrainMaskFixup.auxZero=false} — write only the mask, leaving the heat attachments alone. The A/B
- * for the fix above.</li>
- * <li>{@code -Dblib.terrainMaskFixup.lateRepair=true} — additionally re-apply the category just before the post effect,
- * blended with {@code GL_MAX}. Off by default: measurement showed nothing clobbers the mask, so this is retained only
- * as a diagnostic.</li>
- * <li>{@code -Dblib.terrainMaskFixup.debugReadback=true} — log the mask byte and the draw-data bytes at the centre of
- * the screen about once a second.</li>
- * </ul>
- * <p>
- * The GLSL lives here as strings rather than in {@code assets/}: these programs are compiled directly and never
- * registered with vanilla's shader system, so they stay invisible to mods that walk and re-parse the vanilla shader
- * registry.
+ * Switches: {@code -Dblib.terrainMaskFixup=false}, {@code .mode=depthtest} (depth-test fallback),
+ * {@code .auxZero=false}, {@code .lateRepair=true}, {@code .debugReadback=true}. GLSL stays inline so the programs are
+ * invisible to mods that walk the vanilla shader registry.
  */
 @ApiStatus.Internal
 public final class BLibTerrainMaskFixup {
@@ -94,7 +48,7 @@ public final class BLibTerrainMaskFixup {
 
     private static final long READBACK_INTERVAL_IN_MILLIS = 1000L;
 
-    /** Scratch-FBO attachment order. The main target's numbering is one higher — mask is attachment 1 there. */
+    /** Scratch-FBO attachment order. The main target's numbering is one higher - mask is attachment 1 there. */
     private static final int SCRATCH_MASK = 0;
 
     private static final int SCRATCH_DRAW_DATA = 3;
@@ -122,7 +76,7 @@ public final class BLibTerrainMaskFixup {
         }
         """.formatted(TERRAIN_MASK_VALUE);
 
-    /** Same fullscreen triangle, but depth is irrelevant here — the test is done in the fragment shader. */
+    /** Same fullscreen triangle, but depth is irrelevant here - the test is done in the fragment shader. */
     private static final String SAMPLE_VERTEX_SOURCE = """
         #version 150
 
@@ -138,7 +92,7 @@ public final class BLibTerrainMaskFixup {
      * name before linking, so this stays valid GLSL 150 rather than needing explicit layout qualifiers.
      * <p>
      * {@code texelFetch} with {@code gl_FragCoord.xy} is an exact 1:1 texel mapping because the viewport is set to the
-     * attachments' own dimensions — no filtering, no half-texel offset, and no varying to interpolate.
+     * attachments' own dimensions - no filtering, no half-texel offset, and no varying to interpolate.
      */
     private static final String SAMPLE_FRAGMENT_SOURCE = """
         #version 150
@@ -208,7 +162,7 @@ public final class BLibTerrainMaskFixup {
 
     /**
      * Stamps the terrain category and deterministic zero over every pixel that has geometry. Safe to call
-     * unconditionally — it returns immediately unless Sodium is present and the MRT attachments exist.
+     * unconditionally - it returns immediately unless Sodium is present and the MRT attachments exist.
      */
     public static void run() {
         if (!isEnabled()) {
@@ -226,9 +180,8 @@ public final class BLibTerrainMaskFixup {
      * Re-applies the category immediately before the post effect samples the mask, blended with {@code GL_MAX} so it
      * can only raise a category and never overwrite an entity, a held item or the sky.
      * <p>
-     * Off unless explicitly enabled: an early/late read-back pair showed the mask already correct at consumption time,
-     * so this repairs nothing in practice. Kept because it costs one flag and it is the instrument that would catch a
-     * clobber if a future Sodium introduces one.
+     * Off unless enabled: the mask is already correct at consumption time in practice. Kept as a diagnostic in case
+     * something starts overwriting it.
      */
     public static void runLateRepair() {
         if (!isEnabled() || isDepthTestMode()) {
@@ -275,7 +228,7 @@ public final class BLibTerrainMaskFixup {
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // Depth-sampling path (default) — shared by the main pass and the optional late repair
+    // Depth-sampling path (default) - shared by the main pass and the optional late repair
     // ---------------------------------------------------------------------------------------------------------
 
     /**
@@ -507,7 +460,7 @@ public final class BLibTerrainMaskFixup {
 
     /**
      * The scratch framebuffer carries the six auxiliary textures, in the same order as the main target but shifted down
-     * one so the mask sits at attachment 0. Rebuilt whenever the mask texture is reallocated — which happens on every
+     * one so the mask sits at attachment 0. Rebuilt whenever the mask texture is reallocated - which happens on every
      * window resize, since {@code BLibMainTargetMRT.attach} generates fresh texture ids.
      */
     private static boolean ensureScratchFrameBuffer() {
@@ -577,7 +530,7 @@ public final class BLibTerrainMaskFixup {
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // Depth-test path (rollback — the original mechanism, unchanged)
+    // Depth-test path (fallback)
     // ---------------------------------------------------------------------------------------------------------
 
     private static void runDepthTest() {
@@ -731,7 +684,7 @@ public final class BLibTerrainMaskFixup {
         return shaderId;
     }
 
-    /** Disables the pass permanently for this session rather than retrying — and failing — every frame. */
+    /** Disables the pass permanently for this session rather than retrying - and failing - every frame. */
     private static boolean giveUp(String reason) {
         failed = true;
 

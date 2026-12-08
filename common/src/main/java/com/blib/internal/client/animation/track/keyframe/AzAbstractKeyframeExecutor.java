@@ -15,16 +15,10 @@ import com.blib.internal.common.molang.math.Constant;
 import com.blib.internal.common.molang.math.IValue;
 
 /**
- * AzAbstractKeyframeExecutor is a base class designed to handle animations and transitions between keyframes in a
- * generic and reusable fashion. It provides the foundational logic for determining the current state of an animation
- * based on the tick time and computing the animation's required values.
+ * Base class that samples keyframes from each stack's baked {@link AzKeyframeChannel}s for the current tick.
  * <p>
- * Keyframes are sampled from each stack's baked {@link AzKeyframeChannel}s. Every executor keeps a keyframe cursor per
- * bone channel ({@code bone x transform x axis}, flattened into one {@code int[]}) holding the keyframe index it
- * sampled last time. Playback moves through keyframes a little at a time, so the next lookup usually starts on the
- * right keyframe or one away from it, in either direction. Cursors are only a starting point for the lookup: a stale or
- * shared cursor costs a binary search, never a wrong result.
- * </p>
+ * Keeps one keyframe cursor per bone channel as a lookup hint. A stale or shared cursor only costs a binary search,
+ * never a wrong result.
  */
 public class AzAbstractKeyframeExecutor {
 
@@ -39,7 +33,7 @@ public class AzAbstractKeyframeExecutor {
 
     private static final int[] NO_CURSORS = new int[0];
 
-    /** Stand-in for a missing axis, matching what the previous implementation produced for an empty keyframe list. */
+    /** Stand-in for a missing axis: the value an empty keyframe list produces. */
     private static final AzKeyframe<IValue> EMPTY_KEYFRAME = new AzKeyframe<>(0, () -> 0, () -> 0);
 
     private final AzKeyframeLocation<AzKeyframe<IValue>> scratchLocation = new AzKeyframeLocation<>(EMPTY_KEYFRAME, 0);
@@ -53,8 +47,8 @@ public class AzAbstractKeyframeExecutor {
     private AzBakedAnimation cursorAnimation;
 
     /**
-     * AzureLib 3.2.3 (ported Oct 31) - the bone whose channels {@link #sampleValue} reads, for Molang's {@code this}.
-     * Set by subclasses before sampling; {@link #writeChannel} uses its queue's bone instead.
+     * The bone whose channels {@link #sampleValue} reads, for Molang's {@code this}. Set by subclasses before sampling;
+     * {@link #writeChannel} uses its queue's bone instead.
      */
     @Nullable
     protected AzBone channelBone;
@@ -182,9 +176,9 @@ public class AzAbstractKeyframeExecutor {
     }
 
     /**
-     * AzureLib 3.2.3 (ported Oct 31) - {@link #readValue}, with Molang's {@code this} bound to the bone channel being
-     * sampled while the expression runs, so {@code math.lerp(this, 45, 0.2)} eases a bone toward a pose. Constants -
-     * nearly every keyframe - skip the binding entirely.
+     * {@link #readValue}, with Molang's {@code this} bound to the bone channel being sampled while the expression runs,
+     * so {@code math.lerp(this, 45, 0.2)} eases a bone toward a pose. Constants (nearly every keyframe) skip the
+     * binding.
      */
     protected static double readChannelValue(IValue value, @Nullable AzBone bone, int transform, Axis axis) {
         var isRotation = transform == ROTATION;

@@ -5,7 +5,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Nov 29 - what the middle of the page shows, and optionally a different right-hand panel.
+ * What the middle of the page shows, and optionally a different right-hand panel.
  */
 public sealed interface FactionHubView {
 
@@ -36,8 +36,8 @@ public sealed interface FactionHubView {
     ) {}
 
     /**
-     * Dec 1 - a page of text that scrolls a line at a time (the clan history): a title box, then headings, paragraphs
-     * and label/value rows. The mouse wheel over the middle, or the scroll bar's arrows, move it.
+     * A page of text that scrolls a line at a time (the clan history): a title box, then headings, paragraphs and
+     * label/value rows. The mouse wheel over the middle, or the scroll bar's arrows, move it.
      */
     record Article(
         String title,

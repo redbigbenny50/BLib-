@@ -10,16 +10,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.blib.internal.common.perf.BLibPerfProfiler;
 
 /**
- * Times every entity tick for {@code /blib perf}, and tells the profiler which entity is ticking so work done inside
- * that tick (path searches) is charged to it.
- * <p>
- * ⚠ BOTH entry points: vehicles tick through tickNonPassenger and their riders through tickPassenger, which runs INSIDE
- * the vehicle's call. The profiler keeps a stack and pauses the vehicle's clock while a rider ticks, so each is charged
- * only for itself - a xenomorph riding a Create contraption is not billed to the contraption.
- * </p>
- * <p>
- * Costs one static boolean read per entity tick while no session runs.
- * </p>
+ * Times every entity tick for {@code /blib perf} and marks the ticking entity so its path searches are charged to it.
+ * Riders tick inside their vehicle's call; the profiler pauses the vehicle's clock so each is charged only for itself.
  */
 @Mixin(ServerLevel.class)
 public abstract class MixinServerLevel_PerfEntityTick {

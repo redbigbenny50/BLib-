@@ -9,7 +9,7 @@ import com.blib.api.common.registry.v1.BLibRegistry;
 import com.blib.mod.BLib;
 
 /**
- * Nov 26 - advanced blood's sounds: BLib's own, synthesised for it (wet splats, drips and squelching steps).
+ * Advanced blood's sounds: BLib's own, synthesised for it (wet splats, drips and squelching steps).
  */
 public class BLibSoundEvents {
 

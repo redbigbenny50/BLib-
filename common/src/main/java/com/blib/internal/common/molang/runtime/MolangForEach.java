@@ -5,22 +5,9 @@ import com.blib.internal.common.molang.expressions.MolangObjectVariable;
 import com.blib.internal.common.molang.math.IValue;
 
 /**
- * {@code for_each(variable, array, expression)}: assigns each element of {@code array} to {@code variable} in turn and
- * evaluates {@code expression} for it. The variable is a {@code temp.*} or {@code variable.*} and gets the element with
- * normal assignment semantics, so it can hold the entity references {@code query.get_nearby_entities} returns:
- *
- * <pre>{@code
- * t.count = 0;
- * for_each(t.pig, q.get_nearby_entities(8, 'minecraft:pig'), {
- *     t.count = t.count + (t.pig->q.is_baby);
- * });
- * return t.count;
- * }</pre>
- * <p>
- * {@code break} leaves the loop and {@code continue} skips to the next element, as in {@link MolangLoop}. Anything that
- * isn't an array iterates zero times. At most {@value MolangLoop#MAX_ITERATIONS} elements are visited. After the loop
- * the variable keeps the last element it was given. Its own value is 0.
- * </p>
+ * {@code for_each(variable, array, expression)}: assigns each element to the {@code temp.*} or {@code variable.*} in
+ * turn and evaluates the expression. {@code break} and {@code continue} work as in {@link MolangLoop}; a non-array
+ * iterates zero times, and at most {@value MolangLoop#MAX_ITERATIONS} elements are visited. Evaluates to 0.
  */
 public final class MolangForEach implements IValue {
 

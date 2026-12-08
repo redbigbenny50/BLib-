@@ -3,15 +3,9 @@ package com.blib.internal.client.model;
 import com.blib.api.client.model.v1.AzBone;
 
 /**
- * Baked rigid polygon mesh for an {@link AzBone}, from a Bedrock {@code poly_mesh}.
- * <p>
- * Stored as flat arrays of quad corners in the bone's model space, the same space cube vertices use, so it renders
- * under the bone's pose exactly like a cube. Every polygon is already a quad (see {@link MeshPolygons}).
- * </p>
- * <p>
- * Immutable and shared between copies of a model: arrays are copied on construction and the array accessors return
- * copies. Per-frame code should use the indexed getters, which don't allocate.
- * </p>
+ * Baked rigid quad mesh for an {@link AzBone}, from a Bedrock {@code poly_mesh}, in the bone's model space (see
+ * {@link MeshPolygons}). Immutable and shared: array accessors return copies, so per-frame code should use the indexed
+ * getters, which don't allocate.
  */
 public final class GeoMesh {
 

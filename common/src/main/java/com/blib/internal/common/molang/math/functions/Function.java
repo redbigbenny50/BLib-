@@ -13,8 +13,7 @@ import com.blib.internal.common.molang.math.functions.utility.Random;
 import com.blib.internal.common.molang.math.functions.utility.RandomInteger;
 
 /**
- * Abstract function class This class provides function capability (i.e. giving it arguments and upon {@link #get()}
- * method you receive output).
+ * Base class for math functions: arguments are given at construction and {@link #get()} computes the result.
  */
 public abstract class Function implements IValue {
 
@@ -39,8 +38,6 @@ public abstract class Function implements IValue {
     }
 
     /**
-     * Get the value of nth argument
-     * <p>
      * Folds this call to a constant when every argument is constant and the function is a built-in pure one. Custom
      * functions from other mods are never folded: they may read game state even with no arguments.
      */
@@ -98,14 +95,14 @@ public abstract class Function implements IValue {
     }
 
     /**
-     * Get name of this function
+     * The function's name as written in the expression.
      */
     public String getName() {
         return this.name;
     }
 
     /**
-     * Get minimum count of arguments this function needs
+     * The fewest arguments this function accepts.
      */
     public int getRequiredArguments() {
         return 0;

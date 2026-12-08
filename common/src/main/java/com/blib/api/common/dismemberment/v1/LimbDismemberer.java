@@ -14,15 +14,9 @@ import com.blib.api.common.dismemberment.v1.entity.DismemberedLimbEntity;
 import com.blib.mod.common.registry.init.BLibEntityTypes;
 
 /**
- * Server-side entry point for triggering dismemberment.
- * <p>
- * This is a stateless utility: it inspects the registry, mutates the entity's manager, and spawns a
- * {@link DismemberedLimbEntity}. Callers can pass an optional {@code limbConfigurer} to customize the spawned entity
- * (velocity, lifetime, side-effects) without subclassing.
- * <p>
- * Texture and model are no longer passed in: at spawn time the source entity's NBT is captured and shipped on the limb.
- * The client reconstructs a transient ghost copy and pulls texture/model directly from the source's renderer, so
- * variant-specific or runtime-state-dependent visuals carry over without any consumer-side mapping.
+ * Server-side entry point for dismemberment: updates the entity's manager and spawns a {@link DismemberedLimbEntity},
+ * optionally customised by {@code limbConfigurer}. The source's NBT rides on the limb so the client can borrow the
+ * source renderer's texture and model.
  */
 public final class LimbDismemberer {
 

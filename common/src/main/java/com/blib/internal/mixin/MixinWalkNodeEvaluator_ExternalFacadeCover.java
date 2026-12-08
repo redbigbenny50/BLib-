@@ -13,11 +13,11 @@ import com.blib.api.common.block.v1.facade.ExternalFacadeCovers;
 import com.blib.internal.facade.ExternalFacadeCoverableState;
 
 /**
- * Dec 1 - vanilla's pathfinder (zombies, villagers, golems) decides a block's path type from its block STATE, which
- * knows nothing about a facade cover on another mod's pipe. So a mob would try to walk through a full cover. Here the
- * pipe's state is swapped for its cover's facade state when one is there, so the path type is the facade's: blocked for
- * a full block, walkable for a slab. This also feeds Lithium's per-state path cache the facade, not the pipe. Only
- * covered pipes are touched; every other block pays one stored-byte read.
+ * Vanilla's pathfinder (zombies, villagers, golems) decides a block's path type from its block STATE, which knows
+ * nothing about a facade cover on another mod's pipe. So a mob would try to walk through a full cover. Here the pipe's
+ * state is swapped for its cover's facade state when one is there, so the path type is the facade's: blocked for a full
+ * block, walkable for a slab. This also feeds Lithium's per-state path cache the facade, not the pipe. Only covered
+ * pipes are touched; every other block pays one stored-byte read.
  */
 @Mixin(WalkNodeEvaluator.class)
 public abstract class MixinWalkNodeEvaluator_ExternalFacadeCover {

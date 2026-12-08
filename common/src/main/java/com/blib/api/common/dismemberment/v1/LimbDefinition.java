@@ -20,19 +20,9 @@ import java.util.function.Function;
 import com.blib.api.common.registry.v1.BLibHolder;
 
 /**
- * Server-authoritative description of one detachable limb. Logic-only fields:
- * <ul>
- * <li>{@code id} — unique identifier shared with the {@link LimbVisuals} entry on the client side.</li>
- * <li>{@code category} — grouping for category-based detach picks ({@code first-of-category}, etc.).</li>
- * <li>{@code spawnOffsetProvider} — server-side function computing the world-space offset where the detached limb
- * entity spawns; not serializable, registered separately in {@link SpawnFunctionRegistry}.</li>
- * <li>{@code fatal} — if true, detachment kills the source entity.</li>
- * <li>{@code poses} — server-side pose ids and weights used when a limb is detached with a random pose.</li>
- * </ul>
- * Visual fields (root bone, companion bones, render offsets/rotations/scale) live on the client side in
- * {@link LimbVisuals}, paired by {@code id}. The Java {@link Builder} below configures both halves at once and writes
- * them into the appropriate registries on {@link Builder#build()}; JSON-loaded definitions ({@code
- * data/<ns>/blib_limbs/...}) bypass this builder entirely.
+ * Server-side description of one detachable limb: id (shared with its client {@link LimbVisuals}), category, spawn
+ * offset (registered in {@link SpawnFunctionRegistry}, not serialized), whether it is fatal, and pose weights.
+ * {@link Builder} sets logic and visuals at once; JSON definitions bypass it.
  */
 public record LimbDefinition(
     ResourceLocation id,
@@ -310,14 +300,8 @@ public record LimbDefinition(
         }
 
         /**
-         * Finalize the limb. Side-effects three registries by limb id:
-         * <ul>
-         * <li>{@link LimbDefinitionRegistry} ← the slimmer {@link LimbDefinition} record (tier-1).</li>
-         * <li>{@link LimbVisualsRegistry} ← {@link LimbVisuals} built from the visual builder fields (tier-1).</li>
-         * <li>{@link SpawnFunctionRegistry} ← the spawn function.</li>
-         * </ul>
-         * Returns the {@link LimbDefinition} for callers that want to hold a reference, but ignoring the return value
-         * is fine — the registries are now populated.
+         * Builds the limb and registers it in {@link LimbDefinitionRegistry}, {@link LimbVisualsRegistry} and
+         * {@link SpawnFunctionRegistry}. The returned record may be ignored.
          */
         public LimbDefinition build() {
             var poseOptions = poses.stream().map(LimbPoseOption::fromPose).toList();

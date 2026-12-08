@@ -53,17 +53,11 @@ public record CubicBezierCurve(
     }
 
     /**
-     * Evaluates the curve y-value at a given x (time) using binary search on the parameter {@code t}, exploiting the
-     * fact that x is monotonically increasing for well-formed animation curves.
-     * <p>
-     * This replaces the previous O(resolution) approach of sampling 200+ points and scanning for the nearest two.
-     * Binary search converges in ~20 iterations regardless of resolution, with zero heap allocation beyond the two
-     * scratch {@link Vector2d} instances passed in.
-     * </p>
+     * Evaluates the curve's y at a given x by binary search on {@code t} (x rises monotonically). No allocation.
      *
      * @param time     Target x value (time along the curve)
-     * @param scratchA Reusable Vector2d scratch — caller owns this, it will be overwritten
-     * @param scratchB Reusable Vector2d scratch — caller owns this, it will be overwritten
+     * @param scratchA Reusable Vector2d scratch owned by the caller; overwritten
+     * @param scratchB Reusable Vector2d scratch owned by the caller; overwritten
      * @return Interpolated y value at the given time
      */
     public double evaluateAtTime(double time, Vector2d scratchA, Vector2d scratchB) {

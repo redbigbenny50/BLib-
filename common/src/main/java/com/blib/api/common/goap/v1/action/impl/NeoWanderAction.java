@@ -21,7 +21,7 @@ public final class NeoWanderAction {
 
     private static final StateKey<Vec3> TARGET_POS = StateKey.sensed("neo_wander_target_pos");
 
-    /** Oct 6 - game time until which a failed wander stands still instead of searching again. */
+    /** Game time until which a failed wander stands still instead of searching again. */
     private static final StateKey<Long> PAUSED_UNTIL = StateKey.sensed("neo_wander_paused_until");
 
     /** How long a failed wander stands before trying again: 2 seconds. */
@@ -42,14 +42,8 @@ public final class NeoWanderAction {
 
         var blackboard = context.getBlackboard(Blackboard.Scope.ACTION);
 
-        // ⭐ Oct 6 - A FAILED WANDER RESTS INSTEAD OF RETRYING EVERY TICK. Underground or boxed in, LandRandomPos often
-        // finds nothing (ten random probes, each with a path-type evaluation) or the spot it finds cannot be reached.
-        // Either way the action aborted, the planner chose wander again the very next tick, and it all ran again - 49
-        // us
-        // per yautja per tick in a cave fight by /blib perf. Now the mob stands for two seconds and then tries once
-        // more.
-        // It is still the running action, so anything more urgent interrupts it exactly as before.
-        // Off: /gamerule blibWanderFailurePause false.
+        // A failed wander rests for FAILURE_PAUSE_TICKS instead of retrying (and re-searching) every tick. It stays the
+        // running action, so urgent work still interrupts it. Off: /gamerule blibWanderFailurePause false.
         var pauseEnabled = actor.level().getGameRules().getBoolean(com.blib.mod.common.registry.init.BLibGameRules.WANDER_FAILURE_PAUSE);
 
         if (pauseEnabled) {
@@ -86,7 +80,7 @@ public final class NeoWanderAction {
         };
     }
 
-    /** No spot or no path: with the pause on, forget the spot and stand for a moment; off, abort as before. */
+    /** No spot or no path: with the pause on, forget the spot and stand for a moment; with it off, abort. */
     private static Action.Signal failed(PathfinderMob actor, Blackboard blackboard, boolean pauseEnabled) {
         if (!pauseEnabled) {
             return Action.Signal.ABORT;

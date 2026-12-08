@@ -30,10 +30,8 @@ import com.blib.mod.BLib;
 /**
  * A {@link SimpleTexture} that can play a non-atlas animated texture (a strip of frames with an animation .mcmeta).
  * <p>
- * Nov 28 - rewritten from AzureLib 3.2.10. What changed for us: the frame, its glowmask and any emissive maps are
- * uploaded together from one place, so they can no longer drift a frame apart; a glowmask on an animated texture no
- * longer pushes the whole frame strip into the texture for a frame; closing the texture frees its images; and an
- * emissive map ({@link EmissiveMapTexture}) can follow the animation.
+ * The frame, its glowmask and any emissive maps ({@link EmissiveMapTexture}) are uploaded together from one place, so
+ * they never drift a frame apart. Closing the texture frees its images.
  * </p>
  */
 public class AnimatableTexture extends SimpleTexture {
@@ -50,7 +48,7 @@ public class AnimatableTexture extends SimpleTexture {
 
     /**
      * Makes sure {@code location} is registered, and as an animated texture when its .mcmeta has an animation. Used
-     * when an emissive map is first built for a texture. It reads the texture's metadata, so it is NOT called every
+     * when an emissive map is first built for a texture. It reads the texture's metadata, so it is not called every
      * frame (see {@link #setAndUpdate(ResourceLocation, int)}).
      */
     public static void ensureLoaded(ResourceLocation location) {
@@ -91,8 +89,8 @@ public class AnimatableTexture extends SimpleTexture {
             }
         }
         AnimationContents loaded = next;
-        // BLib: has this texture ever played an animation? A texture that never has is the throwaway wrapper that
-        // TextureManagerMixin makes to test a newly seen texture - see below.
+        // Has this texture ever played an animation? One that never has is the throwaway wrapper TextureManagerMixin
+        // makes to test a newly seen texture - see below.
         boolean everAnimated = this.everAnimated || loaded != null;
         this.everAnimated = everAnimated;
         onRenderThread(() -> {
@@ -105,10 +103,10 @@ public class AnimatableTexture extends SimpleTexture {
                 loaded.animatedTexture.uploadCurrentFrame();
             }
         });
-        // BLib: AzureLib 3.2.10 loads EVERY texture without an animation as a plain texture here. In BLib that would
-        // read and upload every ordinary texture in the game a second time, into a wrapper TextureManagerMixin then
-        // throws away. So only a texture that used to be animated (a resource reload took its animation away, and it
-        // is still the registered texture) is loaded as a plain one; before 3.2.10 that case was left blank.
+        // Unlike AzureLib, not every texture without an animation is loaded as a plain texture here: in BLib that would
+        // read and upload every ordinary texture a second time, into a wrapper TextureManagerMixin then throws away.
+        // Only a texture that used to be animated (a reload took its animation away, and it is still the registered
+        // texture) is loaded as a plain one.
         if (!everAnimated) {
             return;
         }
@@ -118,8 +116,8 @@ public class AnimatableTexture extends SimpleTexture {
         ResourceLocation glowPath = AzAbstractTexture.appendToPath(this.location, "_glowmask");
         RenderSystem.recordRenderCall(() -> {
             var tm = Minecraft.getInstance().getTextureManager();
-            // A reload rebuilds this texture's frames, so an auto-glowmask made from the old frames is rebuilt too -
-            // otherwise the glow layer was lost after F3+T or a resource pack change.
+            // A reload rebuilds this texture's frames, so an auto-glowmask made from the old frames is rebuilt too;
+            // otherwise the glow layer is lost after F3+T or a resource pack change.
             if (tm.getTexture(glowPath, MissingTextureAtlasSprite.getTexture()) instanceof AutoGlowingTexture) {
                 tm.register(glowPath, new AutoGlowingTexture(this.location, glowPath));
             }
@@ -164,9 +162,9 @@ public class AnimatableTexture extends SimpleTexture {
         if (texturePath == null) {
             return;
         }
-        // BLib: AzureLib 3.2.10 calls ensureLoaded(texturePath) here. For every texture that is NOT animated that is
-        // a resource and metadata lookup on every draw of every model, and BLib's TextureManagerMixin already wraps
-        // animated textures on first lookup and again after a resource reload - so it is left out.
+        // No ensureLoaded(texturePath) here (AzureLib has one): for non-animated textures it is a resource and metadata
+        // lookup on every draw, and TextureManagerMixin already wraps animated textures on first lookup and after a
+        // resource reload.
         AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(texturePath);
         if (texture instanceof AnimatableTexture animated) {
             animated.setAnimationFrame(frameTick);

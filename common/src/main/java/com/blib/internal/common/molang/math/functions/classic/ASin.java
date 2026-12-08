@@ -9,7 +9,7 @@ import com.blib.internal.common.molang.math.IValue;
 import com.blib.internal.common.molang.math.functions.Function;
 
 /**
- * Absolute value function
+ * Arc sine, in radians ({@code Math.asin}).
  */
 public class ASin extends Function {
 

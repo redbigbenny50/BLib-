@@ -7,23 +7,8 @@ import java.util.List;
 import com.blib.api.client.animation.v1.animator.AzAnimator;
 
 /**
- * A blend space over one input, such as movement speed or aim pitch. Samples sit at points along the input; the input
- * is clamped to their range and blends the two samples around it.
- *
- * <pre>{@code
- *
- * public void registerControllers(AzAnimationTrackContainer<MyEntity> container) {
- *     AzBlendSpace1D.builder(this, "locomotion")
- *         .input((entity, partialTick) -> entity.getDeltaMovement().horizontalDistance() * 20)
- *         .sample(0, "idle")
- *         .sample(2, "walk")
- *         .sample(6, "run")
- *         .smoothing(3)
- *         .build()
- *         .addTo(container);
- *     container.add(attackController);
- * }
- * }</pre>
+ * A blend space over one input, such as movement speed or aim pitch. The input is clamped to the samples' range and
+ * blends the two samples around it.
  *
  * @param <T> the animatable type
  */

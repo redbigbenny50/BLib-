@@ -67,11 +67,9 @@ public class BLibFactionData implements Dirty {
     private @Nullable FactionData modData;
 
     /**
-     * Dec 6 - the owning mod's saved data, kept exactly as read, for a faction whose data type is not registered right
-     * now (its mod was removed, or failed to load this once). [stated] "ensure there is no possibility for crashes for
-     * items ... to not exist when mods are removed ... this is true for anything that holds anything", and "ensure
-     * relogs and such dont wipe anything". Without this the faction was saved back with no mod data at all, so every
-     * avp_alien hive was erased by one launch without avp_alien. It is written back untouched until the mod returns.
+     * The owning mod's saved data, kept exactly as read, when its data type is not registered right now (the mod was
+     * removed, or its data failed to load). It is written back untouched until the mod returns, so launching once
+     * without the mod does not erase the faction's data.
      */
     private @Nullable CompoundTag unreadModData;
 
@@ -280,10 +278,8 @@ public class BLibFactionData implements Dirty {
         }
 
         if (modData != null && tag.contains(KEY_MOD_DATA)) {
-            // Dec 6 - the owning mod's own loader is not trusted to never fail. One broken entry anywhere in a hive's
-            // data used to throw out of here, which stopped EVERY faction loading (the server would not start). If it
-            // fails now, this one faction sleeps: its saved data is kept exactly as it was read and written back
-            // untouched, so nothing half-read is ever saved over it, and a fixed build can read it again.
+            // Don't let the mod's loader throw out of here: that would stop every faction loading. On failure this
+            // faction sleeps and its saved data is written back untouched, so nothing half-read is saved over it.
             try {
                 modData.load(tag.getCompound(KEY_MOD_DATA));
                 unreadModData = null;

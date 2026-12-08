@@ -11,13 +11,9 @@ import com.blib.api.common.dismemberment.v1.LimbInteractionRegistry;
 import com.blib.api.common.dismemberment.v1.entity.DismemberedLimbEntity;
 
 /**
- * Right-click drops for HEAD limbs of vanilla mobs whose dismemberment definitions BLib provides out of the box. Maps
- * each mob to the closest silhouette-matching vanilla skull/head item — mobs without a corresponding head item
- * (illagers, villagers, livestock, etc.) fall through and produce no drop.
- * <p>
- * Registered automatically during BLib's mod init. Consumers wanting to add their own right-click drops should register
- * additional entries through {@link LimbInteractionRegistry} — registration order is priority order so more-specific
- * rules (or overrides) should be registered after this default.
+ * Right-click drops for vanilla mob head limbs: the closest vanilla skull or head, nothing for mobs without one.
+ * Registered at BLib init; the first matching rule wins, so rules registered later only apply where this one drops
+ * nothing.
  */
 public final class BuiltInLimbDrops {
 

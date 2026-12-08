@@ -4,7 +4,7 @@ import com.blib.internal.common.molang.math.IValue;
 import com.blib.internal.common.molang.math.functions.Function;
 
 /**
- * Base class for easing functions All easing functions take (start, end, t) where t is 0-1
+ * Base class for easing functions. Each takes (start, end, t) with t from 0 to 1.
  */
 public abstract class EasingFunction extends Function {
 
@@ -23,7 +23,6 @@ public abstract class EasingFunction extends Function {
         double end = this.getArg(1);
         double t = this.getArg(2);
 
-        // Clamp t to [0, 1]
         t = Math.max(0, Math.min(1, t));
 
         double easedT = ease(t);

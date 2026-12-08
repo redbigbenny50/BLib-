@@ -5,7 +5,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Nov 29 - what is drawn on a faction card, centred on {@code (cx, cy)} in hub units.
+ * What is drawn on a faction card, centred on {@code (cx, cy)} in hub units.
  */
 @FunctionalInterface
 public interface FactionHubEmblem {
@@ -22,8 +22,7 @@ public interface FactionHubEmblem {
 
     /**
      * A white mask tinted with the page's highlight, at four texels to a hub unit, so it is shrunk only to its real
-     * size at GUI scale 4 and never resized by code. [stated] the faction logos must fit "without changing them to size
-     * with code". The mask is the art fitted to 216x184 texels (a 54x46 slot).
+     * size at GUI scale 4 and never resized by code. The mask is the art fitted to 216x184 texels (a 54x46 slot).
      */
     static FactionHubEmblem hires(ResourceLocation texture, int width, int height) {
         return (painter, graphics, palette, cx, cy) -> {

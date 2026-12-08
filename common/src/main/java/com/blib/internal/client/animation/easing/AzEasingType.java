@@ -44,14 +44,8 @@ public interface AzEasingType {
     }
 
     /**
-     * Resolves, ahead of time, the curve this type would build for {@code keyframe}, so it can be baked when the
-     * animation loads instead of being looked up every frame.
-     * <p>
-     * Return {@code null} when the curve can't be known in advance (for example, when it depends on a Molang
-     * expression) or when this type doesn't work through a single curve. That is the default, and simply means the
-     * curve is resolved at playback time as before. A non-null result must be exactly what this type would use for that
-     * keyframe at playback.
-     * </p>
+     * Returns the curve this type would use for {@code keyframe}, so it can be baked at load, or {@code null} (the
+     * default) when it can only be resolved at playback, e.g. a Molang argument.
      *
      * @param keyframe a keyframe whose easing type is this type
      */

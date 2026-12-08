@@ -13,16 +13,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import com.blib.mod.BLib;
 
 /**
- * Nov 10 - CLIMB DEBUG LOGGING. [stated] testers report climbers that "geek and spazz", hang in place, or never climb,
- * and the log said nothing: no part of the climb was ever written down. With {@code /blib debug climbing on}, every
- * climbing mob within {@value #WATCH_RANGE} blocks of a player who switched it on writes one short line to the game log
- * for each thing it decides - climbing allowed or refused and why, each climbing search and what it chose, grabbing a
- * wall, letting go and why, stepping across a ledge, a mantle - tagged {@code [ClimbDebug]} so a log can be searched.
- * <p>
- * <b>Cost.</b> Off by default; while off, every hook is a single static boolean read. While on, each mob writes at most
- * {@value #MAX_LINES_PER_SECOND} lines a second, so a fight cannot flood the log. Nothing is saved: switching it off,
- * or a restart, forgets every watcher.
- * </p>
+ * Climb debug logging. With {@code /blib debug climbing on}, climbing mobs within {@value #WATCH_RANGE} blocks of the
+ * player log each decision tagged {@code [ClimbDebug]}, at most {@value #MAX_LINES_PER_SECOND} lines a second per mob.
+ * Off by default (one static boolean read per hook) and not saved across restarts.
  */
 public final class SurfaceClimbDebug {
 
@@ -208,16 +201,8 @@ public final class SurfaceClimbDebug {
     }
 
     /**
-     * 🚨 Nov 10 - THE CLIMB REPORT: written WITHOUT {@code /blib debug climbing}, for the few events that mean a climb
-     * truly failed - a stall it could not route round, a hop onto a top that kept failing, a mantle that timed out.
-     * [tester] reports arrive from players who never turned the debug on ("they still struggle ... with slabs"), and
-     * the log they send then says nothing. These lines say where, what it was trying to reach, and EVERY solid block
-     * around the body (with its shape: slab half, stair facing), so one ordinary log pins down the geometry that beat
-     * it.
-     * <p>
-     * Rare by nature, and capped anyway: one line per mob per {@value #REPORT_MOB_GAP_MS} ms and
-     * {@value #REPORT_MAX_PER_MINUTE} a minute in all. Main thread.
-     * </p>
+     * Logs a real climb failure even with debug off, with the target and the solid blocks around the body. Capped at
+     * one line per mob per {@value #REPORT_MOB_GAP_MS} ms and {@value #REPORT_MAX_PER_MINUTE} a minute. Main thread.
      *
      * @param mob   the mob
      * @param event what failed, a few words

@@ -13,15 +13,9 @@ import java.util.function.Supplier;
 import com.blib.api.client.render.v1.BLibTransform;
 
 /**
- * Process-wide registry of in-memory transform overrides keyed by item id, mode (idle/blocking), and
- * {@link ItemDisplayContext}. Reads are taken every render via {@link BLibTunableItemTransforms#get}, so any override
- * placed here takes effect on the next frame — that's the hook the {@code /blib transform-tune} command uses to
- * live-tweak transforms without restarting the game.
- * <p>
- * Overrides are not persisted across game launches by design — they're a tuning aid, not configuration. The intended
- * workflow is: nudge values until the pose looks right in-game, then run {@code dump} to print the final values
- * formatted as Java code, paste them back into your renderer's {@link BLibItemTransforms} constants, and reset the
- * overrides.
+ * In-memory transform overrides by item id, mode and {@link ItemDisplayContext}, read every frame by
+ * {@link BLibTunableItemTransforms#get}. Used by {@code /blib transform-tune} to tweak poses live; not saved across
+ * launches, so dump the final values and paste them into code.
  */
 public final class BLibItemTransformOverrides {
 
@@ -42,14 +36,8 @@ public final class BLibItemTransformOverrides {
     private static final Map<ResourceLocation, EnumMap<BLibItemTransformMode, BLibTransform>> GROUND_FIXED_OVERRIDES = new HashMap<>();
 
     /**
-     * Per-(item, mode) supplier that resolves the current base transforms. For Java-backed configs this is a fixed
-     * supplier returning the constant {@link BLibItemTransforms} the user passed to
-     * {@link BLibTunableItemTransforms#wrap(ResourceLocation, BLibItemTransformMode, BLibItemTransforms)} — a snapshot
-     * that doesn't change at runtime. For asset-backed configs (registered via
-     * {@code BLibTunableItemTransforms#wrapDynamic}) the supplier queries the live {@code BLibItemRendererConfigs}
-     * registry so resource-pack reloads propagate into the tuner/inspector view without re-instantiating the renderer.
-     * Suppliers can return {@code null} when the asset isn't loaded yet — callers must treat that as "no base, fall
-     * through to identity."
+     * Per (item, mode) supplier of the base transforms. Asset-backed configs query the live registry so resource-pack
+     * reloads show up. May return null before the asset loads; treat that as identity.
      */
     private static final Map<ResourceLocation, EnumMap<BLibItemTransformMode, Supplier<BLibItemTransforms>>> BASES =
         new HashMap<>();
@@ -63,14 +51,8 @@ public final class BLibItemTransformOverrides {
     private static volatile boolean FORCE_BLOCKING_ENABLED = false;
 
     /**
-     * Set by callers immediately before invoking the item-render pipeline when the item is being shown as a
-     * wall-mounted block (e.g., a placed queen head on a wall). The geo-bone item renderer reads this flag in its
-     * prerender hook and substitutes the {@code fixedWall} transform for the regular {@link ItemDisplayContext#FIXED}
-     * one. Caller is expected to clear the flag after the render call completes (try/finally).
-     * <p>
-     * Volatile rather than thread-local because Minecraft's render path runs on a single thread and the flag's lifetime
-     * is one render call — no contention. Volatile guarantees visibility for any cross-thread debug tooling that might
-     * inspect it.
+     * Set around an item render (clear it in a finally) to draw the item as a wall-mounted block: the geo-bone renderer
+     * then uses the {@code fixedWall} transform instead of {@link ItemDisplayContext#FIXED}.
      */
     private static volatile boolean RENDER_AS_WALL_BLOCK = false;
 

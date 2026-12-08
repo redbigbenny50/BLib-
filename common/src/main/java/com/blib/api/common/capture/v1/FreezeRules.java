@@ -8,14 +8,9 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
- * Nov 30 - shared answers about freezing solid, so the mod that freezes (avp_human's cryo, avp_predator's freeze
- * grenade) and the mods whose mobs have their own rules never need each other's classes.
- * <ul>
- * <li>{@link #isSolidImmune}: never frozen solid, though cold still hurts it ([stated] Hunters and Champions).</li>
- * <li>{@link #healthFraction}: the share of health a hostile must be down to before the ordinary freeze takes it
- * ([stated] 15% for a yautja; the freezing mod's own default for everything else).</li>
- * <li>{@link #isFrozen}: whether it is frozen solid now, by whichever mod froze it.</li>
- * </ul>
+ * Shared freeze-solid rules, so the freezing mods and mobs with their own rules need no direct dependency:
+ * {@link #isSolidImmune} (never frozen solid), {@link #healthFraction} (health share a hostile must be down to) and
+ * {@link #isFrozen}.
  */
 public final class FreezeRules {
 
@@ -62,7 +57,7 @@ public final class FreezeRules {
         return fallback;
     }
 
-    /** ⚠ Server side: status effects on mobs are not synced to clients. */
+    /** Server side: status effects on mobs are not synced to clients. */
     public static boolean isFrozen(LivingEntity entity) {
         for (var frozen : FROZEN) {
             if (frozen.test(entity)) {

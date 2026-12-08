@@ -20,17 +20,9 @@ import com.blib.api.common.blood.v1.BloodType;
 import com.blib.mod.BLib;
 
 /**
- * Nov 30 - the textures a hurt mob is drawn over with (see {@link DamageLook}). Render thread only, apart from the
- * pattern work handed to a background thread.
- * <p>
- * For each mob texture a <b>pattern</b> is worked out once, off the render thread: the order the texture's pixels get
- * covered in. Blood grows out from a few dozen fixed wound spots; cracks come from one 16x16 tile repeated over the
- * skin and grown like the block-breaking cracks. A stage texture is then cut from the pattern the first time a mob of
- * that texture and blood colour reaches that stage.
- * <p>
- * Cost: nothing at all on the server and nothing on the network, since health is already sent to every player. On the
- * client, a stage texture is made at the mob texture's pixel-art resolution (a 512 drone sheet with 2-pixel texels
- * gives a 256 overlay), and one nobody has drawn for {@value #IDLE_MILLIS} ms is freed again.
+ * The overlay textures for {@link DamageLook}. Render thread only, except pattern building, which runs in the
+ * background once per mob texture. Stage textures are cut from the pattern on first use at the texture's pixel-art
+ * resolution, and freed after {@value #IDLE_MILLIS} ms unused.
  */
 public final class DamageLookTextures {
 

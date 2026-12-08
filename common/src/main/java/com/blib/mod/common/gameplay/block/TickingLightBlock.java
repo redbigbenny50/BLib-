@@ -109,9 +109,8 @@ public class TickingLightBlock extends BaseEntityBlock {
         @NotNull BlockState state,
         @NotNull BlockEntityType<T> type
     ) {
-        // Dec 1 - the server alone decides when the light goes out (DynamicBlockLighting keeps a burning one lit by
-        // resetting its countdown there). A client-side countdown would put its own copy out after a few ticks while
-        // the server still had it lit.
+        // Only the server decides when the light goes out (DynamicBlockLighting keeps a burning one lit by resetting
+        // its countdown there). A client-side countdown would put its own copy out while the server still had it lit.
         if (world.isClientSide) {
             return null;
         }

@@ -6,7 +6,7 @@
 package com.blib.internal.common.molang.math;
 
 /**
- * Operator class This class is responsible for performing a calculation of two values based on given operation.
+ * A binary operation on two values, e.g. {@code a + b}.
  */
 public class Operator implements IValue {
 

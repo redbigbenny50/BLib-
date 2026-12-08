@@ -6,7 +6,7 @@
 package com.blib.internal.common.molang.math;
 
 /**
- * Group class Simply wraps given {@link IValue} into parenthesis in the {@link #toString()} method.
+ * A parenthesised sub-expression. The parentheses only show in {@link #toString()}.
  */
 public class Group implements IValue {
 

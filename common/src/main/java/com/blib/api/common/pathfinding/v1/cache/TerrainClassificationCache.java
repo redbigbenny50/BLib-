@@ -12,17 +12,9 @@ import com.blib.api.common.pathfinding.v1.terrain.TerrainClassifier;
 import com.blib.api.common.pathfinding.v1.terrain.TerrainType;
 
 /**
- * Section-based cache for terrain classifications. Stores pre-computed {@link TerrainType} results in 16x16x16
- * sections, avoiding redundant classifier calls across pathfind operations.
- * <p>
- * Sections are lazily populated on first access. Block changes invalidate the affected section and its immediate
- * neighbors (since a change can affect adjacent positions' classifications — e.g., breaking a floor block changes the
- * GROUND status of the block above).
- * </p>
- * <p>
- * Caches are shared between entities with the same {@link TerrainClassifier} configuration. Thread-safe via concurrent
- * map.
- * </p>
+ * Caches {@link TerrainType} results in 16x16x16 sections, filled lazily and shared by entities with the same
+ * {@link TerrainClassifier}. A block change invalidates its section and the neighbours, since breaking a floor changes
+ * the classification of the block above. Thread-safe.
  */
 public final class TerrainClassificationCache {
 
@@ -65,10 +57,9 @@ public final class TerrainClassificationCache {
     }
 
     private TerrainCacheSection getOrPopulateSection(LevelReader level, int sectionX, int sectionY, int sectionZ) {
-        // 🚨 Oct 23 - CLASSIFYING A SECTION READS ALL 4096 OF ITS BLOCKS FROM THE LEVEL, and for a chunk that is not
-        // loaded every one of those reads loaded - or generated - the chunk synchronously. The corridor search and the
-        // area pre-population both reach well past where a mob stands. Unloaded now reads as solid; the section is
-        // classified for real once its chunk is loaded. hasChunk never loads anything.
+        // Classifying a section reads all 4096 of its blocks, and in an unloaded chunk each read would load or
+        // generate the chunk synchronously. The corridor search and area pre-population reach well past the mob, so
+        // an unloaded chunk reads as solid until it loads. hasChunk never loads anything.
         if (level != null && !level.hasChunk(sectionX, sectionZ)) {
             return UNLOADED_SECTION;
         }

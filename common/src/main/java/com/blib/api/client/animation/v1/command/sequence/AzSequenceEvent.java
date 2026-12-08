@@ -3,17 +3,13 @@ package com.blib.api.client.animation.v1.command.sequence;
 import java.util.Objects;
 
 /**
- * A named point in time within an {@link AzSequence}. An event is either measured from the start of the sequence in
- * game ticks ({@link Anchor#SEQUENCE}, from {@link AzSequence.Builder#event(String, int)}), or anchored to one of the
- * sequence's stages ({@link Anchor#KEYFRAME}, {@link Anchor#STAGE_START}, {@link Anchor#STAGE_END}). Anchored events
- * are placed by an {@link AzSequencePlayer} using an {@link AzSequenceTiming}, so they follow playback speed, start
- * offsets, transitions, repeats and stage lengths instead of a fixed game-tick count.
+ * A named point in time within an {@link AzSequence}: either game ticks from the start ({@link Anchor#SEQUENCE}), or
+ * anchored to a stage so it follows playback speed, transitions and repeats.
  *
  * @param name      identifier matched by an {@link AzSequenceEventListener}, e.g. {@code "damage"}
  * @param tick      for {@link Anchor#SEQUENCE}: game ticks after the start of the sequence; otherwise unused (0)
  * @param stage     for anchored events: index of the stage in {@link AzSequence#stages()}; otherwise -1
- * @param stageTick for {@link Anchor#KEYFRAME}: the tick on the stage animation's own timeline, as shown in Blockbench
- *                  (the same time base keyframe events use); otherwise unused (0)
+ * @param stageTick for {@link Anchor#KEYFRAME}: tick on the stage animation's own (Blockbench) timeline; otherwise 0
  * @param anchor    what the event's time is measured from
  */
 public record AzSequenceEvent(

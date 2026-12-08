@@ -21,8 +21,8 @@ import com.blib.api.client.render.v1.layer.AzRenderLayer;
 public class AzRendererConfig<K, T> {
 
     /**
-     * AzureLib 3.2.3 (ported Oct 31) - which render types are sorted back to front together across the model, its
-     * layers and re-renders, or {@code null} for no sorting (the default).
+     * Which render types are sorted back to front together across the model, its layers and re-renders, or {@code null}
+     * for no sorting (the default).
      */
     private @Nullable Predicate<RenderType> translucencySortFilter;
 
@@ -215,11 +215,11 @@ public class AzRendererConfig<K, T> {
         private @Nullable Predicate<RenderType> translucencySortFilter;
 
         /**
-         * AzureLib 3.2.3 (ported Oct 31) - sorts all of this renderer's translucent geometry back to front together:
-         * the model, its render layers, re-renders and bones with their own render type. Fixes see-through parts drawn
-         * in one pass hiding see-through parts of another pass behind them (an inner glass layer vanishing behind an
-         * outer shell). Off by default: it copies the translucent vertices of each render and costs a draw call
-         * wherever the sorted order switches render type.
+         * Sorts all of this renderer's translucent geometry back to front together: the model, its render layers,
+         * re-renders and bones with their own render type. Fixes see-through parts drawn in one pass hiding see-through
+         * parts of another pass behind them (an inner glass layer vanishing behind an outer shell). Off by default: it
+         * copies the translucent vertices of each render and costs a draw call wherever the sorted order switches
+         * render type.
          *
          * @param enabled {@code true} to sort vanilla's translucent render types
          * @return this builder

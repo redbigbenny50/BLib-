@@ -42,7 +42,7 @@ public abstract class TextureManagerMixin {
     }
 
     /**
-     * AzureLib 3.1.13 - textures that GAIN an animation from a resource pack now animate without a restart.
+     * From AzureLib 3.1.13: textures that gain an animation from a resource pack now animate without a restart.
      * <p>
      * A texture first loaded without an animation is registered as a plain SimpleTexture, and a reload only reloads it
      * in place, so the wrapper above never sees it again. At the start of a reload, every plain SimpleTexture whose

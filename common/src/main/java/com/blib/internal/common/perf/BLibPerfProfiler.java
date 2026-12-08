@@ -27,29 +27,11 @@ import java.util.concurrent.atomic.AtomicLong;
 import com.blib.mod.BLib;
 
 /**
- * {@code /blib perf} - a built-in server profiler for mob AI, so the cost of BLib, avp_alien, avp_human and
- * avp_predator can be measured without Spark.
+ * {@code /blib perf}: a built-in server profiler for mob AI (tick, GOAP, path searches, entity scans, errors per mob).
+ * Near-zero cost when off: every hook first reads one static volatile boolean.
  * <p>
- * Oct 5 - performance programme, stage 1, built FIRST so every later optimisation is measured before and after. It
- * records, per mob, for a fixed window:
- * </p>
- * <ul>
- * <li><b>tick</b> - the entity's own tick time, EXCLUSIVE of any passengers (they are timed as themselves). This
- * includes everything below, and the vanilla AI that runs in the same tick.</li>
- * <li><b>AI</b> - time inside the GOAP agent update (sensing, planning, executing actions).</li>
- * <li><b>paths</b> - BLib path searches (time, nodes visited, failed, partial) and vanilla PathFinder searches (marines
- * use vanilla navigation - nodes are not exposed there, so they read "-").</li>
- * <li><b>scans</b> - EntitySenseCache refreshes and how many entities each one walked.</li>
- * <li><b>errors</b> - GOAP failures caught by error isolation.</li>
- * </ul>
- * <p>
- * ⭐ ZERO COST WHEN OFF. Every hook starts with one read of a static volatile boolean. Nothing is allocated, timed or
- * stored unless a session is running, and the session's maps are dropped as soon as the report is written.
- * </p>
- * <p>
- * ⚠ SERVER THREAD ONLY. Every recorder ignores calls from any other thread except the async path search counter - mods
- * that tick entities in parallel would otherwise corrupt the attribution stack. A background path search is only
- * COUNTED: it costs a worker thread, not the server tick.
+ * Server thread only; recorders ignore other threads (except the async path search counter) so parallel entity ticking
+ * can't corrupt the attribution stack.
  * </p>
  */
 @ApiStatus.Internal
@@ -144,10 +126,9 @@ public final class BLibPerfProfiler {
     }
 
     /*
-     * Oct 6 - PATH SEARCH PHASES. The chase searches are the biggest single cost left (~8 ms each), so the report now
-     * splits the server-thread searches by phase. The search already had timing points for its debug recorder
-     * (PathSearchTimingPhase); with no recorder attached they now feed these counters while a session runs on the
-     * server thread. Three extra phases cover the work around the search: evaluator prepare, corridor search, cleanup.
+     * Path search phases. Server-thread searches are split by phase using the timing points the search already has for
+     * its debug recorder (PathSearchTimingPhase); with no recorder attached they feed these counters while a session
+     * runs. Three extra phases cover the work around the search: evaluator prepare, corridor search, cleanup.
      */
     private static final int PATH_PHASE_ENUM_COUNT =
         com.blib.api.common.pathfinding.v1.debug.PathSearchTimingPhase.values().length;
@@ -195,13 +176,13 @@ public final class BLibPerfProfiler {
         };
     }
 
-    /** Oct 7 - block entity time by type id: [0] nanos, [1] ticks. */
+    /** Block entity time by type id: [0] nanos, [1] ticks. */
     private static final Map<String, long[]> BLOCK_ENTITY_TIME = new HashMap<>();
 
-    /** Oct 7 - the distinct block entities of each type that ticked, by packed position. */
+    /** The distinct block entities of each type that ticked, by packed position. */
     private static final Map<String, java.util.Set<Long>> BLOCK_ENTITY_POSITIONS = new HashMap<>();
 
-    /** Oct 7 - one block entity ticked on the server thread. Called by MixinLevel_PerfBlockEntityTick. */
+    /** One block entity ticked on the server thread. Called by MixinLevel_PerfBlockEntityTick. */
     public static void recordBlockEntity(String type, long packedPos, long nanos) {
         if (!active || !onServerThread()) {
             return;
@@ -249,8 +230,8 @@ public final class BLibPerfProfiler {
     private static final long[] PATH_CACHE_COUNTS = new long[PATH_CACHE_DECISIONS + 1];
 
     /**
-     * Oct 7 - one server-thread search prepared, and why it did or did not keep the previous search's lookups:
-     * {@code decision} is a {@code UnifiedTerrainEvaluator.CacheDecision} ordinal.
+     * One server-thread search prepared, and why it did or did not keep the previous search's lookups: {@code decision}
+     * is a {@code UnifiedTerrainEvaluator.CacheDecision} ordinal.
      */
     public static void recordPathCacheDecision(int decision) {
         if (!active || !onServerThread() || decision < 0 || decision >= PATH_CACHE_DECISIONS) {
@@ -261,8 +242,8 @@ public final class BLibPerfProfiler {
     }
 
     /**
-     * Oct 7 - a search first counted as kept ({@code fromDecision}: reused or patched) turned out to need other
-     * settings: move it to SETTINGS_CHANGED.
+     * A search first counted as kept ({@code fromDecision}) turned out to need other settings: move it to
+     * SETTINGS_CHANGED.
      */
     public static void recordPathCacheSettingsMismatch(int fromDecision) {
         if (!active || !onServerThread()) {
@@ -276,7 +257,7 @@ public final class BLibPerfProfiler {
         PATH_CACHE_COUNTS[SETTINGS_CHANGED]++;
     }
 
-    /** Oct 6 - one search ran with a node budget shrunk by the failed-search cap. */
+    /** One search ran with a node budget shrunk by the failed-search cap. */
     public static void recordFailedSearchCap() {
         if (!active || !onServerThread()) {
             return;
@@ -380,11 +361,10 @@ public final class BLibPerfProfiler {
     }
 
     /**
-     * The most report text the "[Copy full report]" button may carry. A click event travels inside the chat packet, and
-     * the packet's strings are written with a hard 65,535-byte limit - past it the SERVER fails to encode the packet
-     * and drops the player ("Failed to encode packet 'clientbound/minecraft:system_chat'", Oct 7 tester crash right as
-     * a 60 s run finished). Since #11 the report has no cut-offs, so a busy world's report is far past that. 20,000
-     * characters leaves room for multi-byte characters and the rest of the message.
+     * The most report text the "[Copy full report]" button may carry. A click event travels inside the chat packet,
+     * whose strings have a hard 65,535-byte limit; past it the server fails to encode the packet and disconnects the
+     * player. The file report has no cut-offs, so a busy world's report can be far past that. 20,000 characters leaves
+     * room for multi-byte characters and the rest of the message.
      */
     private static final int MAX_CLIPBOARD_CHARS = 20_000;
 
@@ -442,8 +422,8 @@ public final class BLibPerfProfiler {
             return;
         }
 
-        // ⚠ An exception that escaped an entity tick (and was swallowed by a loader option that removes erroring
-        // entities) would have skipped a pop. Every tick starts from a clean stack.
+        // An exception that escaped an entity tick (swallowed by a loader option that removes erroring entities) skips
+        // a pop, so every tick starts from a clean stack.
         frameDepth = 0;
         overflowDepth = 0;
         serverTickStartNanos = System.nanoTime();
@@ -455,10 +435,8 @@ public final class BLibPerfProfiler {
             return;
         }
 
-        // 🚨 Nov 23 BUG FIX - a report read "Server tick (MSPT) 32682178.10 ms". The session is started by a command,
-        // which runs INSIDE a server tick: that tick's start was never recorded (the session was not active yet), so
-        // its end subtracted a start time of zero and added the machine's whole uptime to the total. A tick whose
-        // start was not seen is not measured and not counted.
+        // The session starts from a command, inside a server tick whose start was never recorded. Skip any tick whose
+        // start was not seen, or its end would subtract a start time of zero and add the whole uptime.
         if (serverTickStartNanos == 0L) {
             return;
         }
@@ -527,9 +505,9 @@ public final class BLibPerfProfiler {
     }
 
     /*
-     * Oct 5 - WHERE THE TIME GOES. The entity tick used to be one number, so a mob's cost outside its GOAP agent could
-     * not be attributed. These sections split the vanilla AI step and movement; the report prints them next to the GOAP
-     * time, and whatever is left is the entity's own tick code (and vanilla's base tick).
+     * Sections of the entity tick, so a mob's cost outside its GOAP agent can be attributed. They split the vanilla AI
+     * step and movement; the report prints them next to the GOAP time, and whatever is left is the entity's own tick
+     * code.
      */
 
     /** Sensing plus the vanilla target and goal selectors (a mod's own Goals run here). */
@@ -547,16 +525,16 @@ public final class BLibPerfProfiler {
     /** LivingEntity.travel - movement physics and collision. */
     public static final int SECTION_MOVE = 4;
 
-    /** Profiler v3: LivingEntity.baseTick - vanilla's per-tick upkeep (fluids, fire, air, portals, effects). */
+    /** LivingEntity.baseTick - vanilla's per-tick upkeep (fluids, fire, air, portals, effects). */
     public static final int SECTION_BASE = 5;
 
     public static final int SECTION_COUNT = 6;
 
     /*
-     * Profiler v3 - LABELLED TIME INSIDE THE TICK. Three kinds, each a separate table in the report: GOAL - every
-     * vanilla Goal, timed automatically around its canUse/canContinueToUse/start/stop/tick (any mod); ACTION - every
-     * BLib GOAP action's perform/onStart/onFinish (part of the AI column); CODE - named laps a mod puts in its own tick
-     * code through BLibPerf.lap (part of the "other" column).
+     * Labelled time inside the tick, each kind a separate table in the report: GOAL - every vanilla Goal, timed
+     * automatically around its canUse/canContinueToUse/start/stop/tick (any mod); ACTION - every BLib GOAP action's
+     * perform/onStart/onFinish (part of the AI column); CODE - named laps a mod puts in its own tick code through
+     * BLibPerf.lap (part of the "other" column); SENSOR - each GOAP sensor by the key it senses.
      */
 
     /** Label kind: a vanilla Goal. */
@@ -568,7 +546,7 @@ public final class BLibPerfProfiler {
     /** Label kind: a named lap in a mod's own tick code. */
     public static final int LABEL_CODE = 2;
 
-    /** Label kind: a GOAP sensor, by the key it senses (part of AI, outside actions). Oct 6. */
+    /** Label kind: a GOAP sensor, by the key it senses (part of AI, outside actions). */
     public static final int LABEL_SENSOR = 3;
 
     public static final int LABEL_KINDS = 4;
@@ -612,17 +590,8 @@ public final class BLibPerfProfiler {
     }
 
     /**
-     * Charges the time since {@code start} to {@code entity} under {@code label}; a no-op when start is 0.
-     *
-     * @param entity the mob the time belongs to (null: dropped)
-     * @param kind   a LABEL_ constant
-     * @param label  the label - keep it a constant or a cached string, it is a map key
-     * @param start  from {@link #timerStart}
-     * @return the current time, so a caller can lap straight into the next block (0 when not recording)
-     */
-    /**
-     * Oct 6 - charges an already-measured {@code nanos} to {@code label} (for callers that subtract nested time
-     * themselves, like the exclusive sensor timer). A no-op while no session runs.
+     * Charges an already-measured {@code nanos} to {@code label} (for callers that subtract nested time themselves,
+     * like the exclusive sensor timer). A no-op while no session runs.
      */
     public static void recordLabelNanos(@Nullable Entity entity, int kind, String label, long nanos) {
         if (entity == null || !active || nanos < 0L) {
@@ -634,6 +603,15 @@ public final class BLibPerfProfiler {
         cell[1]++;
     }
 
+    /**
+     * Charges the time since {@code start} to {@code entity} under {@code label}; a no-op when start is 0.
+     *
+     * @param entity the mob the time belongs to (null: dropped)
+     * @param kind   a LABEL_ constant
+     * @param label  the label - keep it a constant or a cached string, it is a map key
+     * @param start  from {@link #timerStart}
+     * @return the current time, so a caller can lap straight into the next block (0 when not recording)
+     */
     public static long recordLabel(@Nullable Entity entity, int kind, String label, long start) {
         if (start == 0L || entity == null || !active) {
             return 0L;
@@ -682,7 +660,7 @@ public final class BLibPerfProfiler {
         openSection = section;
         sectionStats = stats(entity);
         aiStepEntity = entity;
-        // Profiler v3 - the lookup above is bookkeeping, not the mob's time: start the clock after it.
+        // The lookup above is bookkeeping, not the mob's time: start the clock after it.
         sectionStartNanos = System.nanoTime();
     }
 
@@ -740,7 +718,7 @@ public final class BLibPerfProfiler {
         }
     }
 
-    /** One vanilla PathFinder search (vanilla navigation - marines, and every vanilla mob for comparison). */
+    /** One vanilla PathFinder search (any mob on vanilla navigation). */
     public static void recordVanillaPathSearch(Entity mob, long nanos, boolean failed, boolean partial) {
         if (!active || !onServerThread()) {
             return;
@@ -827,7 +805,7 @@ public final class BLibPerfProfiler {
         /** Time per breakdown section (SECTION_ constants). */
         final long[] sectionNanos = new long[SECTION_COUNT];
 
-        /** Profiler v3: per label kind, label -> {nanos, calls}. */
+        /** Per label kind, label -> {nanos, calls}. */
         @SuppressWarnings("unchecked")
         final java.util.Map<String, long[]>[] labels = new java.util.Map[] {
             new HashMap<String, long[]>(),

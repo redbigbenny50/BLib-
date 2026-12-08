@@ -13,17 +13,10 @@ import com.blib.api.client.model.v1.AzBakedModel;
 import com.blib.api.client.model.v1.AzBone;
 
 /**
- * Per-animatable copies of overlay models used by {@link AzRenderLayer#reRenderWithBakedModel} and
- * {@link AzRenderLayer#reRenderWithAnimatedBakedModel}.
- * <p>
- * An overlay (saddle, armor, glow layer, ...) is posed by copying the animated pose of the base model's bones onto the
- * overlay's bones of the same name. The base model's bone cache is never touched, so its animation state, snapshots and
- * matrix tracking (used by hitboxes, bone-attached effects, etc.) survive the layer pass.
- * <p>
- * Copies are stored in the base animator's {@link AzAnimationContext#attachments()} (added alongside this class), so
- * they are owned by that context and need no weak references. If the base animator or its context is replaced (e.g.
- * {@code AzProvider} recreating the animator after a model change), the copies go with it and are rebuilt on the next
- * render.
+ * Per-animatable copies of overlay models for {@link AzRenderLayer#reRenderWithBakedModel} and
+ * {@link AzRenderLayer#reRenderWithAnimatedBakedModel}. Overlays copy the base bones' pose by name, so the base bone
+ * cache (hitboxes, sockets) is never touched. Copies live in the base animator's
+ * {@link AzAnimationContext#attachments()} and are rebuilt if that context is replaced.
  */
 final class AzOverlayModels {
 

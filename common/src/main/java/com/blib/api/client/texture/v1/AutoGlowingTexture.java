@@ -24,7 +24,7 @@ public class AutoGlowingTexture extends AzAbstractTexture {
 
     protected final ResourceLocation glowLayer;
 
-    /** BLib 3.1.13 - {@return whether the texture has an animation section in its .mcmeta} */
+    /** {@return whether the texture has an animation section in its .mcmeta} */
     private static boolean hasAnimationMetadata(ResourceManager resourceManager, ResourceLocation texture) {
         return resourceManager.getResource(texture).flatMap(resource -> {
             try {
@@ -48,9 +48,9 @@ public class AutoGlowingTexture extends AzAbstractTexture {
         AbstractTexture originalTexture;
 
         try {
-            // BLib 3.1.13: if another mod (GeckoLib, for one) replaced the base texture's animated wrapper with its
-            // own, the glowmask was built from the whole strip of frames squashed together and the glow parts stayed
-            // visible on the base. An animated base that is not ours is re-registered as ours first.
+            // If another mod (GeckoLib, for one) replaced the base texture's animated wrapper with its own, the
+            // glowmask would be built from the whole frame strip squashed together. An animated base that is not ours
+            // is re-registered as ours first.
             originalTexture = mc.submit(() -> {
                 var textureManager = mc.getTextureManager();
                 var texture = textureManager.getTexture(this.textureBase);
@@ -93,7 +93,6 @@ public class AutoGlowingTexture extends AzAbstractTexture {
                         glowImage.getHeight(),
                         this.glowLayer
                     );
-                    // AzureLib 3.2.10: these two images were leaked here.
                     glowImage.close();
 
                     if (!(originalTexture instanceof DynamicTexture)) {
@@ -142,13 +141,12 @@ public class AutoGlowingTexture extends AzAbstractTexture {
         }
 
         return () -> {
-            // AzureLib 3.2.10: an animated base takes its glowmask on the render thread and uploads the current frame
-            // of both itself. Before, the whole strip of frames was then also uploaded into the base texture below,
-            // which showed every frame squashed together until the animation next changed frame.
+            // An animated base takes its glowmask on the render thread and uploads the current frame of both itself.
+            // Uploading the base below as well would show every frame squashed together until the next frame change.
             if (animated) {
                 var contents = ((AnimatableTexture) originalTexture).animationContents;
 
-                // BLib: the base may have been reloaded as a plain texture since; it re-makes this glowmask itself.
+                // The base may have been reloaded as a plain texture since; it re-makes this glowmask itself.
                 if (contents != null && contents.animatedTexture != null) {
                     contents.animatedTexture.setGlowMaskTexture(this, baseImage, mask);
                 } else {

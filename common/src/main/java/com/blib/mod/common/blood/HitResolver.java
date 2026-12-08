@@ -10,8 +10,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Nov 26 - where on a mob a blow landed and which way it was going, worked out on the server from the damage source.
- * After Cruor's HitResolver (raiiiden, used with permission).
+ * Where on a mob a blow landed and which way it was going, worked out on the server from the damage source. Modelled on
+ * Cruor's HitResolver (by raiiiden, used with permission).
  */
 public final class HitResolver {
 
@@ -70,17 +70,14 @@ public final class HitResolver {
     }
 
     /**
-     * Nov 30 - weapon blood only reaches a weapon used CLOSE. [stated] "from any distance it gets covered even going
-     * completely red. It makes sense for melee weapons but things like bows and guns should only be close like within 8
-     * blocks otherwise distance weapons shouldn't get splattered." Hitscan guns strike as their shooter (no
-     * projectile), so they used to count as melee at any range. Dec 2 - players still saw guns getting bloody too far
-     * away; [stated] "Lower it to 3 blocks distance."
+     * Blocks: weapon blood only reaches a weapon used this close. Hitscan guns strike as their shooter (no projectile),
+     * so without this limit they would count as melee at any range.
      */
     public static final double WEAPON_BLOOD_RANGE = 3.0;
 
     /**
-     * Nov 30 - full blood on the weapon within this many blocks (melee, a shot point blank); past it, less with
-     * distance, down to a quarter at {@link #WEAPON_BLOOD_RANGE}.
+     * Full blood on the weapon within this many blocks (melee, a shot point blank); past it, less with distance, down
+     * to a quarter at {@link #WEAPON_BLOOD_RANGE}.
      */
     public static final double FULL_BLOOD_RANGE = 1.5;
 

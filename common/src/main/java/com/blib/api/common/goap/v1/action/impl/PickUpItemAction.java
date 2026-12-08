@@ -16,9 +16,7 @@ public class PickUpItemAction {
             return Action.Signal.ABORT;
         }
 
-        // Put target item entity in inventory.
         livingEntityWithInventory.getInventory().addItemStack(itemEntity.getItem());
-        // Pick up the item entity.
         livingEntityWithInventory.take(itemEntity, itemEntity.getItem().getCount());
         itemEntity.discard();
 

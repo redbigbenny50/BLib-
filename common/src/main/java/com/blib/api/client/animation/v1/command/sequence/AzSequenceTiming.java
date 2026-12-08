@@ -8,30 +8,10 @@ import java.util.Objects;
 import java.util.function.ToDoubleFunction;
 
 /**
- * What an {@link AzSequencePlayer} needs to know to place stage-anchored events ({@link AzSequenceEvent#isAnchored()})
- * where the animation will actually be: the controller's playback settings and the length of each animation.
- * <p>
- * The playback values here are the <i>controller's</i>; a stage that sets its own speed, transition length, start
- * offset, repeat count, freeze point or direction (via {@code AzSequence.Builder#then(name, behavior, props -> ...)})
- * uses its own value for that stage, exactly like the controller does.
- * <p>
- * Animation files only exist on the client, so on the server, tell the timing how long each animation is:
- *
- * <pre>{@code
- *
- * static final AzSequenceTiming SLAM_TIMING = AzSequenceTiming.builder()
- *     .transitionLength(4) // whatever the controller was built with
- *     .length("windup", 20)
- *     .length("strike", 12)
- *     .build();
- * }</pre>
- *
- * On the client, {@code AzAnimationTrack#sequenceTiming()} builds one from a live controller, reading lengths straight
- * from the animation file.
- * <p>
- * An anchored event only needs the lengths of the stages before it, plus its own stage's length when it fires at the
- * stage's end or the stage plays in reverse. Events whose time can't be worked out are skipped with a warning rather
- * than fired at a guessed time.
+ * Controller playback settings and animation lengths an {@link AzSequencePlayer} needs to place anchored events
+ * ({@link AzSequenceEvent#isAnchored()}). Stages with their own properties override these values. On the server, give
+ * the lengths by hand; on the client, {@code AzAnimationTrack#sequenceTiming()} reads them from the file. Events whose
+ * time can't be worked out are skipped with a warning.
  */
 public final class AzSequenceTiming {
 

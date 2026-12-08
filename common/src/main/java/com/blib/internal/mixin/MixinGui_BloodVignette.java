@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.blib.mod.client.blood.BloodVignette;
 
-/** Nov 26 - advanced blood: the hurt vignette, drawn first so the hotbar, chat and menus stay on top of it. */
+/** Advanced blood: the hurt vignette, drawn first so the hotbar, chat and menus stay on top of it. */
 @Mixin(Gui.class)
 public abstract class MixinGui_BloodVignette {
 

@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.blib.internal.common.util.AzItemIdentity;
 
-/** Oct 29: a dropped identity item is not in use, so it drops its animation id - see {@link AzItemIdentity}. */
+/** A dropped identity item is not in use, so it drops its animation id - see {@link AzItemIdentity}. */
 @Mixin(ItemEntity.class)
 public abstract class ItemEntityMixin_AzItemIdentityStrip {
 

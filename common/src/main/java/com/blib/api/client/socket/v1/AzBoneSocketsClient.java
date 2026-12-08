@@ -21,7 +21,7 @@ import com.blib.internal.client.animation.AzAnimatorAccessor;
  */
 public final class AzBoneSocketsClient {
 
-    /** Oct 31 - installs this as {@link AzBoneSockets}' client path. Called once from BLib's client init. */
+    /** Installs this as {@link AzBoneSockets}' client path. Called once from BLib's client init. */
     public static void install() {
         AzBoneSockets.setClientResolver(AzBoneSocketsClient::resolve);
     }

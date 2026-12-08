@@ -9,16 +9,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.blib.internal.client.posteffect.BLibTerrainMaskFixup;
 
 /**
- * Runs {@link BLibTerrainMaskFixup} once the terrain layers are down and before anything else is drawn.
- * <p>
- * The injection point is the return from the third {@code renderSectionLayer} call — solid, then cutout_mipped, then
- * cutout. Sodium replaces the BODY of that method, not the call site, so the target survives with Sodium installed;
- * that is the whole reason this hook works for a mod that has otherwise taken over terrain rendering.
- * <p>
- * {@code require = 0} is deliberate. If a future Minecraft or a mod reshapes {@code renderLevel} so this target no
- * longer matches, the injection is simply dropped and terrain goes back to being unclassified under Sodium. The
- * alternative — a hard injection failure — takes the whole game down at world load, which is a far worse outcome than a
- * degraded thermal view.
+ * Runs {@link BLibTerrainMaskFixup} after the third {@code renderSectionLayer} call (solid, cutout_mipped, cutout); the
+ * call site survives Sodium. {@code require = 0}: if it stops matching, terrain is just unclassified under Sodium
+ * instead of crashing.
  */
 @Mixin(LevelRenderer.class)
 public abstract class MixinLevelRenderer_TerrainMaskFixup {

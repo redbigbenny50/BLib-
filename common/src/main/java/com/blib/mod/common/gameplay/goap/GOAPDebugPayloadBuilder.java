@@ -250,7 +250,7 @@ final class GOAPDebugPayloadBuilder {
         var executor = agent.getPlanExecutor();
         var plans = new ArrayList<GOAPPlanDebugData>();
 
-        // ⚠ Oct 5 - BLib agents now run a FinishGuaranteePlanExecutor wrapped around the concurrent one.
+        // BLib agents run a FinishGuaranteePlanExecutor wrapped around the concurrent one.
         var concurrent = FinishGuaranteePlanExecutor.unwrapConcurrent(executor);
 
         if (concurrent != null) {
@@ -341,7 +341,7 @@ final class GOAPDebugPayloadBuilder {
         sensorEntries.sort(Comparator.comparing(entry -> entry.getKey().id()));
 
         for (var entry : sensorEntries) {
-            // Profiler v3 may have wrapped the sensor for timing; the overlay shows the real one.
+            // The profiler may have wrapped the sensor for timing; the overlay shows the real one.
             @SuppressWarnings("unchecked")
             var sensor = (Sensor<? super LivingEntity>) com.blib.internal.common.perf.TimedSensors.unwrap(entry.getValue());
 

@@ -20,19 +20,9 @@ import com.blib.api.client.animation.v1.track.AzWeightFade;
 import com.blib.internal.client.animation.primitive.AzQueuedAnimation;
 
 /**
- * Blends looping animations placed at points in an input space, driven by per-frame inputs. Each sample plays on its
- * own controller; every frame, before the controllers update, the blend space works out how much each sample counts for
- * the current input and sets the controllers' weights so their layered result is exactly that weighted average. With
- * phase sync on (the default) all samples share one normalized cycle, advancing at the weighted average of their own
- * rates, so a walk and a run blended halfway keep their feet in step at an in-between pace.
- * <p>
- * Add the blend space to the controller container in {@code registerControllers}, where its controllers are layered
- * like any others: controllers added after it (an attack on the upper body, say) blend on top of the blend.
- * </p>
- * <p>
- * Samples should animate the same bones. A sample that doesn't animate a bone contributes that bone's pose from below
- * (the bind pose, or earlier controllers) instead.
- * </p>
+ * Blends looping animations placed at points in an input space. Each sample plays on its own controller and the weights
+ * are set every frame; with phase sync (the default) samples share one normalized cycle so feet stay in step. Samples
+ * should animate the same bones. Controllers added after the blend space layer on top of it.
  *
  * @param <T> the animatable type
  */

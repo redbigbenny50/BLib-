@@ -17,25 +17,16 @@ import com.blib.api.common.block.v1.facade.FacadeCover;
 import com.blib.api.common.block.v1.facade.FacadeCoverable;
 
 /**
- * Dec 6 - light from covers. [stated] "when a light source block is used on a facade it doesnt illuminate correctly" -
- * on a cable. A facade standing as its own block gives off its disguise's light through its block state; a cover
- * cannot, because the block in that space is the pipe or cable and a block's light is fixed by its state.
- * <p>
- * So the game's block-light engine is asked one more question (MixinBlockLightEngine_FacadeCoverLight): for a covered
- * pipe, the light of the cover's disguise. That question is asked on the lighting thread, which may not touch block
- * entities, so the light of our own pipes' covers is kept here in a small table per level, written on the main thread
- * whenever a cover is loaded, changed or unloaded. Covers on other mods' pipes are already kept in a table that any
- * thread may read (ExternalFacadeCovers.Store), so they are read from there directly.
- * </p>
- * <p>
- * Nothing here runs per tick. The table is read only for a pipe whose state says it wears a disguised cover.
- * </p>
+ * Light from facade covers on pipes and cables, whose own block state can't carry the disguise's light. The light
+ * engine asks here (MixinBlockLightEngine_FacadeCoverLight) from the lighting thread, which can't touch block entities,
+ * so our covers' light is cached per level on the main thread; other mods' covers are read from
+ * ExternalFacadeCovers.Store. Nothing runs per tick.
  */
 @ApiStatus.Internal
 public final class FacadeCoverLights {
 
     /**
-     * One of our own DISGUISED covers: the light it gives off, whether it shuts light out like a wall
+     * One of our own disguised covers: the light it gives off, whether it shuts light out like a wall
      * (FacadeCover.isWall), and the block entity that holds it.
      */
     public record Entry(
@@ -63,7 +54,7 @@ public final class FacadeCoverLights {
     }
 
     /**
-     * The lighting engine's question: the light of the cover on the pipe {@code state} at {@code packedPos}, or 0. ⚠
+     * The lighting engine's question: the light of the cover on the pipe {@code state} at {@code packedPos}, or 0.
      * Called on the lighting thread, and for every block the engine weighs: anything that is not a pipe wearing a
      * disguised cover leaves after a type check or one flag read.
      */
@@ -88,7 +79,7 @@ public final class FacadeCoverLights {
 
     /**
      * Whether the disguised cover of one of our own pipes at {@code packedPos} shuts light out like a wall. No level or
-     * no note: yes, as a disguised cover always did. ⚠ Lighting thread, and the renderer's mesh threads.
+     * no note: yes. Called on the lighting thread and the renderer's mesh threads.
      */
     public static boolean isWall(@Nullable Level level, long packedPos) {
         if (level == null) {
@@ -101,9 +92,9 @@ public final class FacadeCoverLights {
     }
 
     /**
-     * Whether a disguised cover that is NOT a wall sits in a space saved with no light at all in it - which is how it
-     * was saved while every disguised cover counted as a wall. (A space that really is pitch dark reads the same; it is
-     * then worked out once more for nothing.) Reads saved light only.
+     * Whether a disguised cover that is not a wall sits in a space saved with no light at all, as happens when the
+     * cover was saved while counted as a wall. (A space that really is pitch dark reads the same and is just relit once
+     * for nothing.) Reads saved light only.
      */
     public static boolean savedAsWall(Level level, BlockPos pos, @Nullable FacadeCover cover) {
         return cover != null
@@ -123,7 +114,7 @@ public final class FacadeCoverLights {
 
     /**
      * One of our own covers arrived with its chunk. Its light is already in the saved chunk, so nothing is worked out
-     * again - unless the saved light is too low, which is a cover from before covers gave light.
+     * again, unless the saved light is too low (a cover saved before its light was known).
      */
     public static void loaded(@Nullable Level level, BlockPos pos, Object owner, @Nullable FacadeCover cover) {
         note(level, pos, owner, cover, true);
@@ -135,8 +126,8 @@ public final class FacadeCoverLights {
         }
 
         var light = lightOf(cover);
-        // Dec 6 - every DISGUISED cover is noted now, not only one that glows: whether it is a wall to light is read
-        // from here too (isWall).
+        // Every disguised cover is noted, not only one that glows: whether it is a wall to light is read from here too
+        // (isWall).
         var disguised = cover != null && cover.isPresent() && cover.getDisguise() != null;
         var wall = disguised && cover.isWall();
         var holder = (ExternalFacadeCoverLevel) level;
@@ -181,7 +172,7 @@ public final class FacadeCoverLights {
 
     /**
      * A cover changed how it blocks light without the block changing: do what the game does on a block change - put
-     * right where sky light starts in this column, then work the light out again. ⚠ Main thread, loaded chunk only.
+     * right where sky light starts in this column, then work the light out again. Main thread, loaded chunk only.
      */
     public static void relight(Level level, BlockPos pos) {
         fixSkyColumn(level, pos);
@@ -195,10 +186,10 @@ public final class FacadeCoverLights {
     }
 
     /**
-     * A disguised facade BLOCK arrived with its chunk. Before Dec 6 a facade that gives light held that light behind
-     * its own full faces, so the chunk was saved dark around it. If it gives light and none of the six spaces round it
-     * has any of it, the light is worked out once more. ⚠ Runs while the chunk is still being put together: it may read
-     * saved light and the state handed to it, never the world's blocks.
+     * A disguised facade block arrived with its chunk. A chunk saved by an older version can be dark around a facade
+     * that gives light; if none of the six neighbouring spaces has any of its light, the light is worked out once more.
+     * Runs while the chunk is still being put together: it may read saved light and the state handed to it, never the
+     * world's blocks.
      */
     public static void facadeLoaded(@Nullable Level level, BlockPos pos, BlockState state) {
         if (!(level instanceof ServerLevel) || !state.hasProperty(FacadeBlock.LIGHT)) {

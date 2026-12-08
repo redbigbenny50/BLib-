@@ -12,13 +12,8 @@ import com.blib.api.client.profiling.v1.AzProfileStage;
 import com.blib.api.client.profiling.v1.AzProfilerListener;
 
 /**
- * Aggregates AzureLib stage timings for one profiling run.
- * <p>
- * Each entry is keyed by stage, root subject and subject. The root is the outermost subject on the stack, so a held
- * item's animation is reported under the entity holding it and a controller under the entity that owns it.
- * <p>
- * Only the thread that started the session is measured, which is the render thread when started from a client command.
- * Calls from other threads are ignored, so the stack and maps need no synchronization.
+ * Aggregates AzureLib stage timings for one run, keyed by stage, root subject and subject. Only the owner thread (the
+ * render thread when {@code null}) is measured, so no synchronization is needed.
  */
 @SuppressWarnings("unused")
 public final class ProfilerSession implements AzProfilerListener {
@@ -70,9 +65,8 @@ public final class ProfilerSession implements AzProfilerListener {
     }
 
     /**
-     * {@code owner == null} means "the render thread". The profiler commands run as server commands, i.e. on the
-     * integrated server's thread, so capturing {@code Thread.currentThread()} at start silently filtered out every
-     * render-thread event (the 0-entry reports).
+     * {@code owner == null} means "the render thread". The profiler commands run on the integrated server's thread, so
+     * capturing {@code Thread.currentThread()} at start would filter out every render-thread event.
      */
     private boolean isOwnerThread() {
         return owner != null ? Thread.currentThread() == owner : RenderSystem.isOnRenderThread();

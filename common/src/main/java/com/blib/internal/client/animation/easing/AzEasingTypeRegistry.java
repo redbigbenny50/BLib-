@@ -17,7 +17,7 @@ public class AzEasingTypeRegistry {
 
     /**
      * Register an {@code EasingType} with BLib for handling animation transitions and value curves.<br>
-     * <b><u>MUST be called during mod construct</u></b><br>
+     * <b>Must be called during mod construct.</b><br>
      * It is recommended you don't call this directly, and instead call it during client setup
      *
      * @param name        The name of the easing type
@@ -38,7 +38,7 @@ public class AzEasingTypeRegistry {
      * Register an {@code EasingType} whose curve never depends on an easing argument, such as sine or cubic easing. The
      * curve is built once, up front, and every keyframe using this type shares it; any easing arguments on a keyframe
      * are ignored.<br>
-     * <b><u>MUST be called during mod construct</u></b>
+     * <b>Must be called during mod construct.</b>
      *
      * @param name        The name of the easing type
      * @param transformer The easing curve. Must be a pure function of its input.

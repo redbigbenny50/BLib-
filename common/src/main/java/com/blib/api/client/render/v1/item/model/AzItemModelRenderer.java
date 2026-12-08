@@ -87,18 +87,15 @@ public class AzItemModelRenderer extends AzModelRenderer<UUID, ItemStack> {
             bone.setScaleZ(initialSnapshot.getScaleZ());
         }
 
-        // Check if the bone is an arm bone and the first person mod is loaded (it has its own arm system for items)
+        // Arm bones get the skin arm unless the First Person mod is loaded (it has its own arm system for items).
         var isArmBone = AzItemArmRenderUtil.isArmBone(bone) && !BLibAPI.isModLoaded("firstperson");
         var animator = isArmBone ? itemRendererPipeline.getRenderer().getAnimator() : null;
         var isAnimationPlaying = false;
 
         if (animator != null) {
-            // ⚠⚠ "PLAYING" HERE MEANS THE TRACK HAS AN ANIMATION, NOT THAT ITS STATE MACHINE IS IN THE PLAY STATE.
-            // This used to test stateMachine().isPlaying(), which is false in TRANSITION (every replay passes
-            // through it, even at transition length 0) and false in STOP (where a PLAY_ONCE lands the instant it
-            // finishes, with its final pose still on the bones). Both gaps hid the skin arm for a frame or a tick —
-            // the arm blinked out on every one-shot. A track that has a current animation, or is in any state but
-            // STOP, has a pose worth drawing an arm for.
+            // "Playing" here means the track has a pose worth drawing an arm for: a current animation, or any state
+            // but STOP. Don't use stateMachine().isPlaying(): it is false during TRANSITION and right after a
+            // PLAY_ONCE finishes, which makes the arm blink out on every one-shot.
             for (var track : animator.getAnimationTrackContainer().getAll()) {
                 if (
                     track instanceof AzAnimationTrack<?> azTrack
@@ -110,7 +107,6 @@ public class AzItemModelRenderer extends AzModelRenderer<UUID, ItemStack> {
             }
         }
 
-        // Check if the bone is an arm bone and an animation is playing
         if (isArmBone && isAnimationPlaying) {
             AzItemArmRenderUtil.renderArmForBone(context, bone, this);
         }

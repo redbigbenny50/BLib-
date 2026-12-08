@@ -69,14 +69,9 @@ public class BLibItemTransforms {
     }
 
     /**
-     * The transform to use when this item is being rendered as a wall-mounted block (e.g., a queen head placed on a
-     * wall, as opposed to on the floor). Returns {@code null} if no wall-specific transform was set — callers should
-     * fall back to the regular {@link ItemDisplayContext#FIXED} transform in that case.
-     * <p>
-     * Wall placement and floor placement of the same head produce visually distinct poses (head sitting upright vs head
-     * hanging off the wall), and trying to derive one from the other via a single rotation always sweeps around the
-     * bone pivot rather than the wall surface. A separate slot lets each pose be tuned independently with its own
-     * translation/rotation/scale/pivot.
+     * Transform for a wall-mounted placement (a head on a wall), or null to fall back to
+     * {@link ItemDisplayContext#FIXED}. A separate slot because rotating the floor pose swings around the bone pivot,
+     * not the wall.
      */
     public @Nullable BLibTransform getFixedWallOrNull() {
         return fixedWall;
@@ -126,7 +121,8 @@ public class BLibItemTransforms {
     }
 
     /**
-     * Inverse of {@link #fromSerializedMap}. Emits one entry per context with a non-null transform, plus optional wall.
+     * Inverse of {@link #fromSerializedMap}. Emits one entry per context with a non-null transform, plus the wall and
+     * ground slots when set.
      */
     private static Map<String, BLibTransform> toSerializedMap(BLibItemTransforms transforms) {
         var out = new LinkedHashMap<String, BLibTransform>();
@@ -186,10 +182,10 @@ public class BLibItemTransforms {
         }
 
         /**
-         * Set a separate transform for wall-block placement of this item. Used by callers (e.g., the AVP-Alien
-         * queen-head block-entity renderer) that render the same item differently when it's a wall-mounted block vs a
-         * floor block. If unset, callers fall back to {@link #fixed}. Tuned independently of the floor pose since the
-         * two visual setups don't reduce to a single rotation.
+         * Set a separate transform for wall-block placement of this item. Used by callers (e.g. a mob-head block-entity
+         * renderer) that render the same item differently when it's a wall-mounted block vs a floor block. If unset,
+         * callers fall back to {@link #fixed}. Tuned independently of the floor pose since the two visual setups don't
+         * reduce to a single rotation.
          */
         public Builder fixedWall(BLibTransform transform) {
             this.fixedWall = transform;
@@ -293,15 +289,9 @@ public class BLibItemTransforms {
         }
 
         /**
-         * Reflect a transform across the YZ plane — the geometric mirror that turns a right-hand pose into a
-         * visually-symmetric left-hand pose. Negates the X component of translation and pivot (the side-of-body axis)
-         * and the Y/Z components of rotation (the in-plane angles); leaves X rotation, scale, and Y/Z translation/pivot
-         * alone.
-         * <p>
-         * Derivation: for the full transform {@code M = T(t)·T(p)·R·S·T(-p)}, conjugating by the YZ reflection
-         * {@code F = diag(-1,1,1)} gives {@code F·M·F = T(F·t)·T(F·p)·(F·R·F)·S·T(-F·p)}. For {@code R = Rx·Ry·Rz},
-         * {@code F·R·F = Rx·Ry(-y)·Rz(-z)} (X rotation is invariant because its axis lies in the reflection plane; Y
-         * and Z negate because their axes flip).
+         * Mirrors a right-hand pose into a left-hand one: negates X of translation and pivot and the Y and Z rotation
+         * angles; X rotation, scale and the other components stay. Conjugating by diag(-1, 1, 1) leaves Rx unchanged
+         * and negates Ry and Rz.
          */
         private static BLibTransform mirrorAcrossYZ(BLibTransform t) {
             return new BLibTransform(

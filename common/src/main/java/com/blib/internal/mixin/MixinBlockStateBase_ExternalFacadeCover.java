@@ -21,14 +21,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.blib.api.common.block.v1.facade.ExternalFacadeCovers;
 
 /**
- * ⭐ Dec 1 - a facade cover on ANOTHER mod's pipe or cable ({@link ExternalFacadeCovers}) adds its shape to the pipe's
- * outline and collision, blocks light when disguised, and drops when the pipe goes - the same as on our own pipes,
- * which do this in their own block class.
- * <p>
- * 🚨 THESE METHODS RUN FOR EVERY BLOCK IN THE WORLD, constantly (collision, pathfinding, light, rendering). Every
- * injection first reads one byte saying whether this state's block is on the pipe list at all, worked out once per
- * state; any other block pays that byte read and nothing more.
- * </p>
+ * A facade cover on another mod's pipe ({@link ExternalFacadeCovers}) adds its shape to outline and collision, blocks
+ * light when disguised, and drops with the pipe. These run for every block constantly, so each injection first reads
+ * one cached per-state byte saying whether the block is a listed pipe at all.
  */
 @Mixin(BlockBehaviour.BlockStateBase.class)
 public abstract class MixinBlockStateBase_ExternalFacadeCover implements com.blib.internal.facade.ExternalFacadeCoverableState {
@@ -40,10 +35,10 @@ public abstract class MixinBlockStateBase_ExternalFacadeCover implements com.bli
     protected abstract BlockState asState();
 
     /**
-     * Dec 6 - for one of OUR OWN pipes wearing a disguised cover: the same state with no cover, whose light answers are
-     * the bare pipe's. Null for every other state. ⚠ The game keeps one light answer per block state, so a disguised
-     * cover is "a wall" whatever its shape; a stair, slab or slope cover - or a glass one - is not, and is answered
-     * here ahead of the kept answer (FacadeCover.blocksLight).
+     * For one of our own pipes wearing a disguised cover: the same state with no cover, whose light answers are the
+     * bare pipe's. Null for every other state. The game keeps one light answer per block state, so a disguised cover is
+     * "a wall" whatever its shape; a stair, slab or slope cover - or a glass one - is not, and is answered here ahead
+     * of the kept answer (FacadeCover.blocksLight).
      */
     @Unique
     private BlockState blib$bare;
@@ -168,7 +163,7 @@ public abstract class MixinBlockStateBase_ExternalFacadeCover implements com.bli
     }
 
     /**
-     * The pipe itself is going (broken, blown up, replaced by something else): its cover drops. ⚠ Several mods swap a
+     * The pipe itself is going (broken, blown up, replaced by something else): its cover drops. Several mods swap a
      * pipe for a sibling block as it connects or changes - Oritech's pipe and pipe_connection, Refined Storage's cable
      * colours - so a cover only drops when the new block is not a coverable pipe too.
      */

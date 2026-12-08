@@ -9,18 +9,8 @@ import org.jetbrains.annotations.Nullable;
 import com.blib.internal.mixin.MixinAbstractContainerScreen_Size;
 
 /**
- * Dec 7 - our screens always fit the window. [stated] "no gui should ever be too large it should always fit".
- * <p>
- * The gene machines are 384 to 432 units wide and 314 to 342 tall. GUI Scale 4 (what Auto picks on a 1080p screen)
- * leaves 480 x 270 units, and a 1366 x 768 laptop on 3 leaves 455 x 256, so those screens were cut off. When one of our
- * container screens does not fit, the GUI scale drops - for that screen only, while it is open - to the largest whole
- * scale it fits at, exactly as if the player had picked that scale. Text and art stay sharp (a whole scale), clicks,
- * slots and tooltips need no converting, and at most the screen looks as it does at GUI Scale 3, the scale its approved
- * mockup was made at. The player's own setting is never changed and comes back the moment the screen closes; a screen
- * that fits never changes scale at all.
- * </p>
- * Only screens from our mods (BLib, avp_alien, avp_human, avp_predator). Our non-container screens (manuals, settings,
- * faction hub, tracking PDA) already fit themselves.
+ * Lowers the GUI scale, only while the screen is open, when a BLib/AVP container screen doesn't fit the window. The
+ * player's setting is never changed.
  */
 public final class ScreenFit {
 
@@ -51,7 +41,14 @@ public final class ScreenFit {
             fitted--;
         }
 
-        return Math.min(scale, fitted);
+        if (fitted >= scale) {
+            return scale;
+        }
+
+        // Use the exact fractional scale that fits, not the next whole step down, so a screen that misses by a few
+        // units comes out only slightly smaller than its neighbours.
+        var exact = Math.min(window.getWidth() / (double) width, window.getHeight() / (double) height);
+        return Math.min(scale, Math.max(fitted, exact));
     }
 
     /**

@@ -30,13 +30,8 @@ import com.blib.internal.facade.ExternalFacadeCoverableState;
 import com.blib.mod.BLib;
 
 /**
- * [stated] Dec 1 - a covered pipe on a Create contraption (bearing, piston, gantry, pulley, minecart, train carriage)
- * keeps its cover: taken off as the contraption lifts the blocks, carried (and saved) with it, turned with it, and put
- * back where the pipe lands. Optional: does nothing without Create, and BLib does not need Create to build.
- * <p>
- * Create's {@code StructureTransform} is only reached by name (no compile-time Create), so its two methods are looked
- * up once and called directly.
- * </p>
+ * A covered pipe on a Create contraption keeps its cover: lifted, carried, saved, turned and put back with it. Does
+ * nothing without Create; {@code StructureTransform} is reached by name, since BLib doesn't compile against Create.
  */
 @Pseudo
 @Mixin(targets = "com.simibubi.create.content.contraptions.Contraption", remap = false)

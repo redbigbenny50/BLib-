@@ -22,17 +22,15 @@ public class ConsumeItemAction {
         blackboard.set(CONSUME_TICK_DURATION, tickDuration + 1);
 
         if (tickDuration >= 32) {
-            // Reset consume tick duration.
             blackboard.set(CONSUME_TICK_DURATION, 0);
             return onConsume.get();
         }
 
         if (tickDuration % 4 == 0) {
-            // Throttles sound so the sound isn't being spammed.
+            // Every 4 ticks, so the sound is not spammed.
             entity.playSound(soundEvent, 1F, entity.level().random.nextFloat() * 0.1F + 0.9F);
         }
 
-        // Not finished, yet.
         return Action.Signal.CONTINUE;
     }
 }

@@ -13,21 +13,9 @@ import com.blib.api.client.profiling.v1.AzProfileStage;
 import com.blib.api.client.profiling.v1.AzProfiler;
 
 /**
- * Applies {@link AzLodConfig} rules to an entity each render frame.
- * <p>
- * Call {@link #update} once per render call (before the model renderer runs). It will:
- * </p>
- * <ol>
- * <li>Compute camera distance squared (cheap, no sqrt).</li>
- * <li>Apply bone visibility based on hierarchy depth vs {@link AzLodConfig#boneLodDepth()}.</li>
- * <li>Return whether the animation system should run this frame based on {@link AzLodConfig#animLodTickInterval()}. The
- * caller must actually skip the animator when this returns {@code false}; see
- * {@code AzEntityRenderer#shouldAnimateThisFrame()}.</li>
- * </ol>
- * <p>
- * Bones that are shown/hidden by LOD will be restored to their natural hidden state on the next model reload. The LOD
- * manager only ever <em>adds</em> hidden flags — it never forces a hidden bone visible.
- * </p>
+ * Applies {@link AzLodConfig} to an entity each render frame. Call {@link #update} before the model renders: it hides
+ * bones by depth and returns whether to animate this frame (the caller must skip the animator when false). Only bones
+ * LOD hid itself are un-hidden.
  */
 public final class AzLodManager {
 
@@ -118,13 +106,9 @@ public final class AzLodManager {
     }
 
     /**
-     * Returns true if the animation system should run this frame.
-     * <p>
-     * Within {@code animLodDistance}, every frame animates. Past it, exactly one frame animates once at least
-     * {@code animLodTickInterval} entity ticks have passed since the last update; every other frame reuses the last
-     * pose. Counting elapsed ticks (rather than {@code tickCount % interval}) means an entity can't miss its slot when
-     * the frame rate is below the tick rate, and update work is naturally spread across entities.
-     * </p>
+     * True if the animator should run this frame. Past {@code animLodDistance} it runs once the interval in entity
+     * ticks has passed; counting elapsed ticks instead of {@code tickCount % interval} means a low frame rate can't
+     * skip the slot.
      */
     private boolean shouldAnimate(Entity entity, double distSq) {
         var currentTick = entity.tickCount;

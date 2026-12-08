@@ -43,14 +43,8 @@ public class BLibMod implements BLibModStateAccess {
     private final BLibTerritoryAccess territoryAccess;
 
     /**
-     * Resolved lazily on first {@link #version()} call rather than in the constructor. Resolving eagerly forces the
-     * BLib mod-loader service to be ready at every site that touches a {@link BLibMod} instance — including
-     * {@link com.blib.mod.BLib#MOD}'s static initializer. On NeoForge, {@code MainTarget} is constructed early enough
-     * that {@code ModList.get()} returns {@code null} at that point, so any class that touches {@code BLib} (e.g.
-     * {@code BLib.LOGGER} from the MRT mixin) would NPE during {@code <clinit>}.
-     * <p>
-     * Re-resolved on each call until non-null is returned, so an early caller getting {@code null} doesn't permanently
-     * cache that — the next call after mod loading completes will pick up the real version.
+     * Resolved lazily in {@link #version()}: on NeoForge {@code ModList.get()} is still null when {@code BLib.MOD} is
+     * initialised. Stays null until a call succeeds, so an early caller doesn't cache a null.
      */
     private @Nullable Version version;
 

@@ -4,15 +4,8 @@ import org.jetbrains.annotations.ApiStatus;
 import org.joml.Matrix4f;
 
 /**
- * Per-frame snapshot of camera matrices captured at the start of {@code LevelRenderer.renderLevel}, exposed to the
- * post-effect framework so post shaders can reconstruct world-relative-to-camera positions from depth.
- * <p>
- * Vanilla MC's {@code RenderSystem} does not expose the inverse view matrix, only the current modelview which mutates
- * as render passes push their own transforms. We grab {@code frustumMatrix} (the pure camera view) at the top of the
- * level pass and freeze it so downstream consumers see a stable value across the frame.
- * <p>
- * Also tracks a monotonic frame counter for double-buffer-style temporal effects (currently unused but matches the
- * JCL/Iris {@code frameCounter} convention).
+ * Camera matrices frozen at the start of {@code LevelRenderer.renderLevel}, so post shaders can rebuild positions from
+ * depth (vanilla exposes no stable inverse view). Also counts frames for the {@code frameCounter} uniform.
  */
 @ApiStatus.Internal
 public final class BLibLevelRenderState {
@@ -34,8 +27,8 @@ public final class BLibLevelRenderState {
     }
 
     public static void capture(Matrix4f frustumMatrix, Matrix4f levelProjectionMatrix) {
-        // ⚠ Aug 28 — the level pass opens here: aux draw buffers become writable for exactly this window. Closed
-        // by BLibPostEffectPipeline.run once the mask is consumed. See BLibMainTargetMRT.setLevelPassActive.
+        // The level pass opens here: aux draw buffers are writable only until BLibPostEffectPipeline.run closes it
+        // after the mask is consumed. See BLibMainTargetMRT.setLevelPassActive.
         com.blib.internal.client.posteffect.BLibMainTargetMRT.setLevelPassActive(true);
 
         viewMatrix.set(frustumMatrix);

@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.blib.api.common.block.v1.facade.ExternalFacadeCovers;
 
-/** Dec 1 - the facade covers on other mods' pipes follow each chunk a player is sent. */
+/** The facade covers on other mods' pipes follow each chunk a player is sent. */
 @Mixin(PlayerChunkSender.class)
 public abstract class MixinPlayerChunkSender_ExternalFacadeCovers {
 

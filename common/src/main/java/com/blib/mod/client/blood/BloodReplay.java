@@ -14,19 +14,9 @@ import com.blib.mod.common.blood.BloodRecord;
 import com.blib.mod.common.blood.BloodStore;
 
 /**
- * Dec 6 - blood this player was not there to see. The server keeps a note of everything that bled for as long as a
- * stain lasts and sends the notes for the chunks around a player who has just arrived (logged in, walked up, changed
- * dimension). They wait here and are laid down a few at a time - within a time budget, and only once the blocks they
- * landed on have reached this player - so a battlefield coming into view never stalls a frame. The budget is 1 ms a
- * tick, rising to 3 and then 5 ms while a lot is waiting.
- * <p>
- * Each note is used once: a hit seen live is remembered by its id, so the same note arriving again later (walking away
- * and back) does nothing.
- * </p>
- * <p>
- * What it costs while idle: nothing. Notes whose chunk has not arrived are set aside by chunk and only the chunks are
- * asked about, once a second - never every note every tick.
- * </p>
+ * Blood this player was not there to see: notes the server sends for nearby chunks on arrival, laid down a few at a
+ * time within a per-tick budget (1 ms, rising to 3 and 5 ms under load) once their blocks have loaded. Each note id is
+ * used once. Idle cost is nil: waiting notes are grouped by chunk and checked once a second.
  */
 final class BloodReplay {
 
@@ -37,9 +27,8 @@ final class BloodReplay {
     private static final long BUDGET_NANOS = 1_000_000L;
 
     /**
-     * Dec 6 - [stated] "if theres a large battlefield can we temporarily up the limit to say 3 ms or even 5". With more
-     * than {@link #BUSY_NOTES} waiting the budget is 3 ms a tick, and with more than {@link #FLOOD_NOTES} it is 5 ms,
-     * so a big battlefield fills in several times sooner. It falls back by itself as the backlog drains.
+     * With more than {@link #BUSY_NOTES} waiting the budget is 3 ms a tick, and with more than {@link #FLOOD_NOTES} it
+     * is 5 ms, so a big battlefield fills in several times sooner. It falls back by itself as the backlog drains.
      */
     private static final long BUSY_BUDGET_NANOS = 3_000_000L;
 

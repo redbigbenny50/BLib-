@@ -113,7 +113,7 @@ public class RenderUtil {
     /**
      * Scales {@code pose} in place around the centre of {@code cube}'s vertex bounds so each side grows by
      * {@code inflate}. Matrix form of {@link #applyCubeInflation(PoseStack, GeoCube, float)}, used by the model
-     * renderer now that cube transforms are applied straight to a scratch matrix instead of the pose stack.
+     * renderer, which applies cube transforms to a scratch matrix instead of the pose stack.
      *
      * @return {@code true} if the matrix was changed
      */
@@ -124,7 +124,7 @@ public class RenderUtil {
             return false;
         }
 
-        // Bounds are baked into the cube at load; this used to rescan every vertex on every call.
+        // Bounds are baked into the cube at load, so no per-call vertex scan.
         var bounds = cube.bounds();
 
         if (bounds.isEmpty()) {
@@ -171,10 +171,6 @@ public class RenderUtil {
     /**
      * Returns a new {@link Matrix4f} equal to {@code matrix} with {@code vector} added to its translation (a
      * world-space translation: {@code T(vector) * matrix}). The original matrix is not modified.
-     * <p>
-     * This used to add an identity-plus-translation matrix to {@code matrix}, which moved the translation correctly but
-     * also added 1 to every diagonal entry, corrupting the rotation/scale part (and the {@code w} of transformed
-     * points). It now only touches the translation.
      */
     public static Matrix4f translateMatrix(Matrix4f matrix, Vector3f vector) {
         return new Matrix4f(matrix).translateLocal(vector);
@@ -206,18 +202,22 @@ public class RenderUtil {
         if (originalTexture == null)
             return null;
 
-        NativeImage image = null;
-
-        try {
-            image = originalTexture instanceof DynamicTexture dynamicTexture
-                ? dynamicTexture.getPixels()
-                : NativeImage.read(mc.getResourceManager().getResource(texture).get().open());
-        } catch (Exception e) {
-            BLib.LOGGER.error("Failed to read image for id {}", texture);
-            e.printStackTrace();
+        // A dynamic texture's own pixels are only read. An image decoded below (and its file stream) belongs to us, so
+        // both are closed once the size is taken, or they leak native memory.
+        if (originalTexture instanceof DynamicTexture dynamicTexture) {
+            var pixels = dynamicTexture.getPixels();
+            return pixels == null ? null : IntIntImmutablePair.of(pixels.getWidth(), pixels.getHeight());
         }
 
-        return image == null ? null : IntIntImmutablePair.of(image.getWidth(), image.getHeight());
+        try (
+            var stream = mc.getResourceManager().getResource(texture).get().open();
+            NativeImage image = NativeImage.read(stream)
+        ) {
+            return IntIntImmutablePair.of(image.getWidth(), image.getHeight());
+        } catch (Exception e) {
+            BLib.LOGGER.error("Failed to read image for id {}", texture, e);
+            return null;
+        }
     }
 
     public static double getCurrentSystemTick() {

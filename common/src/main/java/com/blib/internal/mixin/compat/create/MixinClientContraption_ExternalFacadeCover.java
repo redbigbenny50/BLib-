@@ -14,8 +14,8 @@ import com.blib.api.common.block.v1.facade.ExternalFacadeCovers;
 import com.blib.internal.facade.ExternalFacadeCoverCarrier;
 
 /**
- * Dec 1 - a moving Create contraption is drawn from its own stand-in world; give that world the covers the contraption
- * carries, so covered pipes show while it moves. Optional: does nothing without Create.
+ * A moving Create contraption is drawn from its own stand-in world; give that world the covers the contraption carries,
+ * so covered pipes show while it moves. Optional: does nothing without Create.
  */
 @Pseudo
 @Mixin(targets = "com.simibubi.create.content.contraptions.render.ClientContraption", remap = false)

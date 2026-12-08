@@ -13,16 +13,16 @@ public class AzAnimationContext<T> {
 
     private final AzAnimationTimer timer;
 
-    /** AzureLib 3.2.2 (ported Oct 31) - this animatable's own Molang {@code variable.*} values. */
+    /** This animatable's own Molang {@code variable.*} values. */
     private final MolangScope molangScope = new MolangScope();
 
-    /** AzureLib 3.2.3 (ported Oct 31) - per-animatable data other systems hang off this context (overlay models). */
+    /** Per-animatable data other systems hang off this context (overlay models). */
     private final java.util.Map<Object, Object> attachments = new java.util.IdentityHashMap<>(2);
 
-    /** AzureLib 3.2.3 (ported Oct 31) - animators that follow this one (animated overlay layers). */
+    /** Animators that follow this one (animated overlay layers). */
     private final java.util.List<AzAnimator<?, T>> linkedAnimators = new java.util.ArrayList<>(0);
 
-    /** AzureLib 3.2.3 (ported Oct 31) - this animatable's procedural pose state. */
+    /** This animatable's procedural pose state. */
     private final AzPoseLayer<T> poseLayer;
 
     // Package-private for mutability purposes.

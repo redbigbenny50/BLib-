@@ -5,13 +5,9 @@ import com.blib.internal.common.molang.math.IValue;
 import com.blib.internal.common.molang.math.Variable;
 
 /**
- * {@code target = value}: evaluates {@code value}, stores it in {@code target} and evaluates to it, so assignments can
- * chain ({@code t.a = t.b = 1}). Never folded at parse time, since storing is a side effect.
- * <p>
- * When the value can be a string, array or entity reference and the target is a {@code temp.*} or {@code variable.*},
- * the object is stored as-is, so variables share array and entity references rather than copying them. Assigning an
- * object to a variable that can only hold numbers (a global variable driven by code) stores 0.
- * </p>
+ * {@code target = value}: stores the value and evaluates to it, so assignments chain. Never folded at parse time.
+ * Objects assigned to {@code temp.*} or {@code variable.*} are shared, not copied; assigning an object to a number-only
+ * variable stores 0.
  */
 public final class MolangAssignment implements MolangObjectValue {
 

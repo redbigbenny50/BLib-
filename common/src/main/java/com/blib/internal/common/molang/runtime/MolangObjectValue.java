@@ -3,14 +3,9 @@ package com.blib.internal.common.molang.runtime;
 import com.blib.internal.common.molang.math.IValue;
 
 /**
- * An expression node that can evaluate to something other than a number: a string, a
- * {@link com.blib.internal.common.molang.MolangArray} or an entity reference.
- * <p>
- * {@link #get()} still works on these nodes and returns the numeric value, or 0 when the value isn't a number, so they
- * can be used anywhere a number is expected. Nodes that care about non-numeric values (string equality, assignment,
- * indexing, {@code for_each}, the arrow operator) call {@link #evaluate} instead. The compiler checks for this
- * interface to decide when it needs those object-aware nodes, so numeric-only expressions keep the plain fast path.
- * </p>
+ * An expression node that can evaluate to a string, {@link com.blib.internal.common.molang.MolangArray} or entity
+ * reference. {@link #get()} returns the number, or 0 for non-numbers; object-aware nodes call {@link #evaluate}. The
+ * compiler checks for this interface so numeric-only expressions keep the fast path.
  */
 public interface MolangObjectValue extends IValue {
 

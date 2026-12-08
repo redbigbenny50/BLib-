@@ -15,7 +15,7 @@ import com.blib.mod.common.network.packet.C2SSettingsPayload;
 import com.blib.mod.common.network.packet.S2CSettingsPayload;
 
 /**
- * Nov 30 - the server side of the settings screen: {@code /avp <module> settings}, sending values, taking changes.
+ * The server side of the settings screen: {@code /avp <module> settings}, sending values, taking changes.
  */
 public final class BLibSettingsServer {
 
@@ -25,8 +25,8 @@ public final class BLibSettingsServer {
     private BLibSettingsServer() {}
 
     /**
-     * {@code /avp alien settings} and the rest. Anyone may open it: [stated] non-ops see every setting but can't change
-     * them, which is checked when a change arrives, not here.
+     * {@code /avp alien settings} and the rest. Anyone may open it: non-ops see every setting but can't change them,
+     * which is checked when a change arrives, not here.
      */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         var root = Commands.literal("avp");

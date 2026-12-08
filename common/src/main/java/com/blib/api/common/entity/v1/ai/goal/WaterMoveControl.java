@@ -9,7 +9,7 @@ public class WaterMoveControl extends MoveControl {
 
     private final PathfinderMob pathfinderMob;
 
-    /** Nov 10 - whether lava counts as water for this mob's steering (the nether strains). */
+    /** Whether lava counts as water for this mob's steering (the nether strains). */
     private final boolean swimsInLava;
 
     public WaterMoveControl(PathfinderMob pathfinderMob) {
@@ -17,8 +17,7 @@ public class WaterMoveControl extends MoveControl {
     }
 
     /**
-     * Nov 10 - a swim steering for a mob that swims in lava too: [stated] the nether strains "should treat lava the
-     * same as water".
+     * Swim steering that can treat lava the same as water (the nether strains).
      *
      * @param pathfinderMob the mob
      * @param swimsInLava   whether lava counts as water for steering

@@ -111,7 +111,7 @@ public class BLib {
         com.blib.mod.common.registry.init.BLibSoundEvents.initialize();
         BLibServerPacketHandlers.initialize();
 
-        // Depends on entity types being registered. Built-in limb definitions are now data-driven (see
+        // Depends on entity types being registered. Built-in limb definitions are data-driven (see
         // resources/data/minecraft/blib_limbs and resources/assets/minecraft/blib_limb_visuals); this call only
         // registers the function-typed spawn offsets that can't be expressed in JSON, keyed by limb id.
         BuiltInSpawnFunctions.register();
@@ -121,21 +121,21 @@ public class BLib {
         BLibEntityReferenceManager.INSTANCE.registerOwner(BLibReputationManager.INSTANCE);
 
         BLib.MOD.events().onPlayerStartTrackingEntity().register(BLib::syncDataForTrackedEntity);
-        // TODO: There's a small bug here. This runs for both client and server levels!
+        // TODO: this runs for both client and server levels.
         BLib.MOD.events().postLevelTick().register(ServerScheduler::tick);
         BLib.MOD.events().postLevelTick().register(com.blib.mod.common.territory.ClaimAwarenessTracker::tick);
         BLib.MOD.events().postLevelTick().register(BLibTerritoryContestManager.INSTANCE::tick);
         BLib.MOD.events().postLevelTick().register(BLibPlayerClaimContestNotifier.INSTANCE::tick);
-        // TODO: There's a small bug here. This runs for both client and server levels!
+        // TODO: this runs for both client and server levels.
         BLib.MOD.events().postLevelTick().register(BlockBreakProgressManager::tick);
 
-        // Nov 26 - advanced blood. The server half is one rule/data check a second; the client half runs the drawing.
+        // Advanced blood. The server half is one rule/data check a second; the client half runs the drawing.
         // The client class is only touched inside the client branch, so a dedicated server never loads it.
         BLib.MOD.events().postLevelTick().register(level -> {
             if (level.isClientSide) {
                 com.blib.mod.client.blood.BloodClient.tick(level);
             } else if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-                // Dec 6 - each dimension keeps its own blood; nothing happens here until something has bled.
+                // Each dimension keeps its own blood; nothing happens here until something has bled.
                 com.blib.mod.common.blood.BloodServer.tickLevel(serverLevel);
 
                 if (level.dimension() != Level.OVERWORLD) {
@@ -143,7 +143,7 @@ public class BLib {
                 }
 
                 com.blib.mod.common.blood.BloodServer.tick(level.getServer());
-                // Nov 28 - limb hitbox data files follow a data-pack reload out to the players.
+                // Limb hitbox data files follow a data-pack reload out to the players.
                 com.blib.mod.common.network.LimbHitboxSettingsSync.tick(level.getServer());
             }
         });
@@ -171,14 +171,13 @@ public class BLib {
         });
 
         BLib.MOD.events().onChunkSave().register(BLibDataStoreManager.INSTANCE::saveChunkData);
-        // Nov 30 - the settings screen (/avp <module> settings): BLib's own page, and mob stats set there reach every
+        // The settings screen (/avp <module> settings): BLib's own page, and mob stats set there reach every
         // mob as it joins a world.
         com.blib.mod.common.settings.BLibSettingsModule.register();
         BLib.MOD.events().onEntityLoad().register(com.blib.api.common.settings.v1.MobStats::onEntityLoad);
-        // Nov 30 - the one screen listener the pause-menu buttons (AVP Settings, Factions) run through, registered here
-        // inside BLib's initialisation window; client code adds its hooks to ScreenInitHooks later.
-        // ⚠ Nov 30 - ONLY ON A CLIENT. The method reference is linked when this line runs, which loads the screen-hook
-        // classes; on a dedicated server those name client-only screen types, so the line is skipped there entirely.
+        // The one screen listener the pause-menu buttons (AVP Settings, Factions) run through, registered inside BLib's
+        // initialisation window; client code adds its hooks to ScreenInitHooks later. Client only: linking the method
+        // reference loads the screen-hook classes, which name client-only screen types.
         if (com.blib.api.BLibAPI.getDistributionType() == com.blib.api.common.mod.v1.model.DistributionEnvironmentType.CLIENT) {
             BLib.MOD.events().postScreenInit().register(com.blib.api.client.event.v1.ScreenInitHooks::fire);
         }
@@ -191,12 +190,10 @@ public class BLib {
         BLib.MOD.events().onServerStopped().register(BLibDataStoreManager.INSTANCE::onServerStopped);
         BLib.MOD.events().onServerStopped().register(BLibPlayerClaimContestNotifier.INSTANCE::clear);
         BLib.MOD.events().onServerStopped().register(GOAPDebugTracker.INSTANCE::clear);
-        // Sep 28 - release every world's terrain caches; see TerrainCacheRegistry.clear() for why this is safe.
+        // Release every world's terrain caches; see TerrainCacheRegistry.clear() for why this is safe.
         BLib.MOD.events().onServerStopped().register(server -> TerrainCacheRegistry.clear());
-        // Nov 22 - these two caches are CLIENT classes: they only hold what a player's own game was sent. On a
-        // dedicated server, touching them loads client-only game classes, which the loader refuses. That threw out of
-        // the server-stopped event, the rest of shutdown never ran (RCON was left listening) and the server hung on
-        // every stop. They are cleared only where a client exists: a singleplayer or LAN world's own server.
+        // These two caches are client classes. On a dedicated server touching them throws out of the server-stopped
+        // event and the server hangs on stop, so they are cleared only for a singleplayer or LAN world's own server.
         BLib.MOD.events().onServerStopped().register(server -> {
             if (!server.isDedicatedServer()) {
                 ClientTerritoryCache.INSTANCE.clear();
@@ -553,7 +550,7 @@ public class BLib {
             ((DataUser) livingEntity).getDataContainer().syncToClient(livingEntity, DataContainer.SyncType.ALL);
         }
 
-        // Dec 6 - blood already on its weapon.
+        // Blood already on its weapon.
         if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
             com.blib.mod.common.blood.BloodServer.onStartTracking(trackedEntity, serverPlayer);
         }

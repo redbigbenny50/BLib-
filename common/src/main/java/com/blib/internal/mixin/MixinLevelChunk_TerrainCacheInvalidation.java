@@ -26,34 +26,22 @@ public abstract class MixinLevelChunk_TerrainCacheInvalidation {
             return;
         }
 
-        // ⭐ Oct 6 - EVERY real change goes into the change log, BEFORE the same-shape shortcut below. The path
-        // evaluator now keeps its lookup caches between searches and asks this log whether anything moved in its
-        // area; those caches include block-break decisions, which a same-shape swap (stone to resin) DOES change.
-        // Server levels only: the client never searches.
+        // Every real change goes into the change log, before the same-shape shortcut below. The path evaluator keeps
+        // its lookup caches between searches and asks this log whether anything changed in its area; those caches
+        // include block-break decisions, which a same-shape swap (stone to resin) does change. Server levels only: the
+        // client never searches.
         if (!getLevel().isClientSide()) {
             com.blib.api.common.pathfinding.v1.cache.BlockChangeLog.record(getLevel(), pos);
         }
 
-        // 🚨🚨 INVALIDATION IS ENORMOUSLY EXPENSIVE - ONE BLOCK NUKES A WHOLE 16^3 SECTION (4096 nodes), plus its
-        // neighbours when the block sits on a boundary, and the next path request reclassifies every one of them.
-        // This fires on EVERY setBlockState in the world, so a building hive was throwing away and rebuilding whole
-        // sections continuously.
-        //
-        // ⭐ A CHANGE THAT CANNOT ALTER TRAVERSABILITY CANNOT ALTER A CLASSIFICATION. Same block, same collision
-        // shape means every node in that section would classify exactly as it already has - so skip. This covers
-        // pure state flips: a vent going dormant, a door being powered, a plant growing a stage.
-        //
-        // ⚠ REFERENCE EQUALITY ON THE SHAPE, ON PURPOSE. VoxelShapes are cached and shared per blockstate, so
-        // identical shapes are usually the same instance; a false negative just invalidates as before, which is
-        // always safe. Never the other way round.
+        // Invalidation drops a whole 16^3 section on every setBlockState, so skip changes that keep the block,
+        // collision
+        // shape and fluid. Shape reference equality is fine: shapes are cached per state, and a miss just invalidates.
         if (previous.getBlock() == state.getBlock()) {
             var level = getLevel();
 
-            // ⚠⚠ THE FLUID MUST MATCH TOO, NOT JUST THE SHAPE. WATERLOGGING DOES NOT CHANGE A COLLISION SHAPE, and
-            // classifiers routinely distinguish water from ground - BLib's own GROUND_AND_WATER does, and
-            // avp_alien's xenomorph classifier tests liquid() directly. Comparing shape alone would let a node that
-            // has just flooded keep its old "dry ground" classification until something else invalidated the
-            // section, which is a routing bug, not a performance one.
+            // The fluid must match too: waterlogging doesn't change the collision shape, but classifiers tell water
+            // from ground (e.g. GROUND_AND_WATER), so a flooded node would keep its old "dry ground" classification.
             if (
                 previous.getFluidState() == state.getFluidState()
                     && previous.getCollisionShape(level, pos) == state.getCollisionShape(level, pos)

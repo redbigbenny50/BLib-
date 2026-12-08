@@ -69,7 +69,7 @@ public class AzBone {
 
     private boolean trackingMatrices;
 
-    /** AzureLib 3.2.3 (ported Oct 31) - Blockbench locators baked onto this bone, by name. */
+    /** Blockbench locators baked onto this bone, by name. */
     private Map<String, AzBoneLocator> locators = Map.of();
 
     public AzBone(AzBoneMetadata metadata) {
@@ -214,7 +214,7 @@ public class AzBone {
         this.childrenHidden = hideChildren;
     }
 
-    /** Returns true if this bone was hidden by the LOD system (not by the model or other code). */
+    /** Whether this bone was hidden by the LOD system (not by the model or other code). */
     public boolean getLodHidden() {
         return lodHidden;
     }
@@ -316,7 +316,7 @@ public class AzBone {
         return this.cubes;
     }
 
-    /** AzureLib 3.2.3 - each Blockbench locator's offset from this bone's pivot, and its rotation. */
+    /** Each Blockbench locator's offset from this bone's pivot, and its rotation. */
     public Map<String, AzBoneLocator> getLocators() {
         return this.locators;
     }
@@ -473,8 +473,8 @@ public class AzBone {
     }
 
     /**
-     * AzureLib 3.2.3 (ported Oct 31) - sets the transform WITHOUT marking any channel as changed. Pose modifiers use it
-     * to undo their own writes, so the next frame's controllers see the bone exactly as they left it.
+     * Sets the transform without marking any channel as changed. Pose modifiers use it to undo their own writes, so the
+     * next frame's controllers see the bone exactly as they left it.
      */
     public void setTransformUnmarked(Vector3fc position, Vector3fc rotation, Vector3fc scale) {
         this.position.set(position);
@@ -485,38 +485,32 @@ public class AzBone {
     public AzBone deepCopy() {
         AzBone copy = new AzBone(this.metadata);
 
-        // Copy basic flags
         copy.hidden = this.hidden;
         copy.lodHidden = this.lodHidden;
         copy.childrenHidden = this.childrenHidden;
 
-        // AzureLib 3.2.3 - keep matrix tracking requested by hitboxes and bone attachments when the model is re-copied
+        // Keep matrix tracking requested by hitboxes and bone attachments when the model is re-copied
         // (model swaps), and the baked locators.
         copy.trackingMatrices = this.trackingMatrices;
         copy.locators = this.locators;
 
-        // Copy transforms
         copy.pivot.set(this.pivot);
         copy.position.set(this.position);
         copy.rotation.set(this.rotation);
         copy.scale.set(this.scale);
 
-        // matrices
         copy.modelSpaceMatrix.set(this.modelSpaceMatrix);
         copy.localSpaceMatrix.set(this.localSpaceMatrix);
         copy.worldSpaceMatrix.set(this.worldSpaceMatrix);
 
-        // Copy cubes (geometry)
-        copy.cubes.addAll(this.cubes); // shallow copy OK if cubes are immutable
+        copy.cubes.addAll(this.cubes); // shared: cubes are immutable
         copy.meshes.addAll(this.meshes);
         copy.skinnedMeshes.addAll(this.skinnedMeshes); // bindings are rebuilt by the copied AzBakedModel
 
-        // Copy children recursively
         for (AzBone child : this.children) {
             copy.children.add(child.deepCopy());
         }
 
-        // Finally, initialize a snapshot for this bone
         copy.saveInitialSnapshot();
 
         return copy;
@@ -533,7 +527,7 @@ public class AzBone {
     }
 
     public int hashCode() {
-        // Same inputs as before, without the varargs array Objects.hash allocates on every call.
+        // Hand-rolled to avoid the varargs array Objects.hash allocates on every call.
         var result = 31 + Objects.hashCode(getName());
         result = 31 * result + (getParent() != null ? Objects.hashCode(getParent().getName()) : 0);
         result = 31 * result + getCubes().size();

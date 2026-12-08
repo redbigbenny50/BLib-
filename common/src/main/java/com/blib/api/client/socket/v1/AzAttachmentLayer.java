@@ -17,22 +17,8 @@ import com.blib.api.client.render.v1.layer.AzRenderLayer;
 import com.blib.api.common.socket.v1.AzBoneSocket;
 
 /**
- * A render layer that draws {@link AzAttachment}s at {@link AzBoneSocket}s, so accessories, held items and props follow
- * animated bones without being part of the model.
- *
- * <pre>{@code
- * addRenderLayer(
- *     new AzAttachmentLayer<UUID, MyEntity>()
- *         .attach(
- *             AzBoneSocket.bone("right_hand", "right_arm").offset(-1, -10, 0).build(),
- *             AzAttachment.item(MyEntity::getMainHandItem, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND)
- *         )
- *         .attach(
- *             AzBoneSocket.locator("lantern").build(),
- *             AzAttachment.block(entity -> Blocks.LANTERN.defaultBlockState())
- *         )
- * );
- * }</pre>
+ * A render layer that draws {@link AzAttachment}s at {@link AzBoneSocket}s, so items, blocks and props follow animated
+ * bones without being part of the model. Add pairs with {@link #attach}.
  *
  * @param <K> the animatable's key type
  * @param <T> the animatable type

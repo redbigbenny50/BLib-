@@ -1,13 +1,10 @@
 package com.blib.api.common.network.v1;
 
 /**
- * Reasons a client-to-server packet send can fail at the BLib service layer, surfaced through the
- * {@link com.just.core.functional.result.Result} returned by
- * {@link com.blib.api.common.mod.v1.model.access.BLibNetworkAccess#sendToServer}.
- * <p>
- * Modelled as a sealed interface so new variants (e.g. {@code SendFailed(Throwable)}) can be added without breaking
- * existing pattern-match consumers. Each variant is a record so it composes nicely with switch expressions and
- * {@code instanceof} patterns.
+ * Why a client-to-server send failed at the BLib service layer, returned in the
+ * {@link com.just.core.functional.result.Result} from
+ * {@link com.blib.api.common.mod.v1.model.access.BLibNetworkAccess#sendToServer}. Sealed, with record variants, for
+ * switch and {@code instanceof} patterns.
  */
 public sealed interface BLibSendError {
 

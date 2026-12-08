@@ -46,8 +46,8 @@ public class AzBakedAnimationCache extends AzResourceCache {
         Executor backgroundExecutor,
         ResourceManager resourceManager
     ) {
-        // AzureLib 3.2.3 (ported Oct 31) - the Minecraft-aware query functions (q.get_nearby_entities, q.count, ...)
-        // must be registered before any animation file is parsed.
+        // The Minecraft-aware query functions (q.get_nearby_entities, q.count, ...) must be registered before any
+        // animation file is parsed.
         AzMolangFunctions.register();
         MolangParser.clearExpressionCache();
 

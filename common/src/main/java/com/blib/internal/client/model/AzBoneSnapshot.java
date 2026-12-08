@@ -22,7 +22,7 @@ public class AzBoneSnapshot {
 
     private boolean rotAnimInProgress = true;
 
-    // AzureLib 3.1.13 layering: the bone-cache frame each channel was last written in, so a later track this frame
+    // Layering: the bone-cache frame each channel was last written in, so a later track this frame
     // blends over the earlier track's result instead of over the bind pose.
     private long rotationWriteFrame = -1;
 

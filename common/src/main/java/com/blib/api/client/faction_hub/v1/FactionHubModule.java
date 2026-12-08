@@ -6,9 +6,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * Nov 29 - one module's page in the faction hub. [stated] "the backbone of the system is built into BLib, with the
- * per-module differences living in each module": BLib draws the frame, the tabs, the lists, the cards, the panels and
- * the planet; a module says what goes in them.
+ * One module's page in the faction hub. BLib draws the frame, the tabs, the lists, the cards, the panels and the
+ * planet; a module says what goes in them.
  */
 public interface FactionHubModule {
 

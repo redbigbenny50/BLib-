@@ -14,12 +14,11 @@ import com.blib.api.client.input.v1.model.KeyInteractType;
 import com.blib.api.client.mod.v1.BLibClientMod;
 
 /**
- * Nov 29 - the faction hub: the one-stop screen for every module's factions, clans and cults.
+ * The faction hub: the one-stop screen for every module's factions, clans and cults.
  * <p>
- * Opened by a key (default U - [stated] he suggested F, but F is vanilla's swap-hands key) and by a "Factions" button
- * on the pause menu ([stated] "The faction menu should have a button to click on when you hit esc and it should have a
- * hotkey"). Both are installed by the first module that registers a page, through that module's own BLib mod, so BLib
- * itself needs no start-up change and the hub only exists when a module uses it.
+ * Opened by a key (default U; not F, which is vanilla's swap-hands key) and by a "Factions" button on the pause menu.
+ * Both are installed by the first module that registers a page, through that module's own BLib mod, so BLib itself
+ * needs no start-up change and the hub only exists when a module uses it.
  * </p>
  */
 public final class FactionHub {
@@ -55,11 +54,11 @@ public final class FactionHub {
                     }
                 }
             );
-        // ⚠ Through ScreenInitHooks: a module registers its page from CLIENT init, after the common window is closed.
+        // Through ScreenInitHooks: a module registers its page from client init, after the common window is closed.
         com.blib.api.client.event.v1.ScreenInitHooks.add(context -> {
             if (context.screen() instanceof PauseScreen pause && pause.showsPauseMenu()) {
                 context.addWidget(
-                    // Nov 30 - lined up with Back to Game, clear of corner overlays (see PauseMenuButtons).
+                    // Lined up with Back to Game, clear of corner overlays (see PauseMenuButtons).
                     Button.builder(Component.translatable("menu.blib.factions"), button -> open())
                         .bounds(4, com.blib.api.client.settings.v1.PauseMenuButtons.factionsY(pause), 70, 20)
                         .build()

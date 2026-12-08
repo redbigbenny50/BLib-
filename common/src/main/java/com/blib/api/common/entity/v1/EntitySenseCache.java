@@ -29,10 +29,9 @@ public class EntitySenseCache {
     /**
      * Results of {@link #getByClass} for a class the scan did not bucket on its own (a superclass or interface).
      * <p>
-     * ⚠⚠ Oct 5 - THESE USED TO LIVE IN {@code entitiesByClassMap}, beside the per-concrete-class scan buckets. A later,
-     * wider query walks that map collecting every assignable key - and a cached superclass result IS assignable - so
-     * {@code getByClass(Mob)} followed by {@code getByClass(LivingEntity)} returned every mob TWICE. Kept apart, the
-     * bucket map only ever holds what the scan put in it. (Old behaviour: {@code /gamerule blibSenseCacheFixes false}.)
+     * Kept apart from {@code entitiesByClassMap}: a wider query walks that map collecting every assignable key, and a
+     * cached superclass result is assignable, so {@code getByClass(Mob)} then {@code getByClass(LivingEntity)} would
+     * return every mob twice. The old shared-map behaviour runs with {@code /gamerule blibSenseCacheFixes false}.
      * </p>
      */
     private final Map<Class<?>, List<Entity>> queryResultsByClassMap;
@@ -129,9 +128,8 @@ public class EntitySenseCache {
     }
 
     private List<Entity> getByClassSeparated(Class<?> entityClass) {
-        // ⚠ No shortcut to the exact-class bucket: a query for a concrete class must still include its subclasses
-        // (getByClass(Zombie) wants zombie villagers too), which the old code silently dropped whenever the exact
-        // class had a bucket of its own.
+        // No shortcut to the exact-class bucket: a query for a concrete class must still include its subclasses
+        // (getByClass(Zombie) wants zombie villagers too).
         var cached = queryResultsByClassMap.get(entityClass);
 
         if (cached != null) {
@@ -164,10 +162,8 @@ public class EntitySenseCache {
     /**
      * Returns nearby dropped items of the given item.
      * <p>
-     * ⚠⚠ Oct 5 - THIS NEVER REFRESHED THE SCAN. Every other query calls {@code tryPopulateCache} first; this one read
-     * the map as it stood. So its answer depended on which sensor happened to run before it: empty if nothing else had
-     * queried yet, and otherwise as old as that other query's refresh. avp_human's torch, water-bucket and totem
-     * sensors read through here. (Old behaviour: {@code /gamerule blibSenseCacheFixes false}.)
+     * Refreshes the scan first like every other query, so the answer does not depend on which sensor ran before it.
+     * With {@code /gamerule blibSenseCacheFixes false} it reads the map as it stands, without refreshing.
      * </p>
      */
     public List<ItemEntity> getByItem(Item item) {

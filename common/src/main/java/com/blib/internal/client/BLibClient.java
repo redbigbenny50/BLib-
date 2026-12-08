@@ -23,10 +23,10 @@ public final class BLibClient {
         MOD.registries().registerEntityRenderer(BLibEntityTypes.DISMEMBERED_LIMB, LimbEntityRenderer::new);
         MOD.registries().registerEntityRenderer(BLibEntityTypes.TEST_GOAP_MOB, TestGOAPMobRenderer::new);
         BuiltInModelPartResolvers.register();
-        // AzureLib 3.2.3 (ported Oct 31) - bone sockets follow the rendered bones on the client.
+        // Bone sockets follow the rendered bones on the client.
         com.blib.api.client.socket.v1.AzBoneSocketsClient.install();
-        // Dec 6 - the hide-blood key: turns all blood off, or back on, for this player only. No key by default, so it
-        // never clashes with another mod's; it is set in the game's Controls, under Blood.
+        // Hide-blood key: turns all blood off or back on for this player only. Unbound by default so it never clashes
+        // with another mod; set it in Controls, under Blood.
         MOD.registries()
             .registerKeyMapping(
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("blib", "toggle_blood"),
@@ -44,12 +44,11 @@ public final class BLibClient {
                     }
                 }
             );
-        // Nov 30 - the player's own blood settings on the settings screen (MY SETTINGS).
+        // The player's own blood settings on the settings screen (MY SETTINGS).
         com.blib.api.common.settings.v1.BLibSettings.registerClient("blib", com.blib.mod.client.blood.BloodSettings::sections);
-        // Nov 30 - [stated] "add a avp settings button to the esc menu screen so people with commands off worlds can
-        // still easily change the config". Under the Factions button, in a world only (the pause menu, not the
-        // title screen). The single-player owner may change settings with cheats off; others see them view only.
-        // ⚠ Through ScreenInitHooks, not the common mod's postScreenInit: by client init that mod's window is closed.
+        // Settings button on the pause menu, so worlds with commands off can still change the config. The singleplayer
+        // owner may change settings with cheats off; others see them read-only.
+        // Through ScreenInitHooks, not the common mod's postScreenInit: by client init that mod's window is closed.
         com.blib.api.client.event.v1.ScreenInitHooks.add(context -> {
             if (context.screen() instanceof net.minecraft.client.gui.screens.PauseScreen pause && pause.showsPauseMenu()) {
                 context.addWidget(

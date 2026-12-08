@@ -12,13 +12,8 @@ import com.blib.api.common.pathfinding.v1.terrain.TerrainClassifier;
 import com.blib.api.common.pathfinding.v1.terrain.TerrainType;
 
 /**
- * Caches terrain classifications and region connectivity for a 16x16x16 block section. Lazily populated on first
- * access. Each position stores a TerrainType or null (impassable).
- * <p>
- * Uses union-find to identify connected regions of passable blocks in a single pass (merged with classification). For
- * each face, tracks which regions are present and at which Y-levels, enabling accurate boundary connectivity checks
- * between adjacent sections.
- * </p>
+ * Lazily cached terrain types (null for impassable) and region connectivity for a 16x16x16 section. Regions come from
+ * union-find; per-face region heights drive connectivity checks between neighbouring sections.
  */
 final class TerrainCacheSection {
 

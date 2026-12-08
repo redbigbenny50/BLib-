@@ -117,7 +117,7 @@ public class AzArmorLayer<T extends LivingEntity> implements AzRenderLayer<UUID,
                 } else {
                     // Armor from another mod that draws its own model (GeckoLib, or any NeoForge armor-model hook
                     // user) goes through that model; only armor with nothing of its own falls to the raw layer
-                    // textures. See AzForeignArmor for why - and for the magenta it replaces.
+                    // textures. See AzForeignArmor for why.
                     var foreignModel = AzForeignArmor.getModel(context.animatable(), armorStack, slot, model);
 
                     if (foreignModel != null) {

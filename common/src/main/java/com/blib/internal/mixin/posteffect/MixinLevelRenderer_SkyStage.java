@@ -29,19 +29,8 @@ import com.blib.internal.client.posteffect.BLibWeatherStage;
 public abstract class MixinLevelRenderer_SkyStage {
 
     /**
-     * FAIL-SAFE FOR BOTH RENDER-STAGE FLAGS, AND IT GUARDS THE WORST FAILURE THIS SYSTEM HAS. They are cleared at the
-     * top of every level pass so it can never survive into the rest of the frame.
-     * <p>
-     * {@code blib$endSkyStage} runs at {@code renderSky}'s RETURN instructions. Any mod that CANCELS {@code renderSky}
-     * at HEAD -- sky replacers do exactly this -- returns through a return instruction inserted by its own callback,
-     * not through one this injection was applied to, so the end hook never fires and the flag stays true for the rest
-     * of the frame. Everything drawn afterwards with {@code position_tex} is then treated as a sky-stage draw,
-     * including vanilla's full-screen underwater overlay: it stamps CELESTIAL across the whole view and the entire
-     * scene reads as sun. That is the exact shape of the bug the sky-stage split was written to fix, so it must not be
-     * reachable by a third party leaving the flag stuck.
-     * <p>
-     * Clearing at HEAD costs one field write per frame and makes the flag's lifetime strictly bounded: it can only be
-     * true between the beginning of {@code renderSky} and the end of the level pass.
+     * Clears the render-stage flags at the top of every level pass. A mod that cancels {@code renderSky} at HEAD skips
+     * the end hook, and a stuck sky flag would make everything after it (even the underwater overlay) read as sky.
      */
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void blib$resetRenderStagesForFrame(
@@ -59,25 +48,16 @@ public abstract class MixinLevelRenderer_SkyStage {
         BLibBlockEntityStage.end();
         BLibGbufferUniforms.forceAuxWritesOffForFrame();
 
-        // ⭐ A SHADER PACK CAN BE SWITCHED ON OR OFF AT ANY MOMENT, AND NOTHING ELSE NOTICES. Whether the auxiliary
-        // attachments belong on the main target was decided once, at framebuffer creation; this is the only place that
-        // re-asks the question. Steady state is one boolean compare.
+        // A shader pack can be switched on or off at any moment. Whether the auxiliary attachments belong on the main
+        // target is decided at framebuffer creation; this is the only place that re-checks it. Steady state is one
+        // boolean compare.
         BLibMainTargetMRT.reconcileForShaderPackState();
     }
 
     /**
-     * ⚠⚠ AND CLOSED AGAIN AT THE END OF THE LEVEL PASS. Classification is only ever WRITTEN during the level pass —
-     * terrain, entities, particles, sky. Everything after it (overlays, the hand, and any third-party post-processing
-     * hooked into {@code GameRenderer.render}) has no business writing to the auxiliary attachments, yet the colour
-     * mask would sit wherever the frame's last patched draw left it, which is ENABLED.
-     * <p>
-     * ⭐⭐ THAT MATTERS BECAUSE {@code toggleAuxColorMask} ONLY RUNS FROM {@code ShaderInstance.apply()}. A mod rendering
-     * with its own GL programs — Polytone's post shaders, GPU particles and shadow pass all do — never goes through it,
-     * so BLib never gets the chance to close the mask before those draws. Whatever they leave in attachments 1-6 is
-     * undefined, and undefined data that survives into the next frame is what smears classification across the view as
-     * the camera turns.
-     * <p>
-     * Closing here bounds the writable window to exactly the pass that has a reason to write. Six GL calls.
+     * Closes auxiliary writes at the end of the level pass. {@code toggleAuxColorMask} only runs from
+     * {@code ShaderInstance.apply()}, so a mod drawing with its own GL programs would otherwise leave the mask open and
+     * smear classification into the next frame.
      */
     @Inject(method = "renderLevel", at = @At("RETURN"))
     private void blib$closeAuxWritesAfterLevelPass(

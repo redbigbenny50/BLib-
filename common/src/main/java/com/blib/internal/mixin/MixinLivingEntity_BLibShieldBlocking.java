@@ -13,37 +13,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.blib.api.common.shield.v1.BLibShieldItem;
 
 /**
- * Drives BLib's shield blocking pipeline for items implementing {@link BLibShieldItem}. Two injections:
- * <ol>
- * <li>{@code isDamageSourceBlocked} returns {@code false} when the user is using a {@code BLibShieldItem}, so vanilla's
- * shield damage path (durability damage, {@code blockUsingShield} knockback, {@code hurtCurrentlyUsedShield}) does not
- * fire — BLib handles everything itself.</li>
- * <li>{@code hurt} runs at HEAD with cancellable=true. After cone check + {@link BLibShieldItem#onBlocked}:
- * <ul>
- * <li>Full block (reduction == 1) cancels {@code hurt} entirely with a {@code false} return so vanilla skips its damage
- * broadcast — that's the broadcast that drives the red-flash and screen-shake feedback. Cancelling avoids both,
- * matching vanilla shield behavior.</li>
- * <li>Partial reduction recursively re-enters {@code hurt} with the reduced amount, guarded by a reentrancy flag so we
- * don't loop. Vanilla flow then handles the leftover damage as a normal hit (red flash, knockback, etc.) — the player
- * still took some damage, so seeing some feedback is correct.</li>
- * </ul>
- * </li>
- * </ol>
- * <p>
- * On disable, the mixin both calls {@code Player.getCooldowns().addCooldown} (which {@code ServerItemCooldowns}
- * propagates to the client to drive the cooldown overlay sweep) and broadcasts entity event 30, the same cue vanilla
- * {@code Player.disableShield} fires for the disabled-shield sound effect.
- * <p>
- * Server-side only — guard at top of the inject mirrors the {@code isClientSide} guard early in vanilla {@code hurt}.
+ * BLib shield blocking for {@link BLibShieldItem}. {@code isDamageSourceBlocked} returns false so vanilla's shield path
+ * never fires. {@code hurt} at HEAD, after the cone check and {@link BLibShieldItem#onBlocked}: a full block cancels
+ * the hit (no red flash or shake); a partial block re-enters {@code hurt} with the reduced amount, guarded against
+ * recursion. Disabling adds an item cooldown and sends entity event 30 for the sound. Server side only.
  */
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity_BLibShieldBlocking {
 
     /**
-     * Re-entrancy guard. Server-thread single-threaded, so a static flag is safe — no per-instance state needed. When
-     * the partial-reduction branch recursively calls {@code self.hurt(source, reducedAmount)}, the inject fires again
-     * on the recursive entry; this flag short-circuits it so vanilla flow proceeds with the reduced amount instead of
-     * looping.
+     * Re-entrancy guard. Only touched on the server thread, so a static flag is safe. When the partial-reduction branch
+     * recursively calls {@code self.hurt(source, reducedAmount)}, the inject fires again on the recursive entry; this
+     * flag short-circuits it so vanilla flow proceeds with the reduced amount instead of looping.
      */
     private static boolean blib$reentrant = false;
 

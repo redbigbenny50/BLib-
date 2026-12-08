@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Nov 30 - one module on the settings screen (ALIEN, HUMAN, PREDATOR, BLIB).
+ * One module on the settings screen (ALIEN, HUMAN, PREDATOR, BLIB).
  * <p>
  * The sections are built the first time they are needed rather than at registration, because some (mob stats) list
  * entity types, which only exist once every mod has registered them.

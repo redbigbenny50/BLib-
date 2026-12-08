@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.Unique;
 import com.blib.api.common.block.v1.facade.ExternalFacadeCovers;
 import com.blib.internal.facade.ExternalFacadeCoverLevel;
 
-/** Dec 1 - each level holds its facade covers on other mods' pipes, so finding them is a field read. */
+/** Each level holds its facade covers on other mods' pipes, so finding them is a field read. */
 @Mixin(Level.class)
 public abstract class MixinLevel_ExternalFacadeCovers implements ExternalFacadeCoverLevel {
 

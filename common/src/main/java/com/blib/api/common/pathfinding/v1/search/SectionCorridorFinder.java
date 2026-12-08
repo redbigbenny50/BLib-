@@ -122,7 +122,7 @@ public final class SectionCorridorFinder {
                 bestEntry = current;
             }
 
-            // Goal check: reached the goal section (any region — block A* handles final routing).
+            // Goal check: reached the goal section (any region; block A* handles final routing).
             if (packSectionKey(current.x(), current.y(), current.z()) == goalSectionKey) {
                 bestEntry = current;
                 break;

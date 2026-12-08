@@ -1,16 +1,8 @@
 package com.blib.api.common.pathfinding.v1.evaluator;
 
 /**
- * How far a mob can leap across a gap, for the pathfinder's leap move.
- * <p>
- * Oct 18 - the pathfinder had no horizontal jump at all: its moves are walk, step up, step down, drop, crawl, swim and
- * break, so a ledge across a gap was simply unreachable and the search settled for a partial path to the nearest point
- * - the foot of the cliff. A leap move crosses {@code 2..standingGap} blocks of gap from a standstill, or up to
- * {@code runningGap} with a straight run-up of at least one block, landing up to {@link #maxRise} higher or as far down
- * as the mob may fall.
- * <p>
- * Opt-in per mob: {@link #DISABLED} (the default) adds no move at all, so a mob that never sets this paths exactly as
- * before.
+ * How far a mob can leap across a gap, for the pathfinder's leap move. {@link #DISABLED} (the default) adds no move. A
+ * leap crosses up to {@code standingGap} blocks from a standstill, or {@code runningGap} with a one-block run-up.
  *
  * @param standingGap the widest gap, in blocks, leapt from a standstill; 0 or less disables leaping
  * @param runningGap  the widest gap leapt with a run-up; never less than {@code standingGap}

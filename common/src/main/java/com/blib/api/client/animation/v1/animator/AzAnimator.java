@@ -65,7 +65,7 @@ public abstract class AzAnimator<K, T> {
 
     private AzAnimationContext<T> currentContext;
 
-    /** AzureLib 3.2.3 (ported Oct 31) - procedural pose modifiers, registered once on first use. */
+    /** Procedural pose modifiers, registered once on first use. */
     private final AzPoseModifierRegistry<T> poseModifiers = new AzPoseModifierRegistry<>();
 
     private boolean poseModifiersRegistered;
@@ -87,7 +87,7 @@ public abstract class AzAnimator<K, T> {
 
     private float molangPartialTicks;
 
-    /** AzureLib 3.1.22: set by the first {@link #animate} call, which runs {@link #onFirstAnimate} once. */
+    /** Set by the first {@link #animate} call, which runs {@link #onFirstAnimate} once. */
     private boolean hasAnimated;
 
     private final DoubleSupplier lifetimeSupplier = () -> molangAnimTime / 20d;
@@ -149,9 +149,8 @@ public abstract class AzAnimator<K, T> {
     }
 
     /**
-     * AzureLib 3.2.3 (ported Oct 31) - the context this animator keeps for {@code key}, without creating one or
-     * changing the current context. Molang's arrow operator uses it to read another animatable's {@code variable.*}
-     * values.
+     * The context this animator keeps for {@code key}, without creating one or changing the current context. Molang's
+     * arrow operator uses it to read another animatable's {@code variable.*} values.
      *
      * @return the context, or {@code null} if this animator has never animated {@code key}
      */
@@ -169,9 +168,9 @@ public abstract class AzAnimator<K, T> {
     }
 
     /**
-     * AzureLib 3.1.22 (ported Oct 17) - {@link #getOrCreateContext(Object)} that also binds the animatable to the
-     * context, so anything that runs before the first {@link #animate} call (queued commands replayed when the animator
-     * is created, {@link #onFirstAnimate}) sees a non-null {@link AzAnimationContext#animatable()}.
+     * {@link #getOrCreateContext(Object)} that also binds the animatable to the context, so anything that runs before
+     * the first {@link #animate} call (queued commands replayed when the animator is created, {@link #onFirstAnimate})
+     * sees a non-null {@link AzAnimationContext#animatable()}.
      */
     public AzAnimationContext<T> getOrCreateContext(K uuid, T animatable) {
         var ctx = getOrCreateContext(uuid);
@@ -186,12 +185,11 @@ public abstract class AzAnimator<K, T> {
     public void animate(T animatable, float partialTicks, boolean updateTimer) {
         AzProfiler.begin(AzProfileStage.ANIMATE, animatable);
 
-        // AzureLib 3.2.2 (ported Oct 31) - Molang variable.* reads and writes go to this animatable's own scope while
-        // it
-        // animates, so two entities playing the same clip never share a v.* value.
+        // Molang variable.* reads and writes go to this animatable's own scope while it animates, so two entities
+        // playing the same clip never share a v.* value.
         var previousScope = MolangScope.setCurrent(this.currentContext.molangScope());
 
-        // ⚠ Kept INSIDE animate (not split into a helper): avp_human's cryo pose mixin redirects the
+        // Keep this body inside animate (don't split it into a helper): avp_human's cryo pose mixin redirects the
         // setCustomAnimations call by its location in this method.
         try {
             this.currentContext.setAnimatable(animatable);
@@ -203,7 +201,7 @@ public abstract class AzAnimator<K, T> {
                 timer.tick();
             }
 
-            // AzureLib 3.2.3 (ported Oct 31) - take last frame's procedural offsets back out before anything reads or
+            // Take last frame's procedural offsets back out before anything reads or
             // animates the bones.
             AzPoseLayer<T> poseLayer = this.currentContext.poseLayer();
             var posing = poseModifiersSuspended == 0;
@@ -252,7 +250,7 @@ public abstract class AzAnimator<K, T> {
             }
         } finally {
             MolangScope.setCurrent(previousScope);
-            // Oct 31 - the shared query context must not keep this animatable (and its level) alive after the pass.
+            // The shared query context must not keep this animatable (and its level) alive after the pass.
             com.blib.internal.client.animation.molang.AzMolangQueryContext.INSTANCE.release();
         }
 
@@ -314,17 +312,8 @@ public abstract class AzAnimator<K, T> {
     public void setCustomAnimations(T animatable, float partialTicks) {}
 
     /**
-     * AzureLib 3.2.3 (ported Oct 31) - registers this animator's procedural pose modifiers. Called once, before the
-     * first {@link #animate}. Modifiers run every frame after the tracks, the bone reset pass and
-     * {@link #setCustomAnimations}, in priority order, and their writes are undone before the next frame's tracks run.
-     *
-     * <pre>{@code
-     *
-     * protected void registerPoseModifiers(AzPoseModifierRegistry<MyEntity> modifiers) {
-     *     modifiers.add("look", AzPoseModifiers.headLook("neck", "head"));
-     *     modifiers.add("tail", AzPoseModifiers.spring("tail")).priority(100);
-     * }
-     * }</pre>
+     * Registers procedural pose modifiers. Called once before the first {@link #animate}; modifiers run every frame
+     * after the tracks and {@link #setCustomAnimations}, in priority order, and their writes are undone each frame.
      *
      * @param modifiers the registry to add to
      * @see AzPoseModifiers
@@ -333,10 +322,10 @@ public abstract class AzAnimator<K, T> {
     protected void registerPoseModifiers(AzPoseModifierRegistry<T> modifiers) {}
 
     /**
-     * Oct 31 - turns the pose modifier pass off for the length of {@code pass}. A render layer that swaps a different
-     * model into the bone cache and animates it again ({@code AzRenderLayer#reRenderWithBakedModel}) must not run the
-     * modifiers on that model: the pose layer would re-bind to it, drop every modifier's state (spring tails would
-     * reset each frame) and stop restoring the main model's bones. The swapped-in model gets the tracks' pose only.
+     * Turns the pose modifier pass off for the length of {@code pass}. A render layer that swaps a different model into
+     * the bone cache and animates it again ({@code AzRenderLayer#reRenderWithBakedModel}) must not run the modifiers on
+     * that model: the pose layer would re-bind to it, drop every modifier's state (spring tails would reset each frame)
+     * and stop restoring the main model's bones. The swapped-in model gets the tracks' pose only.
      *
      * @param pass the work to run with pose modifiers off
      */
@@ -351,7 +340,7 @@ public abstract class AzAnimator<K, T> {
     }
 
     /**
-     * AzureLib 3.2.3 (ported Oct 31) - runs {@code action} for every animator linked to the current animatable (see
+     * Runs {@code action} for every animator linked to the current animatable (see
      * {@link AzAnimationContext#linkedAnimators()}). Animation commands use it to reach animated overlay layers.
      *
      * @param action what to do with each linked animator
@@ -407,7 +396,7 @@ public abstract class AzAnimator<K, T> {
     }
 
     /**
-     * Get the baked animation object used for rendering from the given resource path
+     * The baked animation {@code name} from this animatable's animation file, or {@code null} if it is missing.
      */
     public @Nullable AzBakedAnimation getAnimation(T animatable, String name) {
         var location = getAnimationLocation(animatable);
@@ -434,14 +423,8 @@ public abstract class AzAnimator<K, T> {
     }
 
     /**
-     * AzureLib 3.1.22 (ported Oct 17) - called once, on this animator's first {@link #animate} call, right before its
-     * tracks update for the first time. Commands dispatched here (e.g. {@code MY_COMMAND.dispatchForEntity(entity)})
-     * apply on that same frame, so the animatable never renders a frame without an animation.
-     * <p>
-     * This is the place to start a spawn or initial animation. Prefer it over keying off {@code tickCount == 0}: a
-     * freshly spawned entity is not guaranteed to render before its first client tick. It runs again if the animator is
-     * replaced, e.g. when the model changes on a resource reload.
-     * </p>
+     * Called once, just before the first track update. Commands dispatched here apply that same frame, so start spawn
+     * animations here rather than on {@code tickCount == 0}. Runs again if the animator is replaced.
      *
      * @param animatable the animatable being animated for the first time
      */

@@ -145,18 +145,12 @@ public class AzPlayBehaviors {
         var track = context.animationTrack();
         var queue = track.animationQueue();
 
-        // ⚠⚠ THE RUNNING CLIP IS STILL AT THE HEAD OF THE QUEUE. The play state starts an animation with
-        // peek(), not next(), so the current animation stays queued for its whole run. Taking next() here
-        // without this check handed the finished clip straight back as "the next one" — every one-shot
-        // played TWICE before anything queued behind it got a turn ([stated] "it looks like it closes
-        // twice"). Drop it first, then look for a successor.
+        // The running clip is still at the head of the queue: the play state starts clips with peek(), not
+        // next(). Drop it first, or next() hands the finished clip back and every one-shot plays twice.
         if (queue.peek() == track.currentAnimation()) {
             queue.next();
         }
 
-        // ⚠ The one-frame "draw the final frame first" hold that briefly lived here was chasing a symptom of
-        // AzAnimationPlayState executing a captured local after this handoff (fixed there). With the play state
-        // re-reading the current clip, the successor starts cleanly on the frame the one-shot finishes.
         var next = queue.next();
 
         if (DEBUG) {
@@ -173,13 +167,10 @@ public class AzPlayBehaviors {
             return;
         }
 
-        // ⚠⚠ HAND OFF INSIDE PLAY — DO NOT PASS THROUGH THE TRANSITION STATE. With a transition length of 0 the
-        // TRANSITION state's first update only switches back to PLAY and returns WITHOUT executing any
-        // keyframes; the bone cache has already re-applied every bone's rest snapshot for that frame, so the
-        // model shows its rest pose for exactly one frame between the one-shot and the loop ("the door snaps
-        // open for one frame then closes again, the arm goes back and forth"). Setting the successor here and
-        // resetting the timer keeps the track in PLAY: the executor that runs right after this call plays the
-        // successor from tick 0, and there is never a frame nothing writes.
+        // Hand off inside PLAY rather than through the transition state. With a transition length of 0 the
+        // transition state's first update runs no keyframes, so the model would show its rest pose for one frame
+        // between the one-shot and its successor. Staying in PLAY, the executor that runs next plays the
+        // successor from tick 0.
         track.setCurrentAnimation(next);
         track.trackTimer().reset();
         track.keyframeManager().keyframeCallbackHandler().reset();

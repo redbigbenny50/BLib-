@@ -9,15 +9,8 @@ import com.blib.api.client.animation.v1.command.play_behavior.AzPlayBehaviors;
 import com.blib.mod.BLib;
 
 /**
- * Server-side entry point for playing an item animation on every client that can see the holder.
- * <h2>⚠ THE GAP THIS FILLS</h2> AzureLib's own example drives an item's idle loop from {@code Item.inventoryTick}
- * server-side via {@code AzCommand.create(...).sendForItem(entity, stack)}. BLib 0.3.10 carries no equivalent — its
- * {@code AzCommand} dispatches only LOCALLY, against an animator cached on the ItemStack. Because that cache is keyed
- * on the stack and the renderer receives a different stack object each frame, a locally dispatched loop is discarded
- * before it can play: measured as a new animator instance every single frame, with nothing ever playing.
- * <h2>⚠ Self-contained on purpose</h2> This class, the payload beside it and the client handler are the whole feature.
- * Two registration lines in {@code BLibPacketDirections} and the client handler registry are the only edits outside
- * this package, so the whole thing lifts out cleanly if it misbehaves.
+ * Server-side entry point for playing an item animation on every client that can see the holder. {@code AzCommand} only
+ * dispatches locally, and a locally dispatched loop is lost because the renderer gets a new stack each frame.
  */
 public final class BLibItemAnimationSync {
 
@@ -28,8 +21,8 @@ public final class BLibItemAnimationSync {
     /**
      * Plays an animation on the item in the given hand, on every client tracking the holder.
      * <p>
-     * ⚠ Sent to TRACKING players AND the holder. Tracking alone omits the holder in single-player and in first-person,
-     * which is the one view that matters most for a held item.
+     * Sent to tracking players and the holder: tracking alone omits the holder, whose first-person view matters most
+     * for a held item.
      */
     public static void play(
         Entity holder,
@@ -42,9 +35,9 @@ public final class BLibItemAnimationSync {
     }
 
     /**
-     * Plays a clip with an explicit behaviour on every tracking client and the holder — the way to sync a HELD clip (a
-     * wrist door that stays open until something closes it), which is neither a loop nor a one-shot. ⚠ The behaviour
-     * crosses the wire by registry name; one registered only on one side resolves to PLAY_ONCE on the other.
+     * Plays a clip with an explicit behaviour on every tracking client and the holder; the way to sync a held clip (a
+     * wrist door that stays open until something closes it), which is neither a loop nor a one-shot. The behaviour
+     * crosses the wire by registry name; one registered on only one side resolves to PLAY_ONCE on the other.
      */
     public static void play(
         Entity holder,

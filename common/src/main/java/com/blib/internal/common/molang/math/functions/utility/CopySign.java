@@ -4,7 +4,7 @@ import com.blib.internal.common.molang.math.IValue;
 import com.blib.internal.common.molang.math.functions.Function;
 
 /**
- * Copy sign function Returns a value with the magnitude of A and the sign of B
+ * {@code copy_sign(a, b)}: the magnitude of {@code a} with the sign of {@code b}.
  */
 public class CopySign extends Function {
 

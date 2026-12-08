@@ -10,20 +10,9 @@ import com.blib.mod.common.gameplay.block.entity.TickingLightBlockEntity;
 import com.blib.mod.common.registry.init.BLibBlocks;
 
 /**
- * A short-lived light where something flashes - a muzzle flash, for one.
- * <p>
- * Dec 1 - 🚨 THIS WAS THE GUN STUTTER. [tester] "i keep having these stutters like crazy whenever im shooting a gun".
- * Every shot set a fresh light-15 block at the shooter and the block took itself away five ticks later, and a shot on a
- * spot that was still lit did not keep it lit - so a full-auto gun switched a 15-block light on and off several times a
- * second. Each switch is a full light recalculation on the server, a block update with its neighbour updates, a new
- * block entity, and on every client nearby a re-mesh of the chunk sections around the shooter. Marines did it too.
- * [stated] the guns "should not cause issues at all regardless of the settings". So now:
- * <ul>
- * <li>a light already burning nearby is KEPT LIT for another few ticks instead of a new one being set, so holding the
- * trigger switches the light on once and off once, not once per round;</li>
- * <li>where it is already bright (daylight, a lit room) no light is set at all - it could not be seen;</li>
- * <li>it is set and taken away without neighbour updates (nothing around a muzzle flash needs to hear about it).</li>
- * </ul>
+ * A short-lived light at a flash, such as a muzzle flash. Each toggle costs a light update, block update and chunk
+ * re-mesh, so a light already burning nearby is extended instead, none is placed where it is already bright, and lights
+ * change without neighbour updates.
  */
 public class DynamicBlockLighting {
 

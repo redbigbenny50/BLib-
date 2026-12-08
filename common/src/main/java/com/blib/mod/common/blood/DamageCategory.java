@@ -12,7 +12,7 @@ import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.TridentItem;
 
 /**
- * Nov 26 - how a blow was dealt, which decides the shape of the spray. After Cruor's (raiiiden, used with permission):
+ * How a blow was dealt, which decides the shape of the spray. Modelled on Cruor (by raiiiden, used with permission):
  * fire, drowning, magic, starving, suffocating and the like draw no blood at all.
  */
 public enum DamageCategory {

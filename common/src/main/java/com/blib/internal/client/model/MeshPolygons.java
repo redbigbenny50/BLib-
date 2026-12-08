@@ -7,13 +7,9 @@ import java.util.Arrays;
 import java.util.HashMap;
 
 /**
- * Turns Bedrock {@link PolyMesh} data into flat, render-ready quad arrays.
- * <p>
- * Entity render types draw quads, so every polygon becomes one or more quads: a quad stays as-is, a triangle repeats
- * its last corner, and anything larger is fanned into triangles first. Positions are converted from Bedrock space
- * (pixels, X mirrored) to model space (blocks), normals are mirrored to match, and UVs are normalized to 0-1. Corner
- * order is preserved, which after un-mirroring is the counter-clockwise order Blockbench draws.
- * </p>
+ * Turns Bedrock {@link PolyMesh} data into render-ready quads: triangles repeat their last corner, larger polygons are
+ * ear-clipped. Positions go from Bedrock pixels (X mirrored) to model-space blocks; UVs are normalized to 0-1.
+ * Immutable and shared; per-frame code should use the indexed getters, which don't allocate.
  *
  * @param quadCount       number of quads
  * @param positions       unique positions in model space, {@code xyz} per position
@@ -21,11 +17,6 @@ import java.util.HashMap;
  * @param cornerNormals   normal of each quad corner, {@code xyz} per corner
  * @param cornerUvs       UV of each quad corner, {@code uv} per corner
  * @param uvBounds        UV bounds of each quad ({@code minU, minV, maxU, maxV}), for quad filters
- *                        <p>
- *                        Instances are immutable and shared between copies of a model. The arrays are copied on
- *                        construction and the array accessors return copies; per-frame code should use the indexed
- *                        getters ({@link #position}, {@link #cornerPosition}, ...), which don't allocate.
- *                        </p>
  */
 public record MeshPolygons(
     int quadCount,
@@ -215,13 +206,8 @@ public record MeshPolygons(
     }
 
     /**
-     * Splits a polygon into quads, as indices into its corners.
-     * <p>
-     * The GPU draws a quad as triangles {@code (0, 1, 2)} and {@code (2, 3, 0)}, splitting it along the 0-2 diagonal.
-     * For a concave quad that diagonal lies outside the face when the reflex corner is 1 or 3, so those quads are
-     * rotated to split along 1-3 instead. Larger polygons are ear-clipped into triangles (each a quad with its last
-     * corner repeated), which stays inside concave outlines where a fan would not.
-     * </p>
+     * Splits a polygon into quads (as corner indices). Concave quads with the reflex corner at 1 or 3 are rotated so
+     * the GPU's 0-2 diagonal stays inside the face; larger polygons are ear-clipped rather than fanned.
      */
     static int[][] quadsFor(float[] positions, int[][] polygon, float[] normal) {
         int corners = polygon.length;

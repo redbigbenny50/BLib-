@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Constant class This class simply returns supplied in the constructor value
+ * A fixed number in an expression tree.
  * <p>
  * Parsers should create constants through {@link #of(double)}, which shares one instance per value. Animation files
  * repeat the same few numbers (0, 1, 90, ...) across thousands of keyframes, so this keeps one object per distinct

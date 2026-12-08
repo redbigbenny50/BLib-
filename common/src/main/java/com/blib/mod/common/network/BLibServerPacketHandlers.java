@@ -20,7 +20,7 @@ public class BLibServerPacketHandlers {
     private static final BLibNetworkRegistry REGISTRY = BLib.MOD.registries().createNetworkRegistry();
 
     public static void initialize() {
-        // Nov 30 - the settings screen (/avp <module> settings).
+        // The settings screen (/avp <module> settings).
         REGISTRY.registerPacketHandler(
             new NetworkHandler.FromClient<>(
                 com.blib.mod.common.network.packet.C2SSettingsPayload.TYPE,
@@ -57,8 +57,8 @@ public class BLibServerPacketHandlers {
             )
         );
 
-        // ⚠ ADDED with the animation_sync package. This line and the packet direction are the only edits
-        // outside com.blib.mod.common.animation_sync, so the feature lifts out cleanly.
+        // Networked item animation. This line and the packet direction are its only hooks outside
+        // com.blib.mod.common.animation_sync, so the feature lifts out cleanly.
         REGISTRY.registerPacketHandler(
             new NetworkHandler.FromServer<>(
                 S2CItemAnimationPayload.TYPE,
@@ -109,7 +109,7 @@ public class BLibServerPacketHandlers {
             )
         );
 
-        // Nov 28 - the server's limb hitbox data files (solid / platform limbs, and the real tags in F3+B).
+        // The server's limb hitbox data files (solid / platform limbs, and the real tags in F3+B).
         REGISTRY.registerPacketHandler(
             new NetworkHandler.FromServer<>(
                 com.blib.mod.common.network.packet.S2CLimbHitboxSettingsSyncPayload.TYPE,
@@ -120,7 +120,7 @@ public class BLibServerPacketHandlers {
             )
         );
 
-        // Dec 1 - facade covers on other mods' pipes.
+        // Facade covers on other mods' pipes.
         REGISTRY.registerPacketHandler(
             new NetworkHandler.FromServer<>(
                 com.blib.mod.common.network.packet.S2CExternalFacadeCoversPayload.TYPE,
@@ -129,7 +129,7 @@ public class BLibServerPacketHandlers {
             )
         );
 
-        // Nov 26 - advanced blood. The handlers only touch client classes when they run, which is only on a client.
+        // Advanced blood. The handlers only touch client classes when they run, which is only on a client.
         REGISTRY.registerPacketHandler(
             new NetworkHandler.FromServer<>(
                 com.blib.mod.common.network.packet.S2CBloodTypesSyncPayload.TYPE,

@@ -19,8 +19,8 @@ public class AzAnimationTrackStateMachine<T> extends StateMachine<AzAnimationTra
 
     /**
      * Legal transitions out of each kind. Cross-kind transitions outside this graph are
-     * {@link AzTransitionResult.Rejected}; same-kind transitions outside this graph (e.g. STOP → STOP) are
-     * {@link AzTransitionResult.AlreadyInState}. The single legal self-transition is TRANSITION → TRANSITION, which
+     * {@link AzTransitionResult.Rejected}; same-kind transitions outside this graph (e.g. STOP to STOP) are
+     * {@link AzTransitionResult.AlreadyInState}. The single legal self-transition is TRANSITION to TRANSITION, which
      * re-enters the transition state to take a fresh bone snapshot when re-targeting mid-flight.
      */
     private static final Map<AzAnimationStateKind, EnumSet<AzAnimationStateKind>> LEGAL = Map.of(
@@ -103,7 +103,7 @@ public class AzAnimationTrackStateMachine<T> extends StateMachine<AzAnimationTra
 
     /**
      * Routes raw {@code setState} calls through the same legality check as the named transition methods. The result is
-     * discarded — direct callers who care about the outcome should use {@link #pause()}, {@link #play()},
+     * discarded; direct callers who care about the outcome should use {@link #pause()}, {@link #play()},
      * {@link #transition()}, or {@link #stop()}.
      */
     @Override

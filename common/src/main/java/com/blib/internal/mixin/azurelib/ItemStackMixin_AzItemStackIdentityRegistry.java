@@ -4,10 +4,9 @@ import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 
 /**
- * 🚨 Oct 29: this used to stamp a RANDOM animation id ({@code AZ_ID}) on every new stack of an identity item, the
- * moment the stack was constructed - so no two stacks were ever equal (no stacking, one storage entry per weapon). Ids
- * are now handed out only while an item is equipped and removed when it is not - see
- * {@link com.blib.internal.common.util.AzItemIdentity}. The class stays (empty) so the mixin config is unchanged.
+ * Intentionally empty. Identity items must not get an animation id ({@code AZ_ID}) when a stack is constructed, or no
+ * two stacks would ever be equal; ids are handed out only while an item is equipped - see
+ * {@link com.blib.internal.common.util.AzItemIdentity}. The class stays so the mixin config is unchanged.
  */
 @Mixin(ItemStack.class)
 public class ItemStackMixin_AzItemStackIdentityRegistry {}

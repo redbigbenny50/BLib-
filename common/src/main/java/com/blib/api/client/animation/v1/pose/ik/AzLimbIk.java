@@ -7,45 +7,10 @@ import org.joml.Vector3fc;
 import com.blib.api.client.animation.v1.pose.AzBoneChain;
 
 /**
- * Nov 20 - A LIMB THAT KEEPS ITS SHAPE: IK for an arm or a leg of any number of segments, made for planted feet
- * (AzPlantedFeet).
- * <p>
- * <b>Why not CCD.</b> [tester clips, Nov 15: "the procedural climbing ... its wonky"] Planted feet solved every limb
- * with {@link AzIkSolvers#ccd}, which turns each bone in turn to point the tip at its target and knows nothing about
- * what a leg looks like. Measured on the drone's three-part leg with the foot held still on flat ground while the walk
- * clip played on: the knee and the hock wandered 0.4 to 0.7 of a block, and both joints opened to 172-180 degrees - a
- * straight pole. The same foot solved here: 0.03 to 0.10 (the hip's own bob is 0.09), joints between 106 and 142.
- * </p>
- * <p>
- * <b>How it works.</b> The limb starts from the shape the MODEL gives it - every bending joint at its bind rotation -
- * hung from wherever the playing clip has put the hip or shoulder. Then:
- * </p>
- * <ol>
- * <li>Every bending joint is opened or closed by the same share of the way to straight (or to folded), until the limb
- * is exactly as long as the distance from its root to the target. A knee and a hock therefore share the bend, and each
- * keeps bending the way the model bends it.</li>
- * <li>The root bone is turned so the tip lies on the target.</li>
- * <li>The limb is rolled about the root-to-target line so its first bending joint lies toward a pole point - where the
- * caller says the knee or elbow belongs.</li>
- * </ol>
- * <p>
- * The answer depends only on the root's position, the target and the pole, so a limb whose foot is held still stays
- * still however the clip swings the bones it replaces.
- * </p>
- * <p>
- * <b>Never a pole.</b> A joint is opened at most {@link #MAX_STRAIGHTEN} of the way from its bind angle to straight. A
- * target further off than that is pointed at, not reached - see {@link #maxReach()}, which callers use to let go of a
- * foothold before the limb would have to stretch to it.
- * </p>
- * <p>
- * <b>A bending joint</b> is one with a real segment on both sides. A bone whose pivot sits on its parent's (the drone's
- * shoulder and bicep, 0.009 of a block apart) is carried rigidly, at the clip's rotation.
- * </p>
- * <p>
- * Use: once per chain, {@link #of}; every frame, load the chain with the clip's rotations, {@link #prepare}, then
- * {@link #solve}. The chain may be longer than the limb (an end bone - a hand or a foot - after the last limb bone);
- * {@link #orient} sets such a bone's attitude.
- * </p>
+ * Shape-keeping IK for a limb of any number of segments, used by planted feet. Unlike {@link AzIkSolvers#ccd} it bends
+ * every joint by the same share from its bind angle, turns the root onto the target and rolls toward a pole, so a held
+ * foot stays still and the leg never straightens into a pole (see {@link #MAX_STRAIGHTEN}, {@link #maxReach()}). Per
+ * frame: load the clip's rotations, {@link #prepare}, then {@link #solve}; {@link #orient} sets an end bone.
  */
 public final class AzLimbIk {
 

@@ -21,25 +21,9 @@ import com.blib.api.common.dismemberment.v1.hitbox.LimbHitboxSettings;
 import com.blib.api.common.dismemberment.v1.hitbox.LimbHitboxSettingsRegistry;
 
 /**
- * Server-side data-pack reload listener for {@code data/<namespace>/blib_hitboxes/<model>.json}.
- * <p>
- * The file id ({@code <namespace>:<model>}) is the model the settings apply to, the same id a {@code GeoHitboxProfile}
- * is loaded under. Shape:
- * </p>
- *
- * <pre>
- * {
- *   "replace": false,
- *   "limbs": {
- *     "head":     { "damage_multiplier": 2.0, "padding": 0.08, "tags": ["weak_point"] },
- *     "left_arm": { "sever_damage": 25.0 }
- *   }
- * }
- * </pre>
- * <p>
- * Packs stack: a later pack's entries are added to (or override) an earlier pack's, unless it sets
- * {@code "replace": true}. A broken file is logged and skipped; it never stops the rest from loading.
- * </p>
+ * Reload listener for {@code data/<namespace>/blib_hitboxes/<model>.json}: per-limb settings under {@code "limbs"} for
+ * the model with the same id. Later packs add to or override earlier ones unless they set {@code "replace": true}.
+ * Broken files are logged and skipped.
  */
 public final class LimbHitboxSettingsLoader extends SimplePreparableReloadListener<Map<ResourceLocation, Map<String, LimbHitboxSettings>>> {
 

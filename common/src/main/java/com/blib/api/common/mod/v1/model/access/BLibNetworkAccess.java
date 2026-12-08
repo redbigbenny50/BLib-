@@ -24,10 +24,10 @@ public class BLibNetworkAccess {
     }
 
     /**
-     * Send a client → server packet. Returns {@link Result#ok} on success, or {@link Result#err} with a
+     * Send a client-to-server packet. Returns {@link Result#ok} on success, or {@link Result#err} with a
      * {@link BLibSendError} variant explaining why the send was skipped — currently {@link BLibSendError.NotConnected}
      * when no server is reachable (e.g. engine workspace open from the title screen pre-world-load). Discarding the
-     * return is supported and was the original void-API behavior.
+     * return value is fine.
      */
     public Result<Void, BLibSendError> sendToServer(CustomPacketPayload customPacketPayload) {
         return BLibInternalClientServices.CLIENT_NETWORKING.sendToServer(customPacketPayload);

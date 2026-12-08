@@ -31,8 +31,8 @@ import com.blib.api.common.pathfinding.v1.path.BLibPath;
 public final class NeoMoveToPosAction {
 
     /** The in-flight path search for this actor, so the server thread never has to wait on it. */
-    // ⚠ Result is FULLY QUALIFIED here on purpose: this class declares its own nested `Result` enum, which
-    // shadows any import of the same simple name inside the class body.
+    // Result is fully qualified on purpose: this class declares its own nested Result enum, which shadows any import
+    // of the same simple name inside the class body.
     private static final StateKey<CompletableFuture<com.just.core.functional.result.Result<BLibPath, PathNavigationFailure>>> PENDING_PATH =
         StateKey.sensed("neo_pending_path");
 
@@ -110,15 +110,10 @@ public final class NeoMoveToPosAction {
             featureControl.setDebugCaptureEnabled(PathDebugUtil.hasDebugWatchers(actor));
 
             if (!navigatorState.isNavigating()) {
-                // 🚨🚨 NEVER BLOCK THE SERVER THREAD ON AN ASYNC PATH. This used to call .join() on the pathfinding
-                // future, so the server thread SAT AND WAITED for a search running on another thread - a Spark
-                // profile of a live server showed CompletableFuture.join() alone at 2.55% of the entire server
-                // thread, while the request that produced it cost only 0.84%. Async pathfinding that the caller
-                // blocks on is just synchronous pathfinding with extra steps.
-                //
-                // ⭐ A pending future is remembered and checked on later ticks instead. When the search runs
-                // SYNCHRONOUSLY - block-breaking paths, or async disabled - the future is already complete and this
-                // behaves exactly as before, so the common case is untouched.
+                // Never join() the path future: that makes the server thread wait on the search thread, which
+                // showed up in Spark as a larger cost than the search itself. The pending future is kept and checked
+                // on later ticks. A synchronous search (block-breaking paths, or async disabled) returns an already
+                // complete future, so it is handled on this same tick.
                 var pending = blackboard.getOrDefault(PENDING_PATH, null);
 
                 if (pending == null) {
@@ -134,8 +129,8 @@ public final class NeoMoveToPosAction {
                     blackboard.set(PENDING_PATH, pending);
                 }
 
-                // ⚠ NOT READY YET IS NOT A FAILURE. Report MOVING and look again next tick; the navigator applies
-                // the path itself the moment the search finishes.
+                // Not ready yet is not a failure. Report MOVING and look again next tick; the navigator applies the
+                // path itself the moment the search finishes.
                 if (!pending.isDone()) {
                     return Result.MOVING;
                 }

@@ -12,8 +12,15 @@ public class ByteBufStreamCodecSchema implements StreamCodecSchema<ByteBuf> {
 
     @Override
     public byte[] readBytes(ByteBuf input, int length) {
+        // The length comes off the wire. A bad or modified client could send a huge one and make the server
+        // try to allocate it before finding out the data is not there; check first and refuse the packet instead.
+        if (length < 0 || length > input.readableBytes()) {
+            throw new io.netty.handler.codec.DecoderException(
+                "Byte array length " + length + " is out of range (" + input.readableBytes() + " bytes left)"
+            );
+        }
+
         var bytes = new byte[length];
-        // Reads 'length' bytes and advances the position.
         input.readBytes(bytes);
         return bytes;
     }

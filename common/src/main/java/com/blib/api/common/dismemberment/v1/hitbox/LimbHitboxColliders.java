@@ -21,27 +21,10 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Nov 28 - limb hitboxes you can walk into and stand on. AzureLib 3.2.10's "solid and platform colliders for bone
- * hitboxes", built on BLib's own limb hitboxes instead of Azure's.
- * <h2>How a mob gets them</h2>
- * <ol>
- * <li>Add the mob to the entity type tag {@code blib:hitbox_colliders}
- * ({@code data/blib/tags/entity_type/hitbox_colliders.json}). Nothing is checked for a mob that is not in it, so every
- * mob that exists today behaves exactly as before.</li>
- * <li>Give a limb the tag {@code "solid"} or {@code "platform"} - in the mob's {@code blib_hitboxes} data file
- * ({@code "tags": ["platform"]}) or in the limb rule in code.</li>
- * </ol>
- * <ul>
- * <li><b>solid</b> - blocks movement from every side, like a block.</li>
- * <li><b>platform</b> - can be stood on and stepped up onto, but is walked through from the side and from below.</li>
- * </ul>
- * Whoever stands on either kind is carried along when the limb moves, and turned with it when it turns.
- * <h2>Where it runs</h2> Mobs are moved by the server, a player by that player's own game - so each side collides the
- * things it moves, as the game does for blocks. The hitbox data files are sent to players
- * ({@code S2CLimbHitboxSettingsSyncPayload}) so both sides agree on which limbs are solid.
- * <h2>Cost</h2> Until a tagged mob has actually been seen with a solid or platform limb, every hook here is one boolean
- * read. After that, a moving entity looks for tagged mobs within reach of its move, and a tagged mob's boxes are worked
- * out once a tick and shared by everyone who asks.
+ * Limb hitboxes you can walk into ({@code solid}) or stand on ({@code platform}), for mobs in the
+ * {@code blib:hitbox_colliders} entity tag; tag limbs in the {@code blib_hitboxes} file or the limb rule. Riders are
+ * carried and turned with the limb. Each side collides what it moves, with settings synced to clients; until such a
+ * limb is seen every hook is one boolean read.
  */
 public final class LimbHitboxColliders {
 

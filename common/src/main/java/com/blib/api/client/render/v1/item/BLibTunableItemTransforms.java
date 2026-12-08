@@ -10,18 +10,9 @@ import java.util.function.Supplier;
 import com.blib.api.client.render.v1.BLibTransform;
 
 /**
- * {@link BLibItemTransforms} variant whose {@link #get} consults {@link BLibItemTransformOverrides} before falling back
- * to the wrapped base — letting the {@code /blib transform-tune} command and the modeler inspector live-tweak
- * per-context values without restarting the game.
- * <p>
- * Two construction modes:
- * <ul>
- * <li>{@link #wrap} — wraps a fixed {@link BLibItemTransforms} snapshot. Used for Java-built configs where the base is
- * a compiled constant.</li>
- * <li>{@link #wrapDynamic} — wraps a {@link Supplier} that resolves the base every read. Used for asset-backed configs
- * where the base lives in {@code BLibItemRendererConfigs} and changes on every resource-pack reload — the supplier
- * lookup ensures reads always see the most recently loaded transforms.</li>
- * </ul>
+ * {@link BLibItemTransforms} whose {@link #get} checks {@link BLibItemTransformOverrides} first, so transforms can be
+ * tuned live. {@link #wrap} wraps a fixed snapshot; {@link #wrapDynamic} re-reads an asset-backed base on every call so
+ * resource-pack reloads show up.
  */
 public class BLibTunableItemTransforms extends BLibItemTransforms {
 

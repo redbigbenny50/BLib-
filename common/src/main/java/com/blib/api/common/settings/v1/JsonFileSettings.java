@@ -16,16 +16,9 @@ import java.util.function.Supplier;
 import com.blib.mod.BLib;
 
 /**
- * Nov 30 - settings that live in a mod's own JSON config file.
- * <p>
- * A change is written straight into the file, then the mod's own loader runs again ({@code reload}), so the file stays
- * the one place the value is kept and the mod reads it exactly as it always has. Nothing else in the file is touched:
- * comments, other blocks and their order stay as they are.
- * </p>
- * <p>
- * A path is dot separated, and a part may end in {@code [n]} for an entry of an array:
- * {@code challenge.chance_per_day}, {@code worshippers.level_up_honor[1]}, {@code elite.health}.
- * </p>
+ * Settings that live in a mod's own JSON config file. A change is written into the file and the mod's loader reruns,
+ * leaving everything else in the file untouched. Paths are dot separated, with {@code [n]} for an array entry
+ * ({@code worshippers.level_up_honor[1]}).
  */
 public final class JsonFileSettings {
 
@@ -133,15 +126,9 @@ public final class JsonFileSettings {
     // ------------------------------------------------------------------------------------------------ upgrading
 
     /**
-     * Nov 30 - [stated] "load the current players config files for avp if they exist so it can set any custom values
-     * the player changed then overwrite the file with all the new options. This way the player doesnt have to manually
-     * delete the old config."
-     * <p>
-     * Adds every key of {@code defaults} that the file is missing, at any depth, and writes the file back only if
-     * something was added. A value already in the file is never changed. {@code lists} names blocks the player owns
-     * entry by entry (a list of advancements, where a deleted entry must stay deleted): such a block is added whole
-     * when it is missing, but entries are never added inside it.
-     * </p>
+     * Adds every key of {@code defaults} the file is missing, at any depth, so old configs gain new options. Existing
+     * values are never changed. Blocks named in {@code lists} are added whole when missing but never filled entry by
+     * entry, so a deleted entry stays deleted.
      *
      * @return whether anything was added
      */

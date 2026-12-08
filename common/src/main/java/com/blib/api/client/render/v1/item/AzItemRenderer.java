@@ -54,10 +54,10 @@ public abstract class AzItemRenderer {
         @NotNull MultiBufferSource source,
         int packedLight
     ) {
-        // Oct 14 (AzureLib port) - everything below that looks up the stack's animator (provider, layers, model
-        // renderer) resolves to the animator for this display context's view.
+        // Everything below that looks up the stack's animator (provider, layers, model renderer) resolves to the
+        // animator for this display context's view.
         var previousView = com.blib.api.client.animation.v1.animator.AzItemAnimatorView.push(config.animatorView(transformType));
-        // AzureLib 3.2.3 (ported Oct 31) - lets Molang answer query.is_first_person for the item's own view.
+        // Lets Molang answer query.is_first_person for the item's own view.
         var previousDisplay = AzMolangQueryContext.INSTANCE.setItemDisplayContext(transformType);
 
         try {
@@ -83,7 +83,7 @@ public abstract class AzItemRenderer {
         @NotNull MultiBufferSource source,
         int packedLight
     ) {
-        // Oct 14 (AzureLib port) - see renderByGui.
+        // See renderByGui.
         var previousView = com.blib.api.client.animation.v1.animator.AzItemAnimatorView.push(config.animatorView(transformType));
         var previousDisplay = AzMolangQueryContext.INSTANCE.setItemDisplayContext(transformType);
 

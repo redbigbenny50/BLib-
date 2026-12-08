@@ -250,22 +250,9 @@ public class AzEasingUtil {
     }
 
     /**
-     * Resolves the effective easing type for an animation point, honoring a track-wide {@code override} where it is
-     * meaningful and falling back to the keyframe's own authored easing where it is not.
-     * <p>
-     * The nuance is data-driven easings. Stateless easings (linear, sine, quad, cubic, ...) are pure functions of the
-     * lerp fraction and are safe to force globally, so an override of that kind always wins. Data-driven easings
-     * (bezier, catmull-rom) instead read the keyframe's {@link AzKeyframe#easingArgs()} as type-specific data — bezier
-     * handle (value, time) pairs, catmull-rom neighbor control points. Forcing such a type as an override onto a
-     * keyframe authored with a <i>different</i> type causes it to misread that other type's args as its own, producing
-     * wildly incorrect transforms (e.g. bezier consuming catmull-rom's {@code [prev, next]} values as handles and
-     * flinging the bone off-screen).
-     * </p>
-     * <p>
-     * Therefore a data-driven override is only applied when the keyframe was authored with that exact type; otherwise
-     * we fall back to the keyframe's own easing, which both avoids the corruption and preserves the authored motion
-     * (e.g. a catmull-rom keyframe stays catmull-rom rather than degrading to linear).
-     * </p>
+     * Resolves the easing for an animation point. A stateless override always applies; a data-driven one (bezier,
+     * catmull-rom) only when the keyframe was authored with that same type, since it would misread another type's
+     * {@link AzKeyframe#easingArgs()}. Otherwise the keyframe's own easing is used.
      *
      * @param animationPoint The point being interpolated.
      * @param override       The track-wide easing override, or {@code null} to use the keyframe's own easing.

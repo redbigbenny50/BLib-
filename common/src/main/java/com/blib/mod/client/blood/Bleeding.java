@@ -11,13 +11,8 @@ import com.blib.api.common.blood.v1.BloodType;
 import com.blib.api.common.blood.v1.BloodTypeRegistry;
 
 /**
- * Nov 26 - wounded mobs keep bleeding for a while after each hit, leaving a trail of drops as they move; a mob below a
- * third of its health keeps bleeding slowly.
- * <p>
- * Dec 6 - a mob with arrows stuck in it bleeds from them: a slow drip from one fixed spot on its body per arrow, for as
- * long as the arrows stay in. (The pool a dying mob leaves is laid by BloodClient now, from the server's note of the
- * killing blow, so it is there again after logging back in.)
- * </p>
+ * Wounded mobs bleed a trail for a while after each hit, and slowly while below 35% health. Stuck arrows drip from
+ * fixed spots until removed. Death pools are laid by BloodClient.
  */
 final class Bleeding {
 

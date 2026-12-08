@@ -12,14 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.blib.internal.client.posteffect.BLibBlockEntityStage;
 
 /**
- * Marks the window in which a block entity is drawing. See {@link BLibBlockEntityStage}.
- * <p>
- * ⚠ The per-frame fail-safe reset lives in {@code MixinLevelRenderer_SkyStage} with the other stage flags — a
- * stuck-true flag here would misclassify every genuine entity for the rest of the frame, which is far worse than the
- * bug it fixes.
- * <p>
- * {@code require = 0}: if this ever stops matching, block entities go back to reading as entities — the current
- * cosmetic bug, not a crash.
+ * Marks the window in which a block entity is drawing. See {@link BLibBlockEntityStage}. The per-frame reset lives in
+ * {@code MixinLevelRenderer_SkyStage}. {@code require = 0}: if it stops matching, block entities just read as entities.
  */
 @Mixin(BlockEntityRenderDispatcher.class)
 public abstract class MixinBlockEntityRenderDispatcher_Stage {

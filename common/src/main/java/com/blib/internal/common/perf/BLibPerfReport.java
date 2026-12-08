@@ -19,21 +19,16 @@ import java.util.Map;
 import com.blib.internal.common.perf.BLibPerfProfiler.MobStats;
 
 /**
- * Turns one {@code /blib perf} session into the text file and the chat summary.
- * <p>
- * ⭐ THE UNITS, so numbers compare across sessions and against the Sep 1 baseline (drone 0.796 ms per tick, chicken
- * 0.034 ms): "per mob" columns are microseconds per ENTITY-tick (total time / ticks that mob type was ticked), "total"
- * columns are milliseconds per SERVER tick summed over every mob of that kind, and "% tick" is that total against the
- * measured server tick (MinecraftServer.tickServer, the work part only - never the sleep).
- * </p>
+ * Turns one {@code /blib perf} session into the text file and the chat summary. "Per mob" is microseconds per
+ * entity-tick; "total" is milliseconds per server tick across that mob type; "% tick" is against the measured server
+ * tick work (sleep excluded).
  */
 @ApiStatus.Internal
 public final class BLibPerfReport {
 
     /*
-     * ⭐ Oct 6 - [stated] "can you please just let it show you everything?" The FILE report now has no cut-offs at all:
-     * every mob type, every breakdown row, every named part inside the tick, every individual mob. Only the chat
-     * summary stays short; the file is where the answers are.
+     * The file report has no cut-offs: every mob type, breakdown row, named part of the tick and individual mob. Only
+     * the chat summary stays short.
      */
     private static final int TYPE_ROWS_IN_FILE = Integer.MAX_VALUE;
 
@@ -193,8 +188,8 @@ public final class BLibPerfReport {
     }
 
     /**
-     * Oct 7 - every block entity type that ticked, heaviest first: how many, total cost, and cost per block entity.
-     * Machines, generators, pipes and storage all land here.
+     * Every block entity type that ticked, heaviest first: how many, total cost, and cost per block entity. Machines,
+     * generators, pipes and storage all land here.
      */
     private static void appendBlockEntities(
         StringBuilder text,
@@ -225,7 +220,7 @@ public final class BLibPerfReport {
             var cell = row.getValue();
             var name = row.getKey();
 
-            // Oct 7: a type with no registered name reports "<null>" - point at one so it can be found in the world.
+            // A type with no registered name reports "<null>" - point at one so it can be found in the world.
             if (name == null || name.contains("null")) {
                 var sample = BLibPerfProfiler.blockEntitySamplePosition(name);
                 name = (name == null ? "<null>" : name)
@@ -261,9 +256,9 @@ public final class BLibPerfReport {
     };
 
     /**
-     * Oct 6 - how often a pathfinder reused its block lookups from its previous search (blibPathCacheReuse) and how
-     * often the failed-search cap shrank a search (blibPathFailedSearchCap). Oct 7: every rebuild now carries its
-     * reason, so a low reuse rate explains itself.
+     * How often a pathfinder reused its block lookups from its previous search (blibPathCacheReuse) and how often the
+     * failed-search cap shrank a search (blibPathFailedSearchCap). Every rebuild carries its reason, so a low reuse
+     * rate explains itself.
      */
     private static void appendPathCaches(StringBuilder text, long ticks) {
         var counts = BLibPerfProfiler.pathCacheSnapshot();
@@ -305,8 +300,8 @@ public final class BLibPerfReport {
     }
 
     /**
-     * Oct 6 - where server-thread path searches spend their time, by phase. Phases nest (total_search contains the
-     * per-node phases), so each line is shown against total_search rather than summed.
+     * Where server-thread path searches spend their time, by phase. Phases nest (total_search contains the per-node
+     * phases), so each line is shown against total_search rather than summed.
      */
     private static void appendPathPhases(StringBuilder text, long ticks) {
         var snapshot = BLibPerfProfiler.pathPhaseSnapshot();
@@ -352,16 +347,16 @@ public final class BLibPerfReport {
         }
     }
 
-    /** Profiler v3: lines in the "inside the tick" table. */
+    /** Lines in the "inside the tick" table. */
     private static final int INSIDE_ROWS = Integer.MAX_VALUE;
 
     private static final String[] LABEL_KIND_NAMES = { "goal", "action", "code", "sensor" };
 
     /**
-     * Profiler v3 - the named parts of each mob type's tick, heaviest first across every type: vanilla goals (part of
-     * the goals column), BLib GOAP actions (part of AI; each type also gets a "(planning + sensors)" line for the AI
-     * time that is not inside any action), and named laps in mod code (part of other). Per mob per tick, so lines from
-     * different types compare directly; the total column is what the whole type costs the server each tick.
+     * The named parts of each mob type's tick, heaviest first across every type: vanilla goals (part of the goals
+     * column), BLib GOAP actions (part of AI; each type also gets a "(planning + sensors)" line for the AI time that is
+     * not inside any action), and named laps in mod code (part of other). Per mob per tick, so lines from different
+     * types compare directly; the total column is what the whole type costs the server each tick.
      */
     private static void appendInsideTheTick(StringBuilder text, List<Row> rows, long ticks) {
         record Line(
@@ -390,8 +385,7 @@ public final class BLibPerfReport {
             }
 
             // What "other" holds besides the named code laps: vanilla's own entity tick outside the timed columns, and
-            // any
-            // mod code nobody has put a lap in yet. Its size says how much is still unexplained.
+            // any mod code nobody has put a lap in yet. Its size says how much is still unexplained.
             var measured = row.aiNanos;
 
             for (var nanos : row.sectionNanos) {
@@ -404,8 +398,7 @@ public final class BLibPerfReport {
                 codeNanos += cell[0];
             }
 
-            // Only for mobs that have labelled code or a GOAP brain (ours); a vanilla mob's "other" is all vanilla
-            // anyway.
+            // Only for mobs with labelled code or a GOAP agent; a vanilla mob's "other" is all vanilla anyway.
             if (!row.labels[BLibPerfProfiler.LABEL_CODE].isEmpty() || row.aiNanos > 0) {
                 lines.add(
                     new Line(
@@ -419,7 +412,7 @@ public final class BLibPerfReport {
                 );
             }
 
-            // Oct 6 - one total per GOAP mob type for all its sensors, so a type whose sensors are each too small to
+            // One total per GOAP mob type for all its sensors, so a type whose sensors are each too small to
             // reach the table still shows what sensing costs it in all (and 0 here means none were timed).
             if (row.aiNanos > 0) {
                 var sensorNanos = 0L;
@@ -493,8 +486,8 @@ public final class BLibPerfReport {
     private static final int BREAKDOWN_ROWS = Integer.MAX_VALUE;
 
     /**
-     * Oct 5 - where each mob's tick goes, in microseconds per entity tick. AI = its GOAP agent (planning, sensing and
-     * the actions it runs, including the path searches they start); goals = sensing and the vanilla target and goal
+     * Where each mob's tick goes, in microseconds per entity tick. AI = its GOAP agent (planning, sensing and the
+     * actions it runs, including the path searches they start); goals = sensing and the vanilla target and goal
      * selectors (a mod's own Goals run here); nav = following a path; step = Mob.customServerAiStep; ctrl = move, look
      * and jump controls; move = travel (physics and collision); other = everything else in the entity's tick - its own
      * tick code and vanilla's base tick.

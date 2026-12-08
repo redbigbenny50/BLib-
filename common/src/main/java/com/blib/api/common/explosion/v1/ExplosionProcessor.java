@@ -10,21 +10,10 @@ import java.util.List;
 import com.blib.api.common.server.v1.ServerScheduler;
 
 /**
- * Drives an explosion one cycle at a time, each cycle deferred to the next server tick through {@link ServerScheduler}.
- * <p>
- * Two things changed here, neither of which alters the blocks an explosion destroys.
- * <p>
- * First, the cursors are held in a plain array walked with an indexed loop. The old code kept them in an
- * {@code EnumMap} and asked {@code canAnyWallMoveFurther()} — which built a stream and ran {@code anyMatch} — on every
- * single iteration of the sampling loop. For a large blast that is one stream allocation per candidate position, tens
- * of millions of them, purely to answer a question six boolean reads can answer.
- * <p>
- * Second, the batch size adapts. A fixed count is a guess about the hardware: the same number that finishes comfortably
- * on one machine blows the tick budget on another, and a blown tick budget is exactly what makes a big explosion feel
- * like a hang. The processor now measures each cycle, halves the batch when it overruns
- * {@link ExplosionConfig#maxMillisecondsPerCycle()} and doubles it back — never above the configured ceiling — when it
- * finishes comfortably inside. It starts deliberately small and climbs, so the first cycle can never be the expensive
- * one. The total work is unchanged; only its distribution across ticks is.
+ * Runs an explosion one cycle per server tick via {@link ServerScheduler}. The batch halves (down to
+ * {@code MINIMUM_BLOCKS_PER_CYCLE}) when a cycle overruns {@link ExplosionConfig#maxMillisecondsPerCycle()} and
+ * doubles, up to the ceiling, when under half budget. The sampling loop runs millions of times, so it uses a plain
+ * array and indexed loop.
  */
 public class ExplosionProcessor {
 
@@ -91,15 +80,9 @@ public class ExplosionProcessor {
     }
 
     /**
-     * Captures how far each wall has expanded, so an explosion interrupted by a world unload can pick up exactly where
-     * it stopped rather than starting over.
-     * <p>
-     * Starting over is not an option for a caller whose block transform reads the block it is replacing: running twice
-     * over the same ground transforms already-transformed blocks a second time.
-     * <p>
-     * Cursors are stored in {@link Direction#values()} order, which is fixed, so the array is positional and needs no
-     * direction names alongside it. The adaptive batch size is deliberately NOT captured: it measures the machine
-     * running right now rather than any progress, and it re-converges within a few cycles of resuming.
+     * Saves each wall's progress so an interrupted explosion resumes instead of restarting (a restart would transform
+     * blocks twice). Cursors are in {@link Direction#values()} order; the adaptive batch size is not saved and
+     * re-adapts.
      */
     public int[] saveState() {
         var state = new int[cursors.length * ExplosionCursor.STATE_LENGTH];

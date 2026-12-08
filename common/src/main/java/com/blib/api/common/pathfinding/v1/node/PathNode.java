@@ -50,7 +50,7 @@ public final class PathNode implements Comparable<PathNode> {
 
     private double pendingDropEntryZ;
 
-    /** Oct 18: this step is LEAPT to across a gap, from the take-off point below. See PathLeapConfig. */
+    /** This step is leapt to across a gap, from the take-off point below. See PathLeapConfig. */
     private boolean leap;
 
     private double leapTakeoffX;
@@ -69,7 +69,7 @@ public final class PathNode implements Comparable<PathNode> {
 
     private boolean mantle;
 
-    /** Nov 10 - blocks of land since the route last left the fluid; for an aquatic mob's land leash. */
+    /** Blocks of land since the route last left the fluid; for an aquatic mob's land leash. */
     private int landRun;
 
     private int pendingLandRun;
@@ -200,8 +200,9 @@ public final class PathNode implements Comparable<PathNode> {
         this.pendingCostMalus = costMalus;
         this.pendingBlockBreakPlan = blockBreakPlan != null ? blockBreakPlan : PathBlockBreakPlan.EMPTY;
         this.hasPendingDropEntryWaypoint = false;
-        // ⚠ A fresh traversal is never a leap unless the leap move sets it again after this - the same node is reached
-        // by other edges, and one of them must not inherit another's leap.
+        // A fresh traversal is never a leap unless the leap move sets it again after this: the same node is reached by
+        // other
+        // edges, and one must not inherit another's leap.
         this.hasPendingLeap = false;
         this.hasPendingMantle = false;
     }
@@ -248,7 +249,7 @@ public final class PathNode implements Comparable<PathNode> {
         }
     }
 
-    /** {@return blocks of land since the route last left the fluid} Nov 10 - the aquatic land leash. */
+    /** {@return blocks of land since the route last left the fluid} Used by the aquatic land leash. */
     public int getLandRun() {
         return landRun;
     }
@@ -315,7 +316,7 @@ public final class PathNode implements Comparable<PathNode> {
 
     /**
      * {@return whether this step is reached by a mantle: a wall climber swinging out from under an overhanging lip and
-     * pulling itself up onto it} Nov 9 - see {@code PathSurfaceConfig#mantleDepth}.
+     * pulling itself up onto it} See {@code PathSurfaceConfig#mantleDepth}.
      */
     public boolean isMantle() {
         return mantle;

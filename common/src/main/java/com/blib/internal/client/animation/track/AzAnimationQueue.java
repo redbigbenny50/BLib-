@@ -34,8 +34,8 @@ public class AzAnimationQueue {
     }
 
     /**
-     * AzureLib 3.2.3 (ported Oct 31) - replaces this queue's contents with {@code other}'s, in order. Used to bring an
-     * overlay track onto the same stage as its base track.
+     * Replaces this queue's contents with {@code other}'s, in order. Used to bring an overlay track onto the same stage
+     * as its base track.
      *
      * @param other the queue to copy
      */

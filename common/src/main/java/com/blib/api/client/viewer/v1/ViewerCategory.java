@@ -10,7 +10,7 @@ import java.util.function.Supplier;
 /**
  * A recipe-viewer tab: its id, title, icon and the workstations shown with it. See {@link BLibViewers}.
  * <p>
- * The icon and workstations are SUPPLIERS, read only when a viewer loads: a mod registers its tabs during client setup,
+ * The icon and workstations are suppliers, read only when a viewer loads: a mod registers its tabs during client setup,
  * which can run before its items exist (NeoForge registers them later), so nothing here may touch an item early.
  * </p>
  */

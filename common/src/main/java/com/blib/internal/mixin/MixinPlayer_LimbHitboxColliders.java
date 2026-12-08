@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import com.blib.api.common.dismemberment.v1.hitbox.LimbHitboxColliders;
 
 /**
- * Nov 28 - sneaking on a solid or platform limb: the edge check that keeps a sneaking player from walking off a block
- * counts such a limb as ground too. See {@link LimbHitboxColliders}.
+ * Sneaking on a solid or platform limb: the edge check that keeps a sneaking player from walking off a block counts
+ * such a limb as ground too. See {@link LimbHitboxColliders}.
  */
 @Mixin(Player.class)
 public abstract class MixinPlayer_LimbHitboxColliders {

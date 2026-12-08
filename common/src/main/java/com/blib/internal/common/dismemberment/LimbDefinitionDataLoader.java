@@ -31,13 +31,9 @@ import com.blib.api.common.dismemberment.v1.LimbDefinition;
 import com.blib.api.common.dismemberment.v1.LimbDefinitionRegistry;
 
 /**
- * Server-side data-pack reload listener for {@code data/<ns>/blib_limbs/<path>.json} files. Files whose path resolves
- * to a registered entity type describe that entity's logical limbs (id, category, fatal, random pose options). Files
- * whose path is not an entity type are reusable templates; entity files can inherit from them with {@code parent}.
- * Visual fields live in a separate client-side registry; spawn-offset functions live in {@code SpawnFunctionRegistry}
- * and are resolved per-id from {@link LimbDefinition#CODEC}.
- * <p>
- * Atomically swaps tier 2 of {@link LimbDefinitionRegistry} on each reload. Java-registered (tier-1) entries remain.
+ * Reload listener for {@code data/<ns>/blib_limbs/<path>.json}: a path naming an entity type defines its limbs; any
+ * other path is a template that entity files can use as {@code parent}. Swaps tier 2 of {@link LimbDefinitionRegistry}
+ * on each reload; tier-1 Java entries remain.
  */
 public final class LimbDefinitionDataLoader extends SimplePreparableReloadListener<Map<ResourceLocation, LimbDefinitionDataLoader.File>> {
 

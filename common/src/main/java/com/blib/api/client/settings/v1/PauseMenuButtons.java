@@ -5,9 +5,8 @@ import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.network.chat.contents.TranslatableContents;
 
 /**
- * Nov 30 - where BLib's pause menu buttons (Factions, AVP Settings) go: [stated] "lower it a bit to be lined up with
- * top button just so overlays in the corners dont hide them". Factions lines up with Back to Game, and AVP Settings
- * sits one row (24) below it, the menu's own row spacing.
+ * Where BLib's pause menu buttons (Factions, AVP Settings) go: Factions lines up with Back to Game, low enough that
+ * corner overlays don't hide it, and AVP Settings sits one row (24) below it, the menu's own row spacing.
  */
 public final class PauseMenuButtons {
 

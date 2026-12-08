@@ -14,9 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.blib.internal.client.posteffect.BLibLevelRenderState;
 
 /**
- * Captures the camera's frustum matrix (= pure view matrix) at the top of every level render so post-effect shaders can
- * reconstruct world-relative-to-camera positions and so the per-bone lighting mixin can undo the camera rotation to
- * extract bone world positions from PoseStack matrices.
+ * Captures the camera's frustum matrix (the pure view matrix) and projection matrix at the top of every level render,
+ * so post-effect shaders can reconstruct world-relative-to-camera positions.
  */
 @Mixin(LevelRenderer.class)
 public abstract class MixinLevelRenderer_BLibState {

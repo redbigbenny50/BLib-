@@ -11,27 +11,10 @@ import com.blib.api.client.animation.v1.animator.AzAnimator;
 import com.blib.mod.BLib;
 
 /**
- * Animation commands dispatched to an entity or block entity before it has an animator, held until
- * {@link com.blib.internal.client.render.AzProvider AzProvider} creates one and then replayed onto it.
- * <p>
- * Ported from AzureLib 3.1.22 (Oct 17). Before this, a command sent before the animatable's first render was silently
- * dropped: a freshly spawned mob's first client tick dispatches its idle, nothing is listening yet, and the first frame
- * renders with no animation at all - the bind pose (T-pose) until the next tick's dispatch.
- * </p>
- * <h2>⚠ BLib differences from AzureLib - both because our mods dispatch EVERY CLIENT TICK</h2>
- * <ul>
- * <li><b>Capped at {@value #MAX_QUEUED} per animatable, oldest dropped.</b> AzureLib's queue is unbounded. An animator
- * is only created when the animatable is RENDERED, so a mob that is tracked but off-screen (behind the player, inside a
- * hive wall) never gets one, and its per-tick idle dispatch would grow the queue for as long as it stays out of view.
- * The newest commands are the ones that describe the current state, so they are the ones kept.</li>
- * <li><b>Each command expires {@value #EXPIRY_MILLIS} ms after it was queued</b>, the same lifetime AzureLib gives
- * queued item commands, so a one-shot sent long ago does not replay when the mob finally walks into view. Timed per
- * command, not per queue, so a steady stream of fresh dispatches is never thrown away with an old one.</li>
- * <li><b>Replays log at DEBUG, not INFO.</b> AzureLib logs every replay; here that would be a line for every mob that
- * comes into view.</li>
- * </ul>
- * Keys are weak, so a removed entity or block entity frees its queue. Client thread only; synchronized because the cost
- * is nothing uncontended.
+ * Animation commands sent before an animator exists, replayed when {@link com.blib.internal.client.render.AzProvider
+ * AzProvider} creates one, so a new mob doesn't render a T-pose. Unlike AzureLib, capped at {@value #MAX_QUEUED} newest
+ * per animatable and expiring after {@value #EXPIRY_MILLIS} ms, since off-screen mobs never get an animator but are
+ * dispatched to every tick. Weak keys; client thread only.
  */
 public final class AzPendingDispatches {
 

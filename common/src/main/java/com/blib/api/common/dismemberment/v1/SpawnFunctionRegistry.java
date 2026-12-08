@@ -10,13 +10,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
- * Server-only registry mapping a {@link LimbDefinition#id()} to its spawn-position function, kept separate from JSON-
- * loaded definitions because {@link Function} can't be serialized. Authors who define limbs purely in JSON get the
- * {@link #DEFAULT_PROVIDER} (entity vertical center) unless they also register a custom function here.
- * <p>
- * Populated at mod init by built-in registrations and any downstream mod that wants a non-default spawn point. The
- * function executes server-side inside {@code LimbDismemberer.spawnLimbEntity} and the resulting position is sent to
- * the client via the spawned entity's position.
+ * Server-only map from limb id to its spawn-position function, kept apart because functions can't be serialized. Limbs
+ * without one use {@link #DEFAULT_PROVIDER} (the entity's vertical centre).
  */
 public final class SpawnFunctionRegistry {
 
