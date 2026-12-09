@@ -10,7 +10,8 @@ import com.blib.internal.common.molang.math.Constant;
 import com.blib.internal.common.molang.math.IValue;
 
 /**
- * Molang extension for the {@link IValue} system. Holds values and expressions specific to Molang deserialization.
+ * Molang extension for the {@link IValue} system. Holds values and expressions specific to
+ * Molang deserialization.
  */
 public class MolangValue implements IValue {
 

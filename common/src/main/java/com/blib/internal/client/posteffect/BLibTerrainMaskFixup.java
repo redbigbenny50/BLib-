@@ -15,12 +15,12 @@ import java.nio.ByteBuffer;
 import com.blib.mod.BLib;
 
 /**
- * Repairs the aux attachments for Sodium terrain, whose shaders write only colour: stamps the terrain category into the
- * mask and zero into the rest (undefined values could read as heat). Runs after opaque terrain, before entities.
+ * Repairs the aux attachments for Sodium terrain, whose shaders write only colour: stamps the terrain category into
+ * the mask and zero into the rest (undefined values could read as heat). Runs after opaque terrain, before entities.
  * <p>
  * Switches: {@code -Dblib.terrainMaskFixup=false}, {@code .mode=depthtest} (depth-test fallback),
- * {@code .auxZero=false}, {@code .lateRepair=true}, {@code .debugReadback=true}. GLSL stays inline so the programs are
- * invisible to mods that walk the vanilla shader registry.
+ * {@code .auxZero=false}, {@code .lateRepair=true}, {@code .debugReadback=true}. GLSL stays inline so the programs
+ * are invisible to mods that walk the vanilla shader registry.
  */
 @ApiStatus.Internal
 public final class BLibTerrainMaskFixup {

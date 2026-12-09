@@ -21,9 +21,9 @@ import com.blib.api.client.render.v1.item.pipeline.AzItemRendererPipelineContext
 import com.blib.internal.client.render.util.RenderUtil;
 
 /**
- * Substitutes the player's skin arm for a {@code leftArm} / {@code rightArm} bone in a first-person item model.
- * {@link #applySkinArmTransform} turns it 180 degrees about Z (not X, which would roll the arm) so rigs read as
- * authored in Blockbench. {@link #rigArmMatrix} exposes the same transform for other code.
+ * Substitutes the player's skin arm for a {@code leftArm} / {@code rightArm} bone in a first-person item model. {@link
+ * #applySkinArmTransform} turns it 180 degrees about Z (not X, which would roll the arm) so rigs read as authored in
+ * Blockbench. {@link #rigArmMatrix} exposes the same transform for other code.
  */
 public class AzItemArmRenderUtil {
 

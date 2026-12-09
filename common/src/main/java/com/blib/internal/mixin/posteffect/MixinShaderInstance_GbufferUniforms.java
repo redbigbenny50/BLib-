@@ -11,8 +11,9 @@ import com.blib.internal.client.posteffect.BLibGbufferUniforms;
 /**
  * After every {@link ShaderInstance#apply()} call, push patcher-injected uniforms ({@code BlibHeldItem},
  * {@code BlibBackgroundEntity}, {@code BlibMaterialId} and the rest; see {@link BLibGbufferUniforms}) to the bound
- * program. Vanilla MC's ShaderInstance only uploads uniforms declared in the shader JSON; uniforms our patcher injects
- * into the GLSL source aren't in the JSON, so we set them via raw GL after vanilla's upload completes.
+ * program. Vanilla MC's ShaderInstance only uploads uniforms declared in the
+ * shader JSON; uniforms our patcher injects into the GLSL source aren't in the JSON, so we set them via raw GL after
+ * vanilla's upload completes.
  */
 @Mixin(ShaderInstance.class)
 public abstract class MixinShaderInstance_GbufferUniforms {

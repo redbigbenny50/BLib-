@@ -10,8 +10,8 @@ import com.blib.api.common.pathfinding.v1.navigator.PathNavigatorApi;
 /**
  * Carries out a leap the pathfinder planned (see PathLeapConfig), launching the mob with the impulse that lands it on
  * the planned cell. The upward impulse is fixed; the horizontal one comes from simulating vanilla air physics until the
- * body falls back to landing height. A step relaunches only after {@code RELAUNCH_TICKS} (40 ticks), so a short leap
- * into a pit does not repeat from the pit floor.
+ * body falls back to landing height. A step relaunches only after {@code RELAUNCH_TICKS} (40 ticks), so a short leap into a pit
+ * does not repeat from the pit floor.
  */
 public final class PathLeap {
 

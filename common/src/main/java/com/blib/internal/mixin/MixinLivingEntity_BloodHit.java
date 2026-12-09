@@ -11,9 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.blib.mod.common.blood.BloodServer;
 
 /**
- * Advanced blood. Measures how much health (and absorption) a hurt really took - after armour, enchantments, resistance
- * and every mod's own changes - by reading it before and after, so it works the same on both loaders whatever patches
- * the hurt code carries. Only the server sends anything; see BloodServer.
+ * Advanced blood. Measures how much health (and absorption) a hurt really took - after armour, enchantments,
+ * resistance and every mod's own changes - by reading it before and after, so it works the same on both loaders
+ * whatever patches the hurt code carries. Only the server sends anything; see BloodServer.
  */
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity_BloodHit {

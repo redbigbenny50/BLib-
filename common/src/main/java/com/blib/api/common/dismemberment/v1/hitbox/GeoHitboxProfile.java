@@ -163,8 +163,8 @@ public final class GeoHitboxProfile {
     }
 
     /**
-     * The same, for a model the renderer also turns as a whole (swimming pitch, a leap, wall crawling): hitboxes follow
-     * the turned model instead of standing upright.
+     * The same, for a model the renderer also turns as a whole (swimming pitch, a leap, wall crawling):
+     * hitboxes follow the turned model instead of standing upright.
      *
      * @param pitchDegrees nose-down turn of the whole model, like {@code Entity#getXRot}
      * @param rollDegrees  turn about the body's forward axis, positive rolls towards its right side
@@ -233,8 +233,9 @@ public final class GeoHitboxProfile {
     }
 
     /**
-     * Where a bone (or one of its Blockbench locators) is on the server, posed by the given animation, for bone
-     * sockets: a projectile from an animated barrel, a held item's grip. Computes only the bone's own parent chain.
+     * Where a bone (or one of its Blockbench locators) is on the server, posed by the given animation, for
+     * bone sockets: a projectile from an animated barrel, a held item's grip. Computes only the bone's own parent
+     * chain.
      *
      * @param entity        the entity whose position, body yaw and scale place the model
      * @param boneName      the bone, or {@code null} to find the bone that owns {@code locatorName}
@@ -547,8 +548,7 @@ public final class GeoHitboxProfile {
         var worldY = new Vec3(0.0D, 1.0D, 0.0D);
         var worldZ = new Vec3(Math.sin(yaw), 0.0D, -Math.cos(yaw));
         var placement = entity.position();
-        // On a wall or ceiling the volumes take the renderer's climbing placement (SurfaceClimbPose), so shots land
-        // where the body is drawn.
+        // On a wall or ceiling the volumes take the renderer's climbing placement (SurfaceClimbPose), so shots land where the body is drawn.
         var climbPose = SurfaceClimbPose.of(entity, 1.0F);
         if (climbPose != null) {
             worldX = climbPose.modelX();
@@ -910,7 +910,8 @@ public final class GeoHitboxProfile {
     /**
      * The numeric Molang subset used by limb poses: arithmetic, parentheses, unary minus, {@code query.anim_time}, and
      * the math functions {@code sin cos clamp abs min max sqrt floor ceil round pow lerp} (trig in degrees, as Molang
-     * defines). Anything else evaluates to 0, so an unknown expression can never throw on the server tick.
+     * defines). Anything else evaluates to 0, so an unknown expression can never throw on the server
+     * tick.
      */
     static final class MathExpression {
 

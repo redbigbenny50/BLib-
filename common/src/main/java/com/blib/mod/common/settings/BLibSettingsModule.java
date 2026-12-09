@@ -9,8 +9,8 @@ import com.blib.api.common.settings.v1.SettingsSection;
 import com.blib.mod.common.registry.init.BLibGameRules;
 
 /**
- * BLib's own page on the settings screen ({@code /avp blib settings}): its game rules in three sections. Its My
- * Settings page (the player's blood settings) is added from client start-up, see BLibClientSettings.
+ * BLib's own page on the settings screen ({@code /avp blib settings}): its game rules in three sections. Its
+ * My Settings page (the player's blood settings) is added from client start-up, see BLibClientSettings.
  */
 public final class BLibSettingsModule {
 

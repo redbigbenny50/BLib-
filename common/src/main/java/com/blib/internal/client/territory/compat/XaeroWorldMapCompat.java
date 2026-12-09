@@ -57,8 +57,8 @@ public class XaeroWorldMapCompat {
      * <p>
      * Catches {@code Throwable} on purpose; don't narrow it. Loading a class runs the mixin transformer, so this probe
      * also runs every other mod's mixins that target Xaero. A broken one throws {@code MixinTransformerError}, an
-     * {@code Error} that is not a {@code LinkageError}, and would otherwise crash the game with BLib in the stack. Any
-     * failure just means the integration is unavailable.
+     * {@code Error} that is not a {@code LinkageError}, and would otherwise crash the game with BLib in the stack.
+     * Any failure just means the integration is unavailable.
      */
     private static boolean isHighlighterApiAvailable() {
         try {

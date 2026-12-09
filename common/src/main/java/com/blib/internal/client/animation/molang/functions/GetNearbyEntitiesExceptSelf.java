@@ -9,8 +9,8 @@ import com.blib.internal.common.molang.runtime.MolangSlot;
 
 /**
  * {@code query.get_nearby_entities_except_self(radius[, 'entity_id'])}: like {@code get_nearby_entities} (radius capped
- * at {@value AzMolangQueryContext#MAX_NEARBY_RADIUS}) but never includes the entity itself. Scans the level on every
- * call, so store the result in a {@code temp.*} instead of calling it repeatedly.
+ * at {@value AzMolangQueryContext#MAX_NEARBY_RADIUS}) but never includes the entity itself.
+ * Scans the level on every call, so store the result in a {@code temp.*} instead of calling it repeatedly.
  */
 public class GetNearbyEntitiesExceptSelf extends AzQueryFunction implements MolangObjectValue {
 

@@ -188,8 +188,8 @@ public final class BLibPerfReport {
     }
 
     /**
-     * Every block entity type that ticked, heaviest first: how many, total cost, and cost per block entity. Machines,
-     * generators, pipes and storage all land here.
+     * Every block entity type that ticked, heaviest first: how many, total cost, and cost per block entity.
+     * Machines, generators, pipes and storage all land here.
      */
     private static void appendBlockEntities(
         StringBuilder text,
@@ -257,8 +257,8 @@ public final class BLibPerfReport {
 
     /**
      * How often a pathfinder reused its block lookups from its previous search (blibPathCacheReuse) and how often the
-     * failed-search cap shrank a search (blibPathFailedSearchCap). Every rebuild carries its reason, so a low reuse
-     * rate explains itself.
+     * failed-search cap shrank a search (blibPathFailedSearchCap). Every rebuild carries its reason, so a low reuse rate
+     * explains itself.
      */
     private static void appendPathCaches(StringBuilder text, long ticks) {
         var counts = BLibPerfProfiler.pathCacheSnapshot();
@@ -300,8 +300,8 @@ public final class BLibPerfReport {
     }
 
     /**
-     * Where server-thread path searches spend their time, by phase. Phases nest (total_search contains the per-node
-     * phases), so each line is shown against total_search rather than summed.
+     * Where server-thread path searches spend their time, by phase. Phases nest (total_search contains the
+     * per-node phases), so each line is shown against total_search rather than summed.
      */
     private static void appendPathPhases(StringBuilder text, long ticks) {
         var snapshot = BLibPerfProfiler.pathPhaseSnapshot();
@@ -353,10 +353,10 @@ public final class BLibPerfReport {
     private static final String[] LABEL_KIND_NAMES = { "goal", "action", "code", "sensor" };
 
     /**
-     * The named parts of each mob type's tick, heaviest first across every type: vanilla goals (part of the goals
-     * column), BLib GOAP actions (part of AI; each type also gets a "(planning + sensors)" line for the AI time that is
-     * not inside any action), and named laps in mod code (part of other). Per mob per tick, so lines from different
-     * types compare directly; the total column is what the whole type costs the server each tick.
+     * The named parts of each mob type's tick, heaviest first across every type: vanilla goals (part of
+     * the goals column), BLib GOAP actions (part of AI; each type also gets a "(planning + sensors)" line for the AI
+     * time that is not inside any action), and named laps in mod code (part of other). Per mob per tick, so lines from
+     * different types compare directly; the total column is what the whole type costs the server each tick.
      */
     private static void appendInsideTheTick(StringBuilder text, List<Row> rows, long ticks) {
         record Line(
@@ -486,8 +486,8 @@ public final class BLibPerfReport {
     private static final int BREAKDOWN_ROWS = Integer.MAX_VALUE;
 
     /**
-     * Where each mob's tick goes, in microseconds per entity tick. AI = its GOAP agent (planning, sensing and the
-     * actions it runs, including the path searches they start); goals = sensing and the vanilla target and goal
+     * Where each mob's tick goes, in microseconds per entity tick. AI = its GOAP agent (planning, sensing and
+     * the actions it runs, including the path searches they start); goals = sensing and the vanilla target and goal
      * selectors (a mod's own Goals run here); nav = following a path; step = Mob.customServerAiStep; ctrl = move, look
      * and jump controls; move = travel (physics and collision); other = everything else in the entity's tick - its own
      * tick code and vanilla's base tick.

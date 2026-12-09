@@ -210,8 +210,8 @@ class BLibChunkDataStoreManager {
     }
 
     /**
-     * Drops data of unloaded chunks once it is on disk; nothing else would free entries written for chunks that were
-     * never loaded. Safe because the next read reloads from disk. Call only right after the regions were written.
+     * Drops data of unloaded chunks once it is on disk; nothing else would free entries written for chunks that were never
+     * loaded. Safe because the next read reloads from disk. Call only right after the regions were written.
      */
     private void releaseUnloadedChunks(ServerLevel level, Iterable<ChunkPos> positions) {
         var levelKey = level.dimension();

@@ -102,8 +102,8 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
     }
 
     /**
-     * Chase budget: as above, but neither the search target nor the raw target counts as moved until it has gone at
-     * least {@code sqrt(minMoveSquared)} blocks. 0 behaves exactly like the overload without a threshold.
+     * Chase budget: as above, but neither the search target nor the raw target counts as moved until it has gone at least
+     * {@code sqrt(minMoveSquared)} blocks. 0 behaves exactly like the overload without a threshold.
      */
     boolean hasTargetMovedForRecalculation(double minMoveSquared) {
         var searchTarget = state.currentSearchTarget();
@@ -135,10 +135,8 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
             entityZ - centerOffset + 0.5
         );
 
-        // A body pressed against a fence is in the fence's block, on one side of it. See the query. Only for a body
-        // that fits
-        // one block: a wider one's anchor is the corner block of its footprint, and the rule's arithmetic is about the
-        // middle.
+        // A body pressed against a fence is in the fence's block, on one side of it. See the query. Only for a body that fits
+        // one block: a wider one's anchor is the corner block of its footprint, and the rule's arithmetic is about the middle.
         return centerOffset == 0.5 ? spaceQuery.cellOnBodySideOfThinWall(anchor, entityX, entityY, entityZ) : anchor;
     }
 
@@ -150,8 +148,7 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
             targetZ - centerOffset + 0.5
         );
 
-        // A target leaning on a railing is in the fence's own block, where nothing can stand, so the route would go to
-        // the top
+        // A target leaning on a railing is in the fence's own block, where nothing can stand, so the route would go to the top
         // of the fence. The goal is the block on the target's side of it.
         if (centerOffset == 0.5) {
             anchor = spaceQuery.cellOnBodySideOfThinWall(anchor, targetX, targetY, targetZ);
@@ -174,10 +171,8 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
             return rawTarget;
         }
 
-        // A target in an unloaded chunk is not projected: projection scans the target's column and rings around it, and
-        // each
-        // read would load (or generate) the chunk again on every re-plan. The search treats unloaded ground as solid,
-        // so the
+        // A target in an unloaded chunk is not projected: projection scans the target's column and rings around it, and each
+        // read would load (or generate) the chunk again on every re-plan. The search treats unloaded ground as solid, so the
         // raw target is passed on and the mob heads toward it as far as the loaded world goes.
         if (!level.hasChunkAt(rawTarget)) {
             return rawTarget;
@@ -315,8 +310,7 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
         var x = (int) Math.floor(center.x);
         var z = (int) Math.floor(center.z);
 
-        // Feet resting on a slab, stair, campfire or ladder inside the target's own cell count as supported, or a
-        // target on
+        // Feet resting on a slab, stair, campfire or ladder inside the target's own cell count as supported, or a target on
         // a slab roof is projected to the floor below and the mob chases under it forever. Exact feet height decides,
         // so block targets (at the bottom or middle of their cell) still go to the floor beneath.
         return spaceQuery.hasSupportAt(x, rawTarget.getY(), z) || rawTarget.equals(heldTargetAnchor);

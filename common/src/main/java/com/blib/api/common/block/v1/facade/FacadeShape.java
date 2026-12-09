@@ -59,8 +59,8 @@ public enum FacadeShape implements StringRepresentable {
     }
 
     /**
-     * A form another shape takes on by itself (a Stairs facade turning a corner), not a facade anyone can hold or
-     * place: it has no block, no item, no recipe and no name. Skip these when registering one block per shape.
+     * A form another shape takes on by itself (a Stairs facade turning a corner), not a facade anyone can
+     * hold or place: it has no block, no item, no recipe and no name. Skip these when registering one block per shape.
      */
     public boolean isGeometryOnly() {
         return geometryOnly;
@@ -79,9 +79,9 @@ public enum FacadeShape implements StringRepresentable {
     }
 
     /**
-     * Shapes whose feature sits in one corner (the corners and the triangles). For these a mirror is not a plain facing
-     * mirror: the feature moves from the back-right to the back-left, which is the same as turning the facing one step
-     * counter-clockwise. Placement also uses this to pick the left or right corner from where you click.
+     * Shapes whose feature sits in one corner (the corners and the triangles). For these a mirror is not a plain
+     * facing mirror: the feature moves from the back-right to the back-left, which is the same as turning the facing
+     * one step counter-clockwise. Placement also uses this to pick the left or right corner from where you click.
      */
     public boolean isCornered() {
         return cornered;

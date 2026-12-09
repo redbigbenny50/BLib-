@@ -1,5 +1,6 @@
 package com.blib.internal.mixin;
 
+import com.blib.internal.client.screen.ScreenFit;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import org.jetbrains.annotations.Nullable;
@@ -9,12 +10,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.blib.internal.client.screen.ScreenFit;
-
 /**
  * See {@link ScreenFit}: one of our screens that does not fit the window lowers the GUI scale while it is open, and
- * re-fits on resize or GUI Scale change. The screen is laid out again only if the scale changed; on close the player's
- * scale returns. Only the GUI scale changes.
+ * re-fits on resize or GUI Scale change. The screen is laid out again only if the scale changed; on close the
+ * player's scale returns. Only the GUI scale changes.
  */
 @Mixin(Minecraft.class)
 public abstract class MixinMinecraft_ScreenFit {

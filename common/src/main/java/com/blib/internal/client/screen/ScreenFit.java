@@ -1,16 +1,15 @@
 package com.blib.internal.client.screen;
 
+import com.blib.internal.mixin.MixinAbstractContainerScreen_Size;
 import com.mojang.blaze3d.platform.Window;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.jetbrains.annotations.Nullable;
 
-import com.blib.internal.mixin.MixinAbstractContainerScreen_Size;
-
 /**
- * Lowers the GUI scale, only while the screen is open, when a BLib/AVP container screen doesn't fit the window. The
- * player's setting is never changed.
+ * Lowers the GUI scale, only while the screen is open, when a BLib/AVP container screen doesn't fit the window.
+ * The player's setting is never changed.
  */
 public final class ScreenFit {
 

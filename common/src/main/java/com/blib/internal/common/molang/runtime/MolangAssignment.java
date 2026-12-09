@@ -6,8 +6,8 @@ import com.blib.internal.common.molang.math.Variable;
 
 /**
  * {@code target = value}: stores the value and evaluates to it, so assignments chain. Never folded at parse time.
- * Objects assigned to {@code temp.*} or {@code variable.*} are shared, not copied; assigning an object to a number-only
- * variable stores 0.
+ * Objects assigned to {@code temp.*} or {@code variable.*} are shared, not copied; assigning an object to a
+ * number-only variable stores 0.
  */
 public final class MolangAssignment implements MolangObjectValue {
 

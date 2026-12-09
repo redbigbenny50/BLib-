@@ -12,8 +12,8 @@ import com.blib.mod.BLib;
  * A mob that fences and fence gates do not stop: they have no collision for it, and its planner should use
  * {@code TerrainEvaluatorConfig.withCanWalkOverFences(true)}. Panes, bars and walls still block it.
  * <p>
- * The two mixins are {@code require = 0} and can fail silently, so answer true from {@code blib$passesThinBarriers()}
- * only where {@link #live()} confirms a fence really has no collision.
+ * The two mixins are {@code require = 0} and can fail silently, so answer true from
+ * {@code blib$passesThinBarriers()} only where {@link #live()} confirms a fence really has no collision.
  * </p>
  */
 public interface ThinBarrierPasser {
@@ -62,8 +62,7 @@ public interface ThinBarrierPasser {
             Probe.thread = Thread.currentThread();
 
             try {
-                // The three-argument form on the state calls the block every time and caches nothing, so asking here
-                // leaves nothing
+                // The three-argument form on the state calls the block every time and caches nothing, so asking here leaves nothing
                 // behind for a real collision to pick up.
                 result = Blocks.OAK_FENCE.defaultBlockState()
                     .getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO, CollisionContext.empty())

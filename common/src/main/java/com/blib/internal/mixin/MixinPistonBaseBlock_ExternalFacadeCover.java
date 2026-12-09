@@ -18,10 +18,10 @@ import com.blib.internal.facade.ExternalFacadeCoverCarrier;
 import com.blib.internal.facade.ExternalFacadeCoverableState;
 
 /**
- * A piston keeps a covered pipe's cover on it. As each pushed or pulled block becomes a moving block, a covered pipe's
- * cover is taken off its old spot (before that spot is cleared, so it never drops) and handed to the moving block,
- * which lands it ({@link MixinPistonMovingBlockEntity_ExternalFacadeCover}). Runs on both sides: the client animates
- * pistons itself, so it carries its own copy and the cover shows the whole way.
+ * A piston keeps a covered pipe's cover on it. As each pushed or pulled block becomes a moving block,
+ * a covered pipe's cover is taken off its old spot (before that spot is cleared, so it never drops) and handed to the
+ * moving block, which lands it ({@link MixinPistonMovingBlockEntity_ExternalFacadeCover}). Runs on both sides: the
+ * client animates pistons itself, so it carries its own copy and the cover shows the whole way.
  */
 @Mixin(PistonBaseBlock.class)
 public abstract class MixinPistonBaseBlock_ExternalFacadeCover {

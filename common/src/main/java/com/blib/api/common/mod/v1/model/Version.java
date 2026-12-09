@@ -48,9 +48,9 @@ public record Version(
      * Parses {@code major.minor.patch}, with an optional {@code -suffix} and an optional {@code +build} tag.
      *
      * @throws IllegalArgumentException if the numeric part is not three dot-separated integers. Callers reading a
-     *                                  version off another mod must catch this: other mods may version differently, and
-     *                                  that must never bring the game down (the loader-service implementations fail
-     *                                  soft to null).
+     *                                  version off another mod must catch this: other mods may version differently,
+     *                                  and that must never bring the game down (the loader-service implementations
+     *                                  fail soft to null).
      */
     public static Version parse(String input) {
         String versionPart;

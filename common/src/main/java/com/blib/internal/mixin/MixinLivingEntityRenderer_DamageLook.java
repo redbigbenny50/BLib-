@@ -18,8 +18,8 @@ import java.util.List;
 import com.blib.mod.client.blood.DamageLookLayer;
 
 /**
- * Gives every vanilla-style mob renderer the advanced blood damage look. Added at the end of the base constructor, so
- * it sits before the layers each renderer adds itself: armour, held items and eyes draw over it.
+ * Gives every vanilla-style mob renderer the advanced blood damage look. Added at the end of the base
+ * constructor, so it sits before the layers each renderer adds itself: armour, held items and eyes draw over it.
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class MixinLivingEntityRenderer_DamageLook<T extends LivingEntity, M extends EntityModel<T>> {

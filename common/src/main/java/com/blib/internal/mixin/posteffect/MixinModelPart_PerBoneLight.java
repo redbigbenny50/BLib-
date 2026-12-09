@@ -14,9 +14,9 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import com.blib.api.client.posteffect.v1.BLibPerBoneLightContext;
 
 /**
- * In thermal vision, replaces the entity's {@code packedLight} with light sampled at each bone's world position, so
- * heat varies per bone. The entity PoseStack holds no camera rotation, so its origin is the bone's camera-relative
- * position; adding the camera position gives world coordinates. No-op outside thermal mode.
+ * In thermal vision, replaces the entity's {@code packedLight} with light sampled at each bone's world position, so heat
+ * varies per bone. The entity PoseStack holds no camera rotation, so its origin is the bone's camera-relative position;
+ * adding the camera position gives world coordinates. No-op outside thermal mode.
  */
 @Mixin(ModelPart.class)
 public abstract class MixinModelPart_PerBoneLight {

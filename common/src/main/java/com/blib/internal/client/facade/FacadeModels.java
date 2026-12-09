@@ -135,10 +135,10 @@ public final class FacadeModels {
     }
 
     /**
-     * Wraps each coverable other-mod pipe's own colour handler (or none) so it also answers a disguised cover's tint,
-     * which arrives with {@link FacadeCoveredBakedModel#EXTERNAL_TINT_OFFSET} added. Registering a handler of our own
-     * would throw the pipe's away. Done at each model bake, after every mod has registered its handlers; a pipe already
-     * wrapped is left alone.
+     * Wraps each coverable other-mod pipe's own colour handler (or none) so it also answers a disguised cover's
+     * tint, which arrives with {@link FacadeCoveredBakedModel#EXTERNAL_TINT_OFFSET} added. Registering a handler of our
+     * own would throw the pipe's away. Done at each model bake, after every mod has registered its handlers; a pipe
+     * already wrapped is left alone.
      */
     private static void wrapExternalColors() {
         var access = colorAccess;
@@ -209,9 +209,9 @@ public final class FacadeModels {
     }
 
     /**
-     * Every facade block and every block that can carry a facade cover, for colour registration. A coverable block gets
-     * BLib's handler, so it must not rely on a colour handler of its own (avp_human's pipes and cables have none; their
-     * own faces are untinted, and this handler leaves untinted faces alone).
+     * Every facade block and every block that can carry a facade cover, for colour registration. A coverable block
+     * gets BLib's handler, so it must not rely on a colour handler of its own (avp_human's pipes and cables have none;
+     * their own faces are untinted, and this handler leaves untinted faces alone).
      */
     public static Block[] facadeBlocks() {
         var blocks = new ArrayList<Block>();

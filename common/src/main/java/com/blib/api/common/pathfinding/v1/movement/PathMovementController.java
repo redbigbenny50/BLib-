@@ -28,8 +28,7 @@ public final class PathMovementController {
         Vec3 waypointCenter,
         double speedMultiplier
     ) {
-        // A wall or ceiling stretch of the route (or a mantle) is driven by the climb controller instead: walking,
-        // leaping
+        // A wall or ceiling stretch of the route (or a mantle) is driven by the climb controller instead: walking, leaping
         // and swimming below all assume a body under gravity.
         if (SurfaceClimbController.follow(actor, navigator, waypointCenter, speedMultiplier)) {
             return;
@@ -54,10 +53,8 @@ public final class PathMovementController {
         // and jumping on top of it launches the mob upward.
         if (inClimbableBlock(actor)) {
             if (waypointCenter.y > actor.getY() + 0.5) {
-                // Both: vanilla's travel keys the lift on the jump flag, but only on the tick it is set, and this runs
-                // from the AI
-                // tick, so the lift is also written directly. The climbable clamp only bounds the fall, so a 0.2 rise
-                // survives it.
+                // Both: vanilla's travel keys the lift on the jump flag, but only on the tick it is set, and this runs from the AI
+                // tick, so the lift is also written directly. The climbable clamp only bounds the fall, so a 0.2 rise survives it.
                 actor.getJumpControl().jump();
 
                 var motion = actor.getDeltaMovement();
@@ -67,10 +64,8 @@ public final class PathMovementController {
                 }
             }
 
-            // Ledge nudge: at the top rung the next waypoint is beside the column, one block up. The climbable clamp
-            // caps
-            // horizontal motion at 0.15/tick and the move control alone can leave a body hanging on the lip; a small
-            // push toward
+            // Ledge nudge: at the top rung the next waypoint is beside the column, one block up. The climbable clamp caps
+            // horizontal motion at 0.15/tick and the move control alone can leave a body hanging on the lip; a small push toward
             // the waypoint carries it over. Off-column waypoints only.
             var dx = waypointCenter.x - actor.getX();
             var dz = waypointCenter.z - actor.getZ();

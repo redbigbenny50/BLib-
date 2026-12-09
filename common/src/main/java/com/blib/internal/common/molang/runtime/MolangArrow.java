@@ -4,8 +4,8 @@ import com.blib.internal.common.molang.MolangQueryContext;
 import com.blib.internal.common.molang.math.IValue;
 
 /**
- * {@code entity->expression}: evaluates the right side as if animating the entity on the left
- * ({@code t.pig->q.health}). If the left side is not an entity the current {@link MolangQueryContext} accepts (see
+ * {@code entity->expression}: evaluates the right side as if animating the entity on the left ({@code t.pig->q.health}).
+ * If the left side is not an entity the current {@link MolangQueryContext} accepts (see
  * {@link MolangQueryContext#pushEntity}), including a removed one, it gives 0 without evaluating the right side.
  */
 public final class MolangArrow implements MolangObjectValue {

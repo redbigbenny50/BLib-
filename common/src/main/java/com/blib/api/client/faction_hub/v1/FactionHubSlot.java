@@ -1,8 +1,9 @@
 package com.blib.api.client.faction_hub.v1;
 
 /**
- * The four module buttons. All four always show; selecting a module that is not installed says to install it to unlock
- * it. So BLib knows all four - their order, colours and banner - and a module only has to fill its page in.
+ * The four module buttons. All four always show; selecting a module that is not installed says to install it to
+ * unlock it. So BLib knows all four - their order, colours and banner - and a
+ * module only has to fill its page in.
  */
 public enum FactionHubSlot {
 

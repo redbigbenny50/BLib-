@@ -473,8 +473,8 @@ public class AzBone {
     }
 
     /**
-     * Sets the transform without marking any channel as changed. Pose modifiers use it to undo their own writes, so the
-     * next frame's controllers see the bone exactly as they left it.
+     * Sets the transform without marking any channel as changed. Pose modifiers use it
+     * to undo their own writes, so the next frame's controllers see the bone exactly as they left it.
      */
     public void setTransformUnmarked(Vector3fc position, Vector3fc rotation, Vector3fc scale) {
         this.position.set(position);

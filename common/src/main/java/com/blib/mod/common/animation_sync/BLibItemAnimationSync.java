@@ -9,8 +9,8 @@ import com.blib.api.client.animation.v1.command.play_behavior.AzPlayBehaviors;
 import com.blib.mod.BLib;
 
 /**
- * Server-side entry point for playing an item animation on every client that can see the holder. {@code AzCommand} only
- * dispatches locally, and a locally dispatched loop is lost because the renderer gets a new stack each frame.
+ * Server-side entry point for playing an item animation on every client that can see the holder. {@code AzCommand}
+ * only dispatches locally, and a locally dispatched loop is lost because the renderer gets a new stack each frame.
  */
 public final class BLibItemAnimationSync {
 

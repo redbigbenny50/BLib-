@@ -23,8 +23,8 @@ import com.blib.api.common.block.v1.facade.FacadeCover;
 public class FacadeCoveredBakedModel implements BakedModel {
 
     /**
-     * A cover on another mod's pipe tints its disguise through tint indices moved up by this much, so they never
-     * collide with the pipe's own tinted faces; BLib's wrapper round the pipe's colour handler answers them
+     * A cover on another mod's pipe tints its disguise through tint indices moved up by this much, so they
+     * never collide with the pipe's own tinted faces; BLib's wrapper round the pipe's colour handler answers them
      * ({@code FacadeModels.wrapExternalColors}).
      */
     public static final int EXTERNAL_TINT_OFFSET = 1000;

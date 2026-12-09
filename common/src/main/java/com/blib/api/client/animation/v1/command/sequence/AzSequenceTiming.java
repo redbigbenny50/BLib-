@@ -9,9 +9,9 @@ import java.util.function.ToDoubleFunction;
 
 /**
  * Controller playback settings and animation lengths an {@link AzSequencePlayer} needs to place anchored events
- * ({@link AzSequenceEvent#isAnchored()}). Stages with their own properties override these values. On the server, give
- * the lengths by hand; on the client, {@code AzAnimationTrack#sequenceTiming()} reads them from the file. Events whose
- * time can't be worked out are skipped with a warning.
+ * ({@link AzSequenceEvent#isAnchored()}). Stages with their own properties override these values. On the server,
+ * give the lengths by hand; on the client, {@code AzAnimationTrack#sequenceTiming()} reads them from the file. Events
+ * whose time can't be worked out are skipped with a warning.
  */
 public final class AzSequenceTiming {
 

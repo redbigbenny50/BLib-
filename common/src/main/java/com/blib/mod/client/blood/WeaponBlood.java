@@ -115,8 +115,8 @@ public final class WeaponBlood {
     }
 
     /**
-     * The blood the server kept for this holder's weapon, told when the holder comes into view or this player logs back
-     * in. Never lowers what is already on it.
+     * The blood the server kept for this holder's weapon, told when the holder comes into view or this player
+     * logs back in. Never lowers what is already on it.
      *
      * @param born the game time of the last hit that bloodied it
      */

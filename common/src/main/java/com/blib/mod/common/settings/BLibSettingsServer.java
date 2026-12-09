@@ -25,8 +25,8 @@ public final class BLibSettingsServer {
     private BLibSettingsServer() {}
 
     /**
-     * {@code /avp alien settings} and the rest. Anyone may open it: non-ops see every setting but can't change them,
-     * which is checked when a change arrives, not here.
+     * {@code /avp alien settings} and the rest. Anyone may open it: non-ops see every setting but can't change
+     * them, which is checked when a change arrives, not here.
      */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         var root = Commands.literal("avp");

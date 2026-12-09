@@ -13,8 +13,8 @@ import com.blib.api.common.pathfinding.v1.node.PathNode;
 
 /**
  * One mob's wall and ceiling climbing state, owned by the server and synced to the client through {@link Sync}.
- * Renderers read {@link #isAttached()}, {@link #getUp(float)}, {@link #getForward(float)} and the mantle getters; on
- * the server {@link #consumeLanding()} reports once when the mob lands after letting go.
+ * Renderers read {@link #isAttached()}, {@link #getUp(float)}, {@link #getForward(float)} and the mantle getters;
+ * on the server {@link #consumeLanding()} reports once when the mob lands after letting go.
  */
 public final class SurfaceClimbState {
 
@@ -303,8 +303,8 @@ public final class SurfaceClimbState {
     // ---------------------------------------------------------------- eased orientation
 
     /**
-     * Eased orientation, so the body turns rather than snapping at every block of a stepped wall. Stepped once a tick
-     * on both sides, since the server's limb hitboxes use the same placement.
+     * Eased orientation, so the body turns rather than snapping at every block of a stepped wall. Stepped once a tick on
+     * both sides, since the server's limb hitboxes use the same placement.
      */
     private final Vector3f easedUp = new Vector3f(0.0f, 1.0f, 0.0f);
 
@@ -421,10 +421,9 @@ public final class SurfaceClimbState {
     }
 
     /**
-     * {@return whether the climbing body is lying flat} Under a ceiling, or moving off a wall into a crawl-height
-     * opening, a mob that can crawl takes its crawl height instead of its standing height. A mob's dimensions code
-     * reads this (with {@link #isAttached()}) to shrink its box; BLib refreshes the box on both sides when it changes.
-     * Synced.
+     * {@return whether the climbing body is lying flat} Under a ceiling, or moving off a wall into a crawl-height opening,
+     * a mob that can crawl takes its crawl height instead of its standing height. A mob's dimensions code reads this (with
+     * {@link #isAttached()}) to shrink its box; BLib refreshes the box on both sides when it changes. Synced.
      */
     public boolean isFlat() {
         return (mob.getEntityData().get(sync.flags()) & FLAG_FLAT) != 0;
@@ -546,8 +545,7 @@ public final class SurfaceClimbState {
             mob.refreshDimensions();
         }
 
-        // No allocation per tick: every climber in view runs this every client tick, climbing or not. The previous
-        // values are
+        // No allocation per tick: every climber in view runs this every client tick, climbing or not. The previous values are
         // copied in place, and skipped entirely once a body that is not climbing has settled.
         if ((shape & FLAG_ATTACHED) == 0 && previousSettled) {
             return;

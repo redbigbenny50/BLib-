@@ -15,11 +15,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.blib.api.common.pathfinding.v1.movement.ThinBarrierPasser;
 
 /**
- * A fence gate has no collision for a {@link ThinBarrierPasser} (the large xenomorph castes): see that interface for
- * why, and for what was read from the game's code about where an entity's collision is decided.
+ * A fence gate has no collision for a {@link ThinBarrierPasser} (the large xenomorph castes): see that
+ * interface for why, and for what was read from the game's code about where an entity's collision is decided.
  * <p>
- * {@code require = 0}: if another mod has replaced this method and this cannot be applied, the game still starts - the
- * block then stops those mobs as it always did.
+ * {@code require = 0}: if another mod has replaced this method and this cannot be applied, the game still starts -
+ * the block then stops those mobs as it always did.
  * </p>
  */
 @Mixin(FenceGateBlock.class)

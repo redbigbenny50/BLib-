@@ -100,9 +100,9 @@ public final class BLibPathFinder {
     private static final Logger LOGGER = LoggerFactory.getLogger(BLibPathFinder.class);
 
     /**
-     * How long a new search waits for a superseded one to stop. It should never come close: the old search checks its
-     * stop flag on every step and leaves within microseconds. If it is ever hit, the new search proceeds anyway and the
-     * chunk release is skipped (see searchGeneration).
+     * How long a new search waits for a superseded one to stop. It should never come close: the old search checks its stop
+     * flag on every step and leaves within microseconds. If it is ever hit, the new search proceeds anyway and the chunk
+     * release is skipped (see searchGeneration).
      */
     private static final long ABANDON_WAIT_MILLIS = 250L;
 
@@ -115,8 +115,8 @@ public final class BLibPathFinder {
 
     /**
      * Bumped every time a new search begins preparing. A background search releases the chunk snapshot on exit only if
-     * this has not moved since it was dispatched, i.e. nothing newer can be using the snapshot. A superseded search
-     * never releases; the new search's own prepare resets the snapshot anyway.
+     * this has not moved since it was dispatched, i.e. nothing newer can be using the snapshot. A superseded search never
+     * releases; the new search's own prepare resets the snapshot anyway.
      */
     private volatile long searchGeneration;
 
@@ -200,8 +200,8 @@ public final class BLibPathFinder {
 
     /**
      * Whether the next searches may run a climbing pass. Off until the mob turns it on (through
-     * {@code PathNavigator.setSurfaceClimbAllowed}), and it does nothing unless the evaluator's config can climb. Read
-     * on the thread that starts a search, before any background work.
+     * {@code PathNavigator.setSurfaceClimbAllowed}), and it does nothing unless the evaluator's config can climb. Read on
+     * the thread that starts a search, before any background work.
      */
     private volatile boolean surfaceClimbAllowed;
 
@@ -237,8 +237,8 @@ public final class BLibPathFinder {
 
     /**
      * Whether the next searches aim at a hold on a wall or ceiling (the target cell, or the nearest hold within three
-     * blocks above or below it) rather than at the floor. Only takes effect while climbing is allowed; the climbing
-     * pass then runs on its own, and the ordinary search is the fallback if no hold can be reached.
+     * blocks above or below it) rather than at the floor. Only takes effect while climbing is allowed; the climbing pass
+     * then runs on its own, and the ordinary search is the fallback if no hold can be reached.
      */
     private volatile boolean surfaceGoalPreferred;
 
@@ -341,9 +341,9 @@ public final class BLibPathFinder {
      * Picks between the ordinary result and the climbing pass's.
      * <p>
      * The climbing search contains every ordinary move too, so when it reaches the target its route is never worse. If
-     * that route never leaves the floor, the ordinary one is kept. A climbing route that does not reach the target is
-     * only used when there is nothing else, and only if it ends standing - never a partial route that leaves the mob
-     * hanging on a wall.
+     * that route never leaves the floor, the ordinary one is kept. A climbing route that does not reach the target is only
+     * used when there is nothing else, and only if it ends standing - never a partial route that leaves the mob hanging on
+     * a wall.
      */
     private static @Nullable BLibPath chooseSurfaceResult(
         @Nullable BLibPath groundPath,
@@ -362,10 +362,8 @@ public final class BLibPathFinder {
             return surfacePath;
         }
 
-        // Neither reaches. A partial walk that ends at the base of a cliff must not always beat a partial climb that
-        // got
-        // halfway up: the one that ends nearer the target wins, the climb by a clear margin, so each re-plan takes it
-        // further.
+        // Neither reaches. A partial walk that ends at the base of a cliff must not always beat a partial climb that got
+        // halfway up: the one that ends nearer the target wins, the climb by a clear margin, so each re-plan takes it further.
         if (surfacePath.getNodes().isEmpty()) {
             return groundPath;
         }
@@ -374,8 +372,7 @@ public final class BLibPathFinder {
             return surfacePath;
         }
 
-        // A climb that does not arrive and ends hanging on a wall is a dead end (the underside of a roof, say), not
-        // progress.
+        // A climb that does not arrive and ends hanging on a wall is a dead end (the underside of a roof, say), not progress.
         // A partial climb wins only if it ends standing somewhere.
         if (surfacePath.getNodes().getLast().isSurface()) {
             return groundPath;
@@ -463,8 +460,7 @@ public final class BLibPathFinder {
         PathSearchMode mode,
         @Nullable SearchTicket ticket
     ) {
-        // Going to a hold (the ceiling above its prey): the climbing pass aimed at that hold, the ordinary search only
-        // if no
+        // Going to a hold (the ceiling above its prey): the climbing pass aimed at that hold, the ordinary search only if no
         // hold can be reached, so the mob at least gets under it.
         if (surfaceGoalPreferred) {
             var holdPath = searchSurfacePass(climber, startPos, targetPos, true);
@@ -483,10 +479,8 @@ public final class BLibPathFinder {
             return chosen;
         }
 
-        // One search, not two: the climbing pass already contains every walking move, so whenever climbing is allowed
-        // it is
-        // the search. A route that never needs a wall comes out as a walk, one that does comes out as a climb, from the
-        // same
+        // One search, not two: the climbing pass already contains every walking move, so whenever climbing is allowed it is
+        // the search. A route that never needs a wall comes out as a walk, one that does comes out as a climb, from the same
         // graph; no rules picking between a partial walk and a partial climb.
         var dx = (double) (targetPos.getX() - startPos.getX());
         var dz = (double) (targetPos.getZ() - startPos.getZ());
@@ -496,12 +490,9 @@ public final class BLibPathFinder {
             return searchBlocks(startPos, targetPos, corridor, mode, false);
         }
 
-        // On the server thread, walk first. The climbing pass costs several times more per node than a walk, and
-        // server-thread
-        // searches are mostly ground chases (which may dig, so they can't go async) that never need a wall. There the
-        // walk
-        // goes first and the climbing pass runs only when the walk does not arrive. In the background, where the cost
-        // is off
+        // On the server thread, walk first. The climbing pass costs several times more per node than a walk, and server-thread
+        // searches are mostly ground chases (which may dig, so they can't go async) that never need a wall. There the walk
+        // goes first and the climbing pass runs only when the walk does not arrive. In the background, where the cost is off
         // the server tick, the single combined search stays (see above).
         if (RUNNING_TICKET.get() == null) {
             var walk = searchBlocks(startPos, targetPos, corridor, mode, false);
@@ -533,8 +524,7 @@ public final class BLibPathFinder {
 
             var climb = standingEnd(searchSurfacePass(climber, startPos, targetPos), targetPos);
 
-            // A climb that arrives by breaking something: over before through here too - one short look, digging off,
-            // for a climb
+            // A climb that arrives by breaking something: over before through here too - one short look, digging off, for a climb
             // that arrives without.
             if (climb != null && climb.isReached() && breaksBlocks(climb)) {
                 var over = wayOverInsteadOfDig(climber, startPos, targetPos);
@@ -548,8 +538,7 @@ public final class BLibPathFinder {
                 }
             }
 
-            // When neither arrives, the one that ends nearer the target wins (the climb on a tie). For a climber
-            // already up a tree
+            // When neither arrives, the one that ends nearer the target wins (the climb on a tie). For a climber already up a tree
             // beside its prey, a walk that does not arrive is a route back down to wherever walking gets closest.
             var chosen = climb == null || climb.getNodes().isEmpty()
                 ? walk
@@ -604,9 +593,9 @@ public final class BLibPathFinder {
 
     /**
      * An unfinished route that leads away is not a route. A partial route can drop a climber off its wall to a floor
-     * further from its target, and the next search sends it back up. A route that falls short is only worth following
-     * if it ends nearer the target than the mob already is; otherwise it is thrown away, the mob holds where it is, and
-     * the next search (its prey moves, a route opens) takes it on from there.
+     * further from its target, and the next search sends it back up. A route that falls short is only worth following if
+     * it ends nearer the target than the mob already is; otherwise it is thrown away, the mob holds where it is, and the
+     * next search (its prey moves, a route opens) takes it on from there.
      *
      * @return the path, or null when it falls short and gains nothing
      */
@@ -651,10 +640,8 @@ public final class BLibPathFinder {
 
         for (var index = nodes.size() - 1; index > 0; index--) {
             if (!nodes.get(index).isSurface()) {
-                // Unless the climb beyond that floor gets it much nearer its target. Cutting every unfinished climb
-                // back to the last
-                // floor would mean a target with nowhere to stand beside it (prey in a tree) is never climbed to. A
-                // hold on the wall
+                // Unless the climb beyond that floor gets it much nearer its target. Cutting every unfinished climb back to the last
+                // floor would mean a target with nowhere to stand beside it (prey in a tree) is never climbed to. A hold on the wall
                 // a few blocks from its prey is a good place to be; only a climb that gains little is cut back.
                 var standing = nodes.get(index);
                 var sx = (double) (standing.getX() - targetPos.getX());
@@ -700,22 +687,17 @@ public final class BLibPathFinder {
         climber.beginSurfacePass(surfaceGoal);
         var ordinaryConfig = config;
 
-        // The climbing pass gets a bigger budget: it searches a wall's face as well as the floor, and with the ordinary
-        // budget
-        // it would spend everything at the foot of the cliff. It is not weighted toward height: that sends the search
-        // up
+        // The climbing pass gets a bigger budget: it searches a wall's face as well as the floor, and with the ordinary budget
+        // it would spend everything at the foot of the cliff. It is not weighted toward height: that sends the search up
         // inner walls to dead ends before trying the way out through a doorway.
         config = new SearchConfig(
-            // Background thread: 4x budget, never below MIN_ASYNC_SURFACE_PASS_NODES (a climb up a building from inside
-            // needs
-            // thousands of nodes). Server thread: 2x and no floor, since a failed search spends its whole budget on the
-            // tick.
+            // Background thread: 4x budget, never below MIN_ASYNC_SURFACE_PASS_NODES (a climb up a building from inside needs
+            // thousands of nodes). Server thread: 2x and no floor, since a failed search spends its whole budget on the tick.
             RUNNING_TICKET.get() != null
                 ? Math.max(ordinaryConfig.maxSearchNodes() * SURFACE_PASS_BUDGET_MULTIPLIER, MIN_ASYNC_SURFACE_PASS_NODES)
                 : ordinaryConfig.maxSearchNodes() * SYNC_SURFACE_PASS_BUDGET_MULTIPLIER,
             ordinaryConfig.heuristicWeight(),
-            // A route is built back from its end and cut at maxPathLength steps, so a longer climb would lose its
-            // start. A climb
+            // A route is built back from its end and cut at maxPathLength steps, so a longer climb would lose its start. A climb
             // up and round something tall is easily longer than a walk across a room.
             Math.max(ordinaryConfig.maxPathLength(), SURFACE_PASS_MAX_PATH_LENGTH),
             ordinaryConfig.elevationWeight()
@@ -844,14 +826,13 @@ public final class BLibPathFinder {
 
     /**
      * The long way round, found from the far end. A forward search can spend its whole budget on a building beside an
-     * elevated target, while a search back from the target with two-way moves only finds the way up easily. The strip
-     * it finds then bounds an ordinary forward search, and is kept for cheap re-plans. Background thread only.
+     * elevated target, while a search back from the target with two-way moves only finds the way up easily. The strip it
+     * finds then bounds an ordinary forward search, and is kept for cheap re-plans. Background thread only.
      *
      * @return a route that arrives, or null (nothing found, or not looked for this time)
      */
     private @Nullable BLibPath searchBackFromTarget(UnifiedTerrainEvaluator climber, BlockPos startPos, BlockPos targetPos) {
-        // The wait after searches that found nothing belongs to the target they were for: a new target elsewhere starts
-        // with
+        // The wait after searches that found nothing belongs to the target they were for: a new target elsewhere starts with
         // a clean count.
         if (!within(backSearchGoal, targetPos, CLIMB_GOAL_RADIUS * 2)) {
             backSearchGoal = targetPos.asLong();
@@ -1135,10 +1116,8 @@ public final class BLibPathFinder {
 
         for (int cx = minCX - asyncChunkMargin; cx <= maxCX + asyncChunkMargin; cx++) {
             for (int cz = minCZ - asyncChunkMargin; cz <= maxCZ + asyncChunkMargin; cz++) {
-                // Only chunks that are already loaded are snapshotted; a missing one is left out and the background
-                // search reads it as
-                // air (nothing to stand on, so not walkable). Loading or generating chunks here would block the server
-                // thread (see
+                // Only chunks that are already loaded are snapshotted; a missing one is left out and the background search reads it as
+                // air (nothing to stand on, so not walkable). Loading or generating chunks here would block the server thread (see
                 // BlockAccessor.loadedChunkOrNull).
                 var chunk = com.blib.api.common.pathfinding.v1.evaluator.BlockAccessor.loadedChunkOrNull(level, cx, cz);
                 if (chunk != null) {
@@ -1217,8 +1196,7 @@ public final class BLibPathFinder {
                 RUNNING_TICKET.remove();
                 unifiedEvaluator.cleanup();
 
-                // Order matters: release before finish(). A new search waits on finish(), so once it proceeds the
-                // release is complete
+                // Order matters: release before finish(). A new search waits on finish(), so once it proceeds the release is complete
                 // and can never clear the snapshot it is filling.
                 if (dispatchedGeneration == searchGeneration) {
                     unifiedEvaluator.releaseChunks();
@@ -1275,9 +1253,9 @@ public final class BLibPathFinder {
 
     /**
      * One search for every entry point. The segmented planner's searches (findPathDirect and findPathInCorridor) carry
-     * every synchronous search: re-plans for a moved target, stuck re-plans, and every search that may break blocks.
-     * They search exactly as {@link #findPath} does - the straight swim, then the climbing pass when climbing is
-     * allowed, else the walk - so a re-plan doesn't replace a climb with a walk round the foot of a building.
+     * every synchronous search: re-plans for a moved target, stuck re-plans, and every search that may break blocks. They
+     * search exactly as {@link #findPath} does - the straight swim, then the climbing pass when climbing is allowed, else
+     * the walk - so a re-plan doesn't replace a climb with a walk round the foot of a building.
      */
     private @Nullable BLibPath searchSegment(
         BlockPos startPos,
@@ -1351,8 +1329,8 @@ public final class BLibPathFinder {
     private long @Nullable [] avoidedCells;
 
     /**
-     * Sets cells to leave out of this path finder's searches, as {@code BlockPos.asLong} keys sorted ascending, or null
-     * for none. See {@link UnifiedTerrainEvaluator#setAvoidedCells}.
+     * Sets cells to leave out of this path finder's searches, as {@code BlockPos.asLong} keys sorted ascending, or null for
+     * none. See {@link UnifiedTerrainEvaluator#setAvoidedCells}.
      *
      * @param cells the cells, or null
      */
@@ -1397,12 +1375,12 @@ public final class BLibPathFinder {
     }
 
     /*
-     * Failed-search cap. A failed search always runs to the full node limit, the most expensive search there is, and a
-     * mob keeps re-searching a target it cannot reach. A search to (within two blocks of) the goal this pathfinder just
-     * failed to reach gets half the node budget, then a quarter, then an eighth (never under MIN_CAPPED_NODES), with
-     * one full-budget search every FULL_RETRY_EVERY tries in case a long way round has opened. Reaching the goal, or
-     * asking for a different one, resets it. A capped search still returns its best partial path, so the mob keeps
-     * closing in. Off: /gamerule blibPathFailedSearchCap false.
+     * Failed-search cap. A failed search always runs to the full node limit, the most expensive search there is, and a mob
+     * keeps re-searching a target it cannot reach. A search to (within two blocks of) the goal this pathfinder just failed
+     * to reach gets half the node budget, then a quarter, then an eighth (never under MIN_CAPPED_NODES), with one
+     * full-budget search every FULL_RETRY_EVERY tries in case a long way round has opened. Reaching the goal, or asking for
+     * a different one, resets it. A capped search still returns its best partial path, so the mob keeps closing in.
+     * Off: /gamerule blibPathFailedSearchCap false.
      */
     private static final int MIN_CAPPED_NODES = 128;
 
@@ -2371,8 +2349,7 @@ public final class BLibPathFinder {
             return recorder.startTiming();
         }
 
-        // With no debug recorder attached, the same timing points feed /blib perf's path-phase table while a session
-        // runs on
+        // With no debug recorder attached, the same timing points feed /blib perf's path-phase table while a session runs on
         // the server thread (one static read otherwise).
         return BLibPerfProfiler.pathPhasesWanted() ? System.nanoTime() : 0L;
     }

@@ -147,8 +147,8 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
     }
 
     /**
-     * Draws the glow with {@code texture} instead of the renderer texture's own {@code _glowmask}. The texture is used
-     * as it is (its own colours and transparency), every quad is drawn, and it may be animated.
+     * Draws the glow with {@code texture} instead of the renderer texture's own {@code _glowmask}. The
+     * texture is used as it is (its own colours and transparency), every quad is drawn, and it may be animated.
      */
     public AzAutoGlowingLayer<K, T> withTexture(ResourceLocation texture) {
         return withTexture(context -> texture);

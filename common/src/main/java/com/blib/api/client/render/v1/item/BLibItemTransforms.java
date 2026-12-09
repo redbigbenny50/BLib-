@@ -182,10 +182,10 @@ public class BLibItemTransforms {
         }
 
         /**
-         * Set a separate transform for wall-block placement of this item. Used by callers (e.g. a mob-head block-entity
-         * renderer) that render the same item differently when it's a wall-mounted block vs a floor block. If unset,
-         * callers fall back to {@link #fixed}. Tuned independently of the floor pose since the two visual setups don't
-         * reduce to a single rotation.
+         * Set a separate transform for wall-block placement of this item. Used by callers (e.g. a mob-head
+         * block-entity renderer) that render the same item differently when it's a wall-mounted block vs a
+         * floor block. If unset, callers fall back to {@link #fixed}. Tuned independently of the floor pose since the
+         * two visual setups don't reduce to a single rotation.
          */
         public Builder fixedWall(BLibTransform transform) {
             this.fixedWall = transform;

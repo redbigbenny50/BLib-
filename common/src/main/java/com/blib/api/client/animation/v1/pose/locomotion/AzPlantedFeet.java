@@ -551,10 +551,8 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
             boolean urgent;
 
             if (foot.ownReach) {
-                // A limb lands further ahead than it is ever left behind, so plain distance would re-trigger it on
-                // landing. Due when
-                // its own distance behind, too far to the side, or further ahead than a full stride (the body
-                // reversed).
+                // A limb lands further ahead than it is ever left behind, so plain distance would re-trigger it on landing. Due when
+                // its own distance behind, too far to the side, or further ahead than a full stride (the body reversed).
                 var side = offset.subtract(direction.scale(behind)).length();
                 due = behind > foot.trigger || side > trigger || -behind > legs[i].reachAhead + legs[i].reachBehind;
                 urgent = stretched || distance > Math.max(foot.trigger, foot.ahead) * URGENT;
@@ -739,8 +737,8 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     // ---------------------------------------------------------------- footholds
 
     /**
-     * How long the clip keeps this limb on the ground and how long it swings it, measured from the clip itself (a
-     * running average of the last few strides), and whether it is on the ground in the clip now.
+     * How long the clip keeps this limb on the ground and how long it swings it, measured from the clip itself
+     * (a running average of the last few strides), and whether it is on the ground in the clip now.
      */
     private static void trackClipRhythm(Foot foot, boolean stance, double dt, boolean reset) {
         if (reset) {
@@ -784,8 +782,8 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     }
 
     /**
-     * Which limb is which limb's mirror twin (left foot and right foot, left hand and right hand): the limb of the
-     * other stepping set, with as many bones, whose bind-pose tip is this one's mirror image. Worked out once.
+     * Which limb is which limb's mirror twin (left foot and right foot, left hand and right hand): the limb of
+     * the other stepping set, with as many bones, whose bind-pose tip is this one's mirror image. Worked out once.
      */
     private void pairTwins(AzPoseContext<T> pose, State state) {
         for (var i = 0; i < legs.length; i++) {
@@ -877,12 +875,12 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     }
 
     /**
-     * A limb's home: the surface under its rest spot, if the limb can reach it. If not - the spot is over the edge of a
-     * ledge, or over a gap - the surface under a point halfway in toward the body's centre line, then on the centre
-     * line itself: a foot finds the edge it is standing by instead of hanging beside it. Null when there is no hold in
-     * reach at all. Up to three surface searches, once a tick. The choice made last tick is kept out to the limb's
-     * whole reach and a different one is taken only a little inside it, so a hold right at the limit (a drop of a few
-     * snow layers, under a body that bobs) does not flick between two answers.
+     * A limb's home: the surface under its rest spot, if the limb can reach it. If not - the spot is over the
+     * edge of a ledge, or over a gap - the surface under a point halfway in toward the body's centre line, then on the
+     * centre line itself: a foot finds the edge it is standing by instead of hanging beside it. Null when there is no
+     * hold in reach at all. Up to three surface searches, once a tick. The choice made last tick is kept out to the
+     * limb's whole reach and a different one is taken only a little inside it, so a hold right at the limit (a drop of
+     * a few snow layers, under a body that bobs) does not flick between two answers.
      */
     private void findHome(LivingEntity entity, Basis basis, Foot foot) {
         var rest = Objects.requireNonNull(foot.rest);
@@ -907,9 +905,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     }
 
     /**
-     * Where a step lands: the rest spot as it will be when the foot comes down, plus the lead, limited to what the limb
-     * can reach. Tries the full (reach-lengthened) lead, then that pulled into reach, half the lead, no lead, and
-     * finally in toward the centre line.
+     * Where a step lands: the rest spot as it will be when the foot comes down, plus the lead, limited to what the limb can
+     * reach. Tries the full (reach-lengthened) lead, then that pulled into reach, half the lead, no lead, and finally in
+     * toward the centre line.
      *
      * @return whether a landing was found; it is in {@code foot.to}, {@code foot.toBlock} and {@code foot.toFace}
      */
@@ -1009,9 +1007,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     private static int debugLinesThisSecond;
 
     /**
-     * Debug view of a planted limb while {@code /blib debug climbing on} is set (single-player or LAN host only): a
-     * sparkle at the planted spot and a flame at the solved tip each tick, plus {@code [ClimbDebug] limb} log lines on
-     * landing and every two seconds.
+     * Debug view of a planted limb while {@code /blib debug climbing on} is set (single-player or LAN host only): a sparkle
+     * at the planted spot and a flame at the solved tip each tick, plus {@code [ClimbDebug] limb} log lines on landing and
+     * every two seconds.
      */
     private void debugLimb(LivingEntity entity, int index, AzBoneChain chain, Basis basis, Foot foot, long gameTime) {
         if (foot.progress >= 0.0f || foot.freeTip == null) {
@@ -1628,11 +1626,11 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         }
 
         /**
-         * Names the bone that hangs off the end of the leg just added (the foot on an ankle, the hand on a forearm), so
-         * it stops playing the clip while its limb is planted: it is held at the attitude the clip gives it while that
-         * limb is the one on the ground, its fingers, toes and claws with it, and the limb is planted so the lowest
-         * real point of all of that sits on the surface ({@link AzLimbEnd}). Used with {@link #restFromClip}; ignored
-         * otherwise, and if the model has no such bone under the leg's last bone.
+         * Names the bone that hangs off the end of the leg just added (the foot on an ankle, the hand on a
+         * forearm), so it stops playing the clip while its limb is planted: it is held at the attitude the clip gives
+         * it while that limb is the one on the ground, its fingers, toes and claws with it, and the limb is planted so
+         * the lowest real point of all of that sits on the surface ({@link AzLimbEnd}). Used with
+         * {@link #restFromClip}; ignored otherwise, and if the model has no such bone under the leg's last bone.
          *
          * @param bone the bone's name; a child (or further descendant) of the leg's last bone
          * @return this builder
@@ -1657,10 +1655,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         }
 
         /**
-         * Gives the leg just added its own stride instead of {@link #triggerDistance}: it lands {@code ahead} blocks in
-         * front of its rest spot and lets go {@code behind} blocks behind. Values are for full head-first stride and
-         * shrink like the trigger distance at low speed. Keep {@code ahead + behind} similar for limbs that step
-         * together.
+         * Gives the leg just added its own stride instead of {@link #triggerDistance}: it lands {@code ahead} blocks in front
+         * of its rest spot and lets go {@code behind} blocks behind. Values are for full head-first stride and shrink like the
+         * trigger distance at low speed. Keep {@code ahead + behind} similar for limbs that step together.
          *
          * @param ahead  how far in front of its rest spot the limb lands, in blocks; 0 or more
          * @param behind how far behind its rest spot the limb is left before it steps, in blocks; at least 0.02
@@ -1706,9 +1703,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         }
 
         /**
-         * Steps in time with the playing clip: the limb lifts and lands when the clip's swing does, so feet match the
-         * clip's bob. Falls back to distance stepping when the clip isn't walking the limb. Needs {@link #restFromClip}
-         * and a mirror twin in the other set. Off unless called.
+         * Steps in time with the playing clip: the limb lifts and lands when the clip's swing does, so feet match the clip's
+         * bob. Falls back to distance stepping when the clip isn't walking the limb. Needs {@link #restFromClip} and a mirror
+         * twin in the other set. Off unless called.
          *
          * @return this builder
          */
@@ -1733,9 +1730,8 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
 
         /**
          * How far the claws of a planted limb sink into the surface it holds, in blocks. For limbs with an
-         * {@link #endBone}. The claws are the bones at the very ends (those with no bone below them); the fingers, the
-         * hand or foot and the limb stay at the face, pressed in by no more than three tenths of this. 0 (the default):
-         * everything rests on the face.
+         * {@link #endBone}. The claws are the bones at the very ends (those with no bone below them); the fingers, the hand or foot and the limb stay
+         * at the face, pressed in by no more than three tenths of this. 0 (the default): everything rests on the face.
          *
          * @param blocks the depth
          * @return this builder
@@ -1757,9 +1753,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         }
 
         /**
-         * Longer strides at speed: the trigger distance grows by the distance the mob covers in {@code ticks}, up to
-         * {@code maxDistance}. Standing and turning on the spot it steps at {@link #triggerDistance} (short, so its
-         * legs do not cross); walking it strides. Off unless called.
+         * Longer strides at speed: the trigger distance grows by the distance the mob covers in {@code ticks},
+         * up to {@code maxDistance}. Standing and turning on the spot it steps at {@link #triggerDistance} (short, so
+         * its legs do not cross); walking it strides. Off unless called.
          *
          * @param ticks       how many ticks of travel are added to the trigger distance
          * @param maxDistance the longest the trigger distance grows to, in blocks

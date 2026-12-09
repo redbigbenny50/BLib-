@@ -99,8 +99,7 @@ final class PathNavigationPlanningComponent {
         var request = state.requestContext(entityPos, rawTarget, searchTarget);
         state.enterPlanning(request, null, null, System.nanoTime(), activePath);
 
-        // The partial-path stall applies to stuck replans too: a mob that keeps getting the same partial path from the
-        // same
+        // The partial-path stall applies to stuck replans too: a mob that keeps getting the same partial path from the same
         // spot is not unstuck by computing it again.
         if (
             (!stuckReplan && failureBackoff.isInFailureCooldown(state, entityPos))
@@ -144,8 +143,8 @@ final class PathNavigationPlanningComponent {
     }
 
     /**
-     * As {@link #executeAsync(BlockPos, BlockPos, PathfindingFeatures)}; a stuck re-plan keeps its stuck history, as
-     * the blocking one does, so the same stuck step a second time still stops instead of re-planning forever.
+     * As {@link #executeAsync(BlockPos, BlockPos, PathfindingFeatures)}; a stuck re-plan keeps its stuck history, as the
+     * blocking one does, so the same stuck step a second time still stops instead of re-planning forever.
      */
     private CompletableFuture<Result<BLibPath, PathNavigationFailure>> executeAsync(
         BlockPos entityPos,
@@ -344,8 +343,7 @@ final class PathNavigationPlanningComponent {
                 false
             );
 
-            // Advance past any nodes the entity has already reached so the new path doesn't briefly target the start
-            // node
+            // Advance past any nodes the entity has already reached so the new path doesn't briefly target the start node
             // behind the entity.
             if (state.hasActivePath()) {
                 waypointFollower.advanceWaypoints(entityX, entityY, entityZ, entityWidth, entityHeight);
@@ -371,10 +369,8 @@ final class PathNavigationPlanningComponent {
     }
 
     void replanAfterStuck(BlockPos entityAnchorPos) {
-        // A stuck replan can be a full synchronous A* on the server thread (executeAsync falls back to blocking
-        // whenever block
-        // breaking is enabled), and idle mobs get stuck constantly on walls and each other. Rate limiting is what
-        // works: being
+        // A stuck replan can be a full synchronous A* on the server thread (executeAsync falls back to blocking whenever block
+        // breaking is enabled), and idle mobs get stuck constantly on walls and each other. Rate limiting is what works: being
         // stuck a few more ticks costs nothing, and re-running the search every tick won't unstick it faster.
         if (state.tickCount - lastStuckReplanTick < STUCK_REPLAN_COOLDOWN_TICKS) {
             return;
@@ -393,10 +389,10 @@ final class PathNavigationPlanningComponent {
 
     /**
      * Re-plans, in the background for a climber. Re-plans for a moving target, a stuck mob or a queued request normally
-     * run on the server thread, and for a climber each is a climbing search, the heaviest kind. When this mob may
-     * search in the background (async on, not digging) and is allowed to climb, they go to the background thread; the
-     * current route stays active meanwhile, so the mob keeps moving. Every other mob, and any climber that is digging,
-     * re-plans on the server thread.
+     * run on the server thread, and for a climber each is a climbing search, the heaviest kind. When this mob may search in
+     * the background (async on, not digging) and is allowed to climb, they go to the background thread; the current route
+     * stays active meanwhile, so the mob keeps moving. Every other mob, and any climber that is digging, re-plans on the
+     * server thread.
      */
     private void replan(
         BlockPos entityPos,
@@ -407,12 +403,9 @@ final class PathNavigationPlanningComponent {
         if (searchesInBackground()) {
             executeAsync(entityPos, rawTarget, pathfindingFeatures, stuckReplan);
 
-            // A blocking stuck re-plan installs its new route before the stuck check runs again, which restarts the
-            // stuck clock.
-            // A background one lands a few ticks later, and meanwhile the clock (still past its limit) would call the
-            // same step
-            // stuck again, and a second time means stop, cancelling the search it is waiting for. So the clock restarts
-            // here.
+            // A blocking stuck re-plan installs its new route before the stuck check runs again, which restarts the stuck clock.
+            // A background one lands a few ticks later, and meanwhile the clock (still past its limit) would call the same step
+            // stuck again, and a second time means stop, cancelling the search it is waiting for. So the clock restarts here.
             if (stuckReplan) {
                 progressTracker.markProgress();
             }
@@ -700,8 +693,7 @@ final class PathNavigationPlanningComponent {
         pathFinder.setExcludedTerrains(runtimeConfig.getExcludedTerrains());
         pathFinder.setAvoidedCells(currentAvoidedCells());
 
-        // The route we are already on. Null on a first search, which leaves the corridor empty and the search unbiased;
-        // this
+        // The route we are already on. Null on a first search, which leaves the corridor empty and the search unbiased; this
         // only steadies a replan.
         pathFinder.setPreferredCorridor(state.getCurrentPath());
     }

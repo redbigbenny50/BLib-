@@ -72,8 +72,7 @@ public class AzIdentifiableItemStackAnimatorCache {
         var animators = animatorsByView.get(view);
         var existing = animators.get(uuid);
 
-        // Replace a stale animator rather than keeping it (as computeIfAbsent / AzureLib's putIfAbsent would).
-        // AzProvider
+        // Replace a stale animator rather than keeping it (as computeIfAbsent / AzureLib's putIfAbsent would). AzProvider
         // calls this when the stack has no animator or its model changed; every resource reload re-bakes models with a
         // new id, and keeping the old animator would make the provider rebuild a throwaway one every frame.
         var generation = AzBakedModelCache.getInstance().generation();

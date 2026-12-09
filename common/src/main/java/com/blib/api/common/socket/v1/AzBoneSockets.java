@@ -57,8 +57,8 @@ public final class AzBoneSockets {
     }
 
     /**
-     * BLib's server path (Azure's needs its synced hitboxes, which BLib does not use): pose the mob's own geo and
-     * animation files on the server ({@link GeoServerPoses}) and read the bone or locator from there.
+     * BLib's server path (Azure's needs its synced hitboxes, which BLib does not use): pose the mob's own geo
+     * and animation files on the server ({@link GeoServerPoses}) and read the bone or locator from there.
      */
     private static boolean resolveThroughServerPose(Entity entity, AzBoneSocket socket, AzSocketTransform dest) {
         var entry = GeoServerPoses.find(entity);

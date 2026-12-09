@@ -31,8 +31,8 @@ import com.blib.internal.client.model.MeshPolygons;
 import com.blib.internal.client.render.util.RenderUtil;
 
 /**
- * Base renderer that draws a baked model by walking its bone tree recursively, with a pipeline and a layer renderer for
- * layers and animated textures.
+ * Base renderer that draws a baked model by walking its bone tree recursively, with a pipeline and a layer renderer
+ * for layers and animated textures.
  *
  * @param <K> The type of the key used to identify the animatable object. Typically, a UUID for items/entities and Long
  *            for BlockEntities.
@@ -736,8 +736,7 @@ public class AzModelRenderer<K, T> {
         MultiBufferSource bufferSource,
         RenderType renderType
     ) {
-        // A mob in a spawner being broken writes through a crack-overlay pair; refreshing only one half nests overlays
-        // and
+        // A mob in a spawner being broken writes through a crack-overlay pair; refreshing only one half nests overlays and
         // crashes on a closed buffer. Fetch the pair fresh and drop a closed overlay (cracks vanish briefly instead).
         if (containsDecal(buffer) && needsBufferRefresh(buffer)) {
             var fresh = bufferSource.getBuffer(renderType);
@@ -761,9 +760,8 @@ public class AzModelRenderer<K, T> {
     }
 
     /**
-     * Rebuilds {@code renderType} for a different texture, for bones with a texture override. Recognizes the standard
-     * entity render types; anything else falls back to {@link RenderType#entityCutout}. A bone render type override
-     * takes priority.
+     * Rebuilds {@code renderType} for a different texture, for bones with a texture override. Recognizes the standard entity
+     * render types; anything else falls back to {@link RenderType#entityCutout}. A bone render type override takes priority.
      */
     protected RenderType retargetRenderType(
         @Nullable RenderType renderType,

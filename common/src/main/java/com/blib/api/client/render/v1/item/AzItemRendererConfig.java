@@ -312,9 +312,8 @@ public class AzItemRendererConfig extends AzRendererConfig<UUID, ItemStack> {
 
         /**
          * Gives first-person hand contexts their own animator, so first and third person can play different animations.
-         * Target a view with {@code AzCommand#dispatchForItemFirstPerson} or
-         * {@code AzCommand#dispatchForItemThirdPerson}; plain {@code AzCommand#dispatchForItem(Entity, T)} plays on
-         * both.
+         * Target a view with {@code AzCommand#dispatchForItemFirstPerson} or {@code AzCommand#dispatchForItemThirdPerson};
+         * plain {@code AzCommand#dispatchForItem(Entity, T)} plays on both.
          *
          * @return The current instance of the {@code Builder} for method chaining.
          */

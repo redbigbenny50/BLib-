@@ -32,8 +32,8 @@ import com.blib.api.common.dismemberment.v1.LimbDefinitionRegistry;
 
 /**
  * Reload listener for {@code data/<ns>/blib_limbs/<path>.json}: a path naming an entity type defines its limbs; any
- * other path is a template that entity files can use as {@code parent}. Swaps tier 2 of {@link LimbDefinitionRegistry}
- * on each reload; tier-1 Java entries remain.
+ * other path is a template that entity files can use as {@code parent}. Swaps tier 2 of
+ * {@link LimbDefinitionRegistry} on each reload; tier-1 Java entries remain.
  */
 public final class LimbDefinitionDataLoader extends SimplePreparableReloadListener<Map<ResourceLocation, LimbDefinitionDataLoader.File>> {
 

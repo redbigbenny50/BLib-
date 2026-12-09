@@ -26,13 +26,13 @@ import com.blib.mod.common.blood.BloodRecord;
 import com.blib.mod.common.blood.DamageCategory;
 import com.blib.mod.common.network.packet.S2CBloodHitPayload;
 import com.blib.mod.common.network.packet.S2CBloodRecordsPayload;
-import com.blib.mod.common.network.packet.S2CBloodTypesSyncPayload;
 import com.blib.mod.common.network.packet.S2CBloodWeaponPayload;
+import com.blib.mod.common.network.packet.S2CBloodTypesSyncPayload;
 import com.blib.mod.common.registry.init.BLibSoundEvents;
 
 /**
- * The client side of advanced blood: droplets, stains, trails, footprints, weapon blood and the vignette, all drawn
- * from the server's hit packet, and all cleared when the advancedBlood game rule turns off. Missed hits arrive as
+ * The client side of advanced blood: droplets, stains, trails, footprints, weapon blood and the vignette, all drawn from
+ * the server's hit packet, and all cleared when the advancedBlood game rule turns off. Missed hits arrive as
  * {@link BloodRecord}s via {@link BloodReplay} and are laid at their real age, so blood matches for everyone. Live and
  * replayed hits share {@link #spray} and {@link #land}.
  */
@@ -76,8 +76,8 @@ public final class BloodClient {
     }
 
     /**
-     * The hide-blood key: turns all blood off, or back on, for this player only. Nothing is thrown away: what bleeds
-     * while it is hidden waits and is shown when blood comes back.
+     * The hide-blood key: turns all blood off, or back on, for this player only. Nothing is thrown away: what
+     * bleeds while it is hidden waits and is shown when blood comes back.
      */
     public static void toggleHidden() {
         BloodConfig.ensureLoaded();
@@ -101,8 +101,8 @@ public final class BloodClient {
     }
 
     /**
-     * True when Cruor or Hematic is installed and this player's config leaves hit blood to it, so hits don't bleed
-     * twice. Only BLib's hit effects stop; pools other mods place on purpose (avp_alien's acid) still show.
+     * True when Cruor or Hematic is installed and this player's config leaves hit blood to it, so hits don't bleed twice.
+     * Only BLib's hit effects stop; pools other mods place on purpose (avp_alien's acid) still show.
      */
     public static boolean deferToOther() {
         if (cruorLoaded == null) {

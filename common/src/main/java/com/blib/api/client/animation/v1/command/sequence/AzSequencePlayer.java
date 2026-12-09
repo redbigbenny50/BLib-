@@ -12,8 +12,8 @@ import com.blib.api.client.animation.v1.command.AzCommand;
 import com.blib.api.client.animation.v1.command.AzTarget;
 
 /**
- * Plays an {@link AzSequence} on one track and fires its timed events from {@link #tick}. Commands run client-side, so
- * {@link #forEntity}/{@link #forBlockEntity} players belong on the client; for server gameplay timing use an
+ * Plays an {@link AzSequence} on one track and fires its timed events from {@link #tick}. Commands run client-side,
+ * so {@link #forEntity}/{@link #forBlockEntity} players belong on the client; for server gameplay timing use an
  * {@link #eventsOnly} player with the same sequence. Calling {@code play} from a listener cancels the old events.
  *
  * @param <T> the animatable type the commands are sent for
@@ -132,10 +132,11 @@ public final class AzSequencePlayer<T> {
     }
 
     /**
-     * The timing used to place stage-anchored events ({@code eventAt}, {@code eventOnStart}, {@code eventOnEnd}):
-     * animation lengths and the track's speed, transition and so on. On the server, give it the lengths:
-     * {@code AzSequenceTiming.builder().length("windup", 20).build()}. On the client, {@code track.sequenceTiming()}
-     * reads them from the animation file. Plain tick events need no timing. Takes effect from the next {@link #play}.
+     * The timing used to place stage-anchored events ({@code eventAt},
+     * {@code eventOnStart}, {@code eventOnEnd}): animation lengths and the track's speed, transition and so on. On the
+     * server, give it the lengths: {@code AzSequenceTiming.builder().length("windup", 20).build()}. On the client,
+     * {@code track.sequenceTiming()} reads them from the animation file. Plain tick events need no timing. Takes effect
+     * from the next {@link #play}.
      *
      * @param timing the timing
      * @return this player

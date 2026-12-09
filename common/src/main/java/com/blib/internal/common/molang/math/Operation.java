@@ -73,8 +73,8 @@ public enum Operation {
     }
 
     /**
-     * Applies this operation to two numbers. The only implementation of each operator: {@link Operator} evaluates
-     * through here and constant folding uses it too, so the two can't drift apart.
+     * Applies this operation to two numbers. The only implementation of each operator: {@link Operator}
+     * evaluates through here and constant folding uses it too, so the two can't drift apart.
      */
     public double calculate(double a, double b) {
         return switch (this) {

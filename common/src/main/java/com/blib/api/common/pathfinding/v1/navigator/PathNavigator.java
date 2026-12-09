@@ -205,8 +205,8 @@ public final class PathNavigator implements PathNavigatorApi {
     }
 
     /**
-     * Leaves one cell out of this navigator's searches for a while: a spot the mob tried to move into and could not.
-     * Call {@link #requestReplan} after it for a new route that goes round it.
+     * Leaves one cell out of this navigator's searches for a while: a spot the mob tried to move into and could not. Call
+     * {@link #requestReplan} after it for a new route that goes round it.
      *
      * @param pos   the cell
      * @param ticks for how many ticks
@@ -263,9 +263,9 @@ public final class PathNavigator implements PathNavigatorApi {
     }
 
     /**
-     * Aims this navigator's searches at a hold on a wall or ceiling - the requested target cell, or the nearest hold
-     * within three blocks above or below it - instead of the floor. Needs climbing allowed
-     * ({@link #setSurfaceClimbAllowed}) to do anything. A change re-plans at once.
+     * Aims this navigator's searches at a hold on a wall or ceiling - the requested target cell, or the nearest hold within
+     * three blocks above or below it - instead of the floor. Needs climbing allowed ({@link #setSurfaceClimbAllowed}) to do
+     * anything. A change re-plans at once.
      *
      * @param preferred true to aim at a hold
      */
@@ -279,8 +279,8 @@ public final class PathNavigator implements PathNavigatorApi {
     }
 
     /**
-     * Sets the level an aquatic mob prefers to swim at (for example its hive's). A soft preference applied to new
-     * searches; {@link Integer#MIN_VALUE} for none.
+     * Sets the level an aquatic mob prefers to swim at (for example its hive's). A soft preference applied to new searches;
+     * {@link Integer#MIN_VALUE} for none.
      *
      * @param y the preferred feet Y
      */
@@ -375,8 +375,7 @@ public final class PathNavigator implements PathNavigatorApi {
             return;
         }
 
-        // Stuck on a climb: go round the step it cannot take. A stuck re-plan from the same spot finds the same route,
-        // so when
+        // Stuck on a climb: go round the step it cannot take. A stuck re-plan from the same spot finds the same route, so when
         // the step it is stuck on is a climbing one (to or from a hold), that cell is left out of its searches for
         // STUCK_CLIMB_AVOID_TICKS and the re-plan goes round it. Walking routes are untouched.
         var stuckOn = state.getCurrentNode();

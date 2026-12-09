@@ -4,8 +4,8 @@ import com.blib.api.client.model.v1.AzBone;
 
 /**
  * Baked rigid quad mesh for an {@link AzBone}, from a Bedrock {@code poly_mesh}, in the bone's model space (see
- * {@link MeshPolygons}). Immutable and shared: array accessors return copies, so per-frame code should use the indexed
- * getters, which don't allocate.
+ * {@link MeshPolygons}). Immutable and shared: array accessors return copies, so per-frame code should use the
+ * indexed getters, which don't allocate.
  */
 public final class GeoMesh {
 

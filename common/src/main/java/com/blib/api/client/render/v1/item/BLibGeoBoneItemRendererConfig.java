@@ -20,14 +20,10 @@ import com.blib.internal.client.render.item.config.BLibItemRendererConfigs;
  * @param texture            Texture for the bone subtree, usually the source entity's.
  * @param boneName           Bone whose subtree is rendered; nothing outside it is drawn.
  * @param hiddenBoneNames    Descendant bones to hide while rendering the subtree.
- * @param idleTransforms     Per-context transforms when not blocking; missing contexts use
- *                           {@link BLibTransform#IDENTITY}.
- * @param blockingTransforms Transforms while {@code isBlocking} is true, or {@code null} to always use
- *                           {@code idleTransforms}.
- * @param isBlocking         Per-frame blocking check; the default reads the local player, so it suits first person
- *                           only.
- * @param assetConfigId      Asset id when built with {@link #fromAsset} (used by the modeler inspector); null
- *                           otherwise.
+ * @param idleTransforms     Per-context transforms when not blocking; missing contexts use {@link BLibTransform#IDENTITY}.
+ * @param blockingTransforms Transforms while {@code isBlocking} is true, or {@code null} to always use {@code idleTransforms}.
+ * @param isBlocking         Per-frame blocking check; the default reads the local player, so it suits first person only.
+ * @param assetConfigId      Asset id when built with {@link #fromAsset} (used by the modeler inspector); null otherwise.
  */
 public record BLibGeoBoneItemRendererConfig(
     ResourceLocation geoModel,
@@ -53,9 +49,9 @@ public record BLibGeoBoneItemRendererConfig(
     }
 
     /**
-     * Builds a config from a JSON asset entry loaded by {@code BLibItemRendererConfigLoader}. Transforms are read live
-     * via {@link BLibTunableItemTransforms#wrapDynamic}, so reloads apply without a new renderer; model, texture and
-     * bone are fixed at construction. {@code itemId} is the item's registry id.
+     * Builds a config from a JSON asset entry loaded by {@code BLibItemRendererConfigLoader}. Transforms are read live via
+     * {@link BLibTunableItemTransforms#wrapDynamic}, so reloads apply without a new renderer; model, texture and bone are
+     * fixed at construction. {@code itemId} is the item's registry id.
      */
     public static BLibGeoBoneItemRendererConfig fromAsset(
         ResourceLocation itemId,

@@ -200,8 +200,7 @@ public final class PathNode implements Comparable<PathNode> {
         this.pendingCostMalus = costMalus;
         this.pendingBlockBreakPlan = blockBreakPlan != null ? blockBreakPlan : PathBlockBreakPlan.EMPTY;
         this.hasPendingDropEntryWaypoint = false;
-        // A fresh traversal is never a leap unless the leap move sets it again after this: the same node is reached by
-        // other
+        // A fresh traversal is never a leap unless the leap move sets it again after this: the same node is reached by other
         // edges, and one must not inherit another's leap.
         this.hasPendingLeap = false;
         this.hasPendingMantle = false;

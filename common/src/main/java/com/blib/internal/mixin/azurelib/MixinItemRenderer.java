@@ -48,9 +48,9 @@ public class MixinItemRenderer {
     }
 
     /**
-     * From AzureLib 3.2.3: records which entity holds the item for the duration of the render, so item animations can
-     * answer entity queries for the holder like Bedrock attachables. Optional: if the target ever changes, items just
-     * see no holder.
+     * From AzureLib 3.2.3: records which entity holds the item for the duration of the render, so item
+     * animations can answer entity queries for the holder like Bedrock attachables. Optional: if the target ever
+     * changes, items just see no holder.
      */
     @Inject(
         method = "renderStatic(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/level/Level;III)V",

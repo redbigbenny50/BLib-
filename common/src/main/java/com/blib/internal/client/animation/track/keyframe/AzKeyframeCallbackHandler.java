@@ -80,11 +80,7 @@ public class AzKeyframeCallbackHandler<T> {
         return reversed ? sampleTick <= keyframeData.getStartTick() : sampleTick >= keyframeData.getStartTick();
     }
 
-    private void handleCustomKeyframes(
-        T animatable,
-        double adjustedTick,
-        com.blib.api.client.animation.v1.keyframe.data.CustomInstructionKeyframeData[] customInstructions
-    ) {
+    private void handleCustomKeyframes(T animatable, double adjustedTick, com.blib.api.client.animation.v1.keyframe.data.CustomInstructionKeyframeData[] customInstructions) {
         var customKeyframeHandler = keyframeCallbacks.customKeyframeHandler();
 
         for (var keyframeData : customInstructions) {
@@ -105,11 +101,7 @@ public class AzKeyframeCallbackHandler<T> {
         }
     }
 
-    private void handleParticleKeyframes(
-        T animatable,
-        double adjustedTick,
-        com.blib.api.client.animation.v1.keyframe.data.ParticleKeyframeData[] particleInstructions
-    ) {
+    private void handleParticleKeyframes(T animatable, double adjustedTick, com.blib.api.client.animation.v1.keyframe.data.ParticleKeyframeData[] particleInstructions) {
         var particleKeyframeHandler = keyframeCallbacks.particleKeyframeHandler();
 
         for (var keyframeData : particleInstructions) {
@@ -130,11 +122,7 @@ public class AzKeyframeCallbackHandler<T> {
         }
     }
 
-    private void handleSoundKeyframes(
-        T animatable,
-        double adjustedTick,
-        com.blib.api.client.animation.v1.keyframe.data.SoundKeyframeData[] soundInstructions
-    ) {
+    private void handleSoundKeyframes(T animatable, double adjustedTick, com.blib.api.client.animation.v1.keyframe.data.SoundKeyframeData[] soundInstructions) {
         var soundKeyframeHandler = keyframeCallbacks.soundKeyframeHandler();
 
         for (var keyframeData : soundInstructions) {

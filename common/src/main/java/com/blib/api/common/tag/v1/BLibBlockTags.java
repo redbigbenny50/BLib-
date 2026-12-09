@@ -11,8 +11,8 @@ public class BLibBlockTags {
     public static final TagKey<Block> SHOULD_NOT_BE_DESTROYED = create("should_not_be_destroyed");
 
     /**
-     * Blocks a climbing mob will not grip. Every block with a collision shape is climbable unless it is in this tag, so
-     * packs and other mods can opt blocks out. Ships with only the cactus, which hurts whatever holds it.
+     * Blocks a climbing mob will not grip. Every block with a collision shape is climbable unless it is in this
+     * tag, so packs and other mods can opt blocks out. Ships with only the cactus, which hurts whatever holds it.
      */
     public static final TagKey<Block> UNCLIMBABLE = create("pathfinding/unclimbable");
 

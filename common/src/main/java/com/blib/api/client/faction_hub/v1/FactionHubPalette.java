@@ -1,9 +1,9 @@
 package com.blib.api.client.faction_hub.v1;
 
 /**
- * The five shades a faction hub page is drawn in, darkest to brightest, as ARGB. Every page uses the same five roles:
- * {@code bg} the background, {@code d2} the dark grid and planet shade, {@code d1} quiet frames, {@code mid} frames and
- * labels, {@code hi} text and highlights.
+ * The five shades a faction hub page is drawn in, darkest to brightest, as ARGB. Every page uses the same five
+ * roles: {@code bg} the background, {@code d2} the dark grid and planet shade, {@code d1} quiet frames, {@code mid}
+ * frames and labels, {@code hi} text and highlights.
  */
 public record FactionHubPalette(
     int bg,

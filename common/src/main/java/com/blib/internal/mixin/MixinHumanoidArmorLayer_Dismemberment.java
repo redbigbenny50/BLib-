@@ -12,8 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Hides armor over body parts that dismemberment hid on the parent model; the armor layer uses its own
- * {@link HumanoidModel} and would otherwise keep drawing them. Runs at the tail of {@code setPartVisibility}, after the
- * slot mask is applied.
+ * {@link HumanoidModel} and would otherwise keep drawing them. Runs at the tail of {@code setPartVisibility}, after
+ * the slot mask is applied.
  */
 @Mixin(HumanoidArmorLayer.class)
 public abstract class MixinHumanoidArmorLayer_Dismemberment<T extends LivingEntity, M extends HumanoidModel<T>, A extends HumanoidModel<T>> {

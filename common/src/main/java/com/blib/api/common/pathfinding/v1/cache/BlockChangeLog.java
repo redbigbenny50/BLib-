@@ -87,8 +87,8 @@ public final class BlockChangeLog {
     }
 
     /**
-     * The sections inside the box that changed at or after {@code sinceSequence}, so a caller can throw away only what
-     * sits near them instead of everything.
+     * The sections inside the box that changed at or after {@code sinceSequence}, so a caller can throw
+     * away only what sits near them instead of everything.
      *
      * @return the changed sections as {@code SectionPos.asLong} values (empty when nothing changed), or {@code null}
      *         when the box is too large to check or the stamp cannot be trusted - treat {@code null} as "everything

@@ -3,8 +3,8 @@ package com.blib.internal.client.posteffect;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
- * Debug switch for the Iris shader-pack work. {@code -Dblib.iris.stage2=false} stops {@link BLibIrisClassificationPass}
- * from running; on by default.
+ * Debug switch for the Iris shader-pack work. {@code -Dblib.iris.stage2=false} stops
+ * {@link BLibIrisClassificationPass} from running; on by default.
  * <p>
  * It exists to compare the same build with and without that pass while isolating faults. Delete it once it is no longer
  * needed rather than keep an untested second configuration.

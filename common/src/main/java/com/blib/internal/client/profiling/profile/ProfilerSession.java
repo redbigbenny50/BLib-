@@ -12,8 +12,8 @@ import com.blib.api.client.profiling.v1.AzProfileStage;
 import com.blib.api.client.profiling.v1.AzProfilerListener;
 
 /**
- * Aggregates AzureLib stage timings for one run, keyed by stage, root subject and subject. Only the owner thread (the
- * render thread when {@code null}) is measured, so no synchronization is needed.
+ * Aggregates AzureLib stage timings for one run, keyed by stage, root subject and subject. Only the owner thread
+ * (the render thread when {@code null}) is measured, so no synchronization is needed.
  */
 @SuppressWarnings("unused")
 public final class ProfilerSession implements AzProfilerListener {

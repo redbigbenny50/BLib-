@@ -5,8 +5,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
- * Screen-init hooks client code can add at any time. Event handles reject registration after a mod's init window, which
- * has closed by client init, so BLib registers one listener during common init that runs everything added here.
+ * Screen-init hooks client code can add at any time. Event handles reject registration after a mod's init window,
+ * which has closed by client init, so BLib registers one listener during common init that runs everything added here.
  */
 public final class ScreenInitHooks {
 

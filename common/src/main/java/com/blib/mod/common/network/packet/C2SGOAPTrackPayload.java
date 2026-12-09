@@ -31,8 +31,8 @@ public record C2SGOAPTrackPayload(List<Integer> entityIds) implements CustomPack
     );
 
     /**
-     * The id list, with its length checked before anything is made. The plain list codec trusts the count it reads and
-     * sizes a list from it, so a modified client could ask the server for a list billions long.
+     * The id list, with its length checked before anything is made. The plain list codec trusts the count it
+     * reads and sizes a list from it, so a modified client could ask the server for a list billions long.
      */
     private static final class BoundedIntList implements StreamCodec<List<Integer>> {
 

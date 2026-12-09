@@ -29,8 +29,8 @@ import com.blib.internal.client.posteffect.BLibWeatherStage;
 public abstract class MixinLevelRenderer_SkyStage {
 
     /**
-     * Clears the render-stage flags at the top of every level pass. A mod that cancels {@code renderSky} at HEAD skips
-     * the end hook, and a stuck sky flag would make everything after it (even the underwater overlay) read as sky.
+     * Clears the render-stage flags at the top of every level pass. A mod that cancels {@code renderSky} at HEAD skips the
+     * end hook, and a stuck sky flag would make everything after it (even the underwater overlay) read as sky.
      */
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void blib$resetRenderStagesForFrame(

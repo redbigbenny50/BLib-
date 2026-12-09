@@ -344,8 +344,8 @@ public final class AzSequence {
         }
 
         /**
-         * A stage that plays until {@code freezeTick} (animation ticks) and holds that pose. Like
-         * {@code then(name, FREEZE_ON_FRAME, p -> p.withFreezeTickOffset(freezeTick))}.
+         * A stage that plays until {@code freezeTick} (animation ticks) and holds that
+         * pose. Like {@code then(name, FREEZE_ON_FRAME, p -> p.withFreezeTickOffset(freezeTick))}.
          *
          * @param animationName the animation to play
          * @param freezeTick    the tick on the animation's own timeline to freeze on; must be above 0
@@ -360,10 +360,10 @@ public final class AzSequence {
         }
 
         /**
-         * An event when the last stage added so far reaches {@code keyframeTick} on its own animation timeline (the
-         * tick Blockbench shows). Unlike {@link #event}, it follows playback speed, start offsets, transitions, repeats
-         * and earlier stages' lengths. Needs the animation lengths: on the client the player reads them from the
-         * animation file; on the server pass them in with {@link AzSequenceTiming}.
+         * An event when the last stage added so far reaches {@code keyframeTick} on
+         * its own animation timeline (the tick Blockbench shows). Unlike {@link #event}, it follows playback speed,
+         * start offsets, transitions, repeats and earlier stages' lengths. Needs the animation lengths: on the client
+         * the player reads them from the animation file; on the server pass them in with {@link AzSequenceTiming}.
          *
          * @param name         the event name
          * @param keyframeTick the tick on the stage animation's timeline
@@ -381,7 +381,8 @@ public final class AzSequence {
         }
 
         /**
-         * An event when the last stage added so far starts playing (after the transition into it).
+         * An event when the last stage added so far starts playing (after the
+         * transition into it).
          *
          * @param name the event name
          * @return this builder
@@ -393,8 +394,8 @@ public final class AzSequence {
         }
 
         /**
-         * An event when the last stage added so far finishes: after its last repeat, at its freeze point, or at the end
-         * of the first pass for looping, ping-pong and holding stages.
+         * An event when the last stage added so far finishes: after its last repeat,
+         * at its freeze point, or at the end of the first pass for looping, ping-pong and holding stages.
          *
          * @param name the event name
          * @return this builder

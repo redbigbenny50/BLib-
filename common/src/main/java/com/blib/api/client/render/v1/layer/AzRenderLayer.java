@@ -18,10 +18,10 @@ public interface AzRenderLayer<K, T> {
 
     /**
      * Whether this layer's translucent geometry is sorted together with the model's when the renderer has translucency
-     * sorting on ({@code setTranslucencySorting(true)} on its config builder). Return {@code false} for layers drawn
-     * over the model's own surfaces, like a glow or overlay texture: they are coplanar with the model, so sorting gains
-     * nothing and interleaving them costs a draw call per switch. Opted-out layers still draw after all sorted
-     * geometry, in order, as they do without sorting.
+     * sorting on ({@code setTranslucencySorting(true)} on its config builder).
+     * Return {@code false} for layers drawn over the model's own surfaces, like a glow or overlay texture: they are
+     * coplanar with the model, so sorting gains nothing and interleaving them costs a draw call per switch. Opted-out
+     * layers still draw after all sorted geometry, in order, as they do without sorting.
      *
      * @return {@code true} (the default) to sort this layer's translucent geometry with the model's
      */

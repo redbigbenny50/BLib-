@@ -275,8 +275,8 @@ final class PathNavigationSpaceQuery {
     private static final double THIN_WALL_SIDE = 0.25;
 
     /**
-     * For a body pressed against a fence, pane or bar, the block on the body's side of it, so the search does not start
-     * inside the fence's block and plan straight through it.
+     * For a body pressed against a fence, pane or bar, the block on the body's side of it, so the search does not
+     * start inside the fence's block and plan straight through it.
      *
      * @param anchor the block the body's middle is in
      * @param x      the body's exact position
@@ -290,8 +290,7 @@ final class PathNavigationSpaceQuery {
             return anchor;
         }
 
-        // This is asked about targets too, and a target can be far off in an unloaded part of the world. Reading a
-        // block there
+        // This is asked about targets too, and a target can be far off in an unloaded part of the world. Reading a block there
         // loads or generates the chunk on the server thread, so nothing is read from an unloaded chunk.
         if (!level.hasChunkAt(anchor)) {
             return anchor;
@@ -309,8 +308,7 @@ final class PathNavigationSpaceQuery {
             return anchor;
         }
 
-        // Not a body standing on what is in the block: on the low half of a stair the high half fills the middle of the
-        // block
+        // Not a body standing on what is in the block: on the low half of a stair the high half fills the middle of the block
         // just as a fence does, and every mob walking up a staircase would have its searches start a block behind it.
         if (restsOnBlockInOwnCell(x, y, z)) {
             return anchor;
@@ -324,8 +322,7 @@ final class PathNavigationSpaceQuery {
         for (var box : shape.toAabbs()) {
             if (
                 box.maxY > low
-                    // Rising from where the body's feet are: a fence, a wall, a pane. Not a slab or a trapdoor over a
-                    // small body that fits
+                    // Rising from where the body's feet are: a fence, a wall, a pane. Not a slab or a trapdoor over a small body that fits
                     // under it, nor the high half of a stair beside one standing on the floor.
                     && box.minY <= feet + 0.1
                     && box.minX < 0.5 + THIN_WALL_BODY_HALF
@@ -388,8 +385,8 @@ final class PathNavigationSpaceQuery {
     private static final double RESTING_OVERHANG = 0.3;
 
     /**
-     * {@return whether feet at this exact position rest on something inside their own cell} - the top of a slab, stair
-     * or chest, or a climbable. Feet at a whole-number height read no block at all.
+     * {@return whether feet at this exact position rest on something inside their own cell} - the top of a slab,
+     * stair or chest, or a climbable. Feet at a whole-number height read no block at all.
      */
     boolean restsOnBlockInOwnCell(double x, double y, double z) {
         var heightInCell = y - Math.floor(y);

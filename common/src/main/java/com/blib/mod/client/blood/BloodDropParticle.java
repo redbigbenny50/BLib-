@@ -16,9 +16,9 @@ import org.jetbrains.annotations.NotNull;
 import com.blib.api.common.blood.v1.BloodType;
 
 /**
- * One drop of blood in the air. It flies under gravity and drag, and where it strikes a block it becomes a stain shaped
- * by how it struck: round where it fell straight on, stretched along its path where it glanced, a run down a wall when
- * it was big. In water it clouds, on lava it hisses. Drawn with the game's own drip sprite, tinted.
+ * One drop of blood in the air. It flies under gravity and drag, and where it strikes a block it becomes a
+ * stain shaped by how it struck: round where it fell straight on, stretched along its path where it glanced, a run down
+ * a wall when it was big. In water it clouds, on lava it hisses. Drawn with the game's own drip sprite, tinted.
  * <p>
  * Plain particles carry no collision cost the game doesn't already pay, and the particle engine's own cap applies on
  * top of {@link BloodConfig#maxDroplets}.

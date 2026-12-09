@@ -56,8 +56,8 @@ import com.blib.mod.BLib;
 
 /**
  * Parses math expressions into {@link IValue} trees. {@link #parse(String)} folds constant sub-expressions (including
- * names from {@link #registerConstant(String, double)}, never {@link Variable}s) and pools numbers as
- * {@link Constant}s.
+ * names from {@link #registerConstant(String, double)}, never {@link Variable}s) and pools numbers as {@link
+ * Constant}s.
  */
 @SuppressWarnings({ "unchecked", "unused" })
 public class MathBuilder {
@@ -471,8 +471,8 @@ public class MathBuilder {
     }
 
     /**
-     * Builds a function call from its name and its comma-separated argument symbols. A name of {@code !} or {@code -}
-     * (or one prefixed with them) negates the result instead.
+     * Builds a function call from its name and its comma-separated argument symbols. A name of {@code !} or
+     * {@code -} (or one prefixed with them) negates the result instead.
      */
     protected IValue createFunction(String first, List<Object> args) throws Exception {
         /* Handle special cases with negation */

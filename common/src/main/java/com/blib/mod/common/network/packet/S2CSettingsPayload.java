@@ -12,9 +12,9 @@ import java.util.List;
 import com.blib.mod.BLib;
 
 /**
- * Server to client: every server setting's value for the settings screen, and the changes waiting for a restart.
- * {@code open} opens the screen on {@code module}; otherwise an open screen just takes the new values. {@code message}
- * is shown under the rows when a change was refused (empty when it was not).
+ * Server to client: every server setting's value for the settings screen, and the changes waiting for a
+ * restart. {@code open} opens the screen on {@code module}; otherwise an open screen just takes the new values.
+ * {@code message} is shown under the rows when a change was refused (empty when it was not).
  */
 public record S2CSettingsPayload(
     String module,

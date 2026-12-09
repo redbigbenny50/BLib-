@@ -152,8 +152,8 @@ public final class BLibSettings {
     // ------------------------------------------------------------------------------------------------ server
 
     /**
-     * Ops and the singleplayer world's owner. The owner only counts as an op with cheats on, so they are let in by
-     * name: they may always change their own world.
+     * Ops and the singleplayer world's owner. The owner only counts as an op with cheats on, so they are let in by name:
+     * they may always change their own world.
      */
     public static boolean canEdit(ServerPlayer player) {
         return player.hasPermissions(2) || player.server.isSingleplayerOwner(player.getGameProfile());

@@ -379,8 +379,8 @@ public final class BLibGbufferUniforms {
 
     /**
      * Block entities draw through entity render types, so they reuse background lane A (via
-     * {@link BLibBlockEntityStage}) to read as world rather than entity. TODO: no opt-in yet for block entities that
-     * should stay visible.
+     * {@link BLibBlockEntityStage}) to read as world rather than entity.
+     * TODO: no opt-in yet for block entities that should stay visible.
      */
     private static boolean isBackgroundEntity() {
         return BLibBackgroundEntityRenderState.isActiveA() || BLibBlockEntityStage.isDrawing();

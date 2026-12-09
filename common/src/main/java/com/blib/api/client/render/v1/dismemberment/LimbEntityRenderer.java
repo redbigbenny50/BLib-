@@ -92,9 +92,8 @@ public class LimbEntityRenderer extends AzEntityRenderer<DismemberedLimbEntity> 
     }
 
     /**
-     * Mirrors the source mob's render type so cull and transparency carry over (the
-     * {@link net.minecraft.client.model.EntityModel} for vanilla, the render-type provider for geo). Falls back to
-     * {@code entityCutoutNoCull}, which suits thin geometry.
+     * Mirrors the source mob's render type so cull and transparency carry over (the {@link net.minecraft.client.model.EntityModel}
+     * for vanilla, the render-type provider for geo). Falls back to {@code entityCutoutNoCull}, which suits thin geometry.
      */
     private static RenderType resolveRenderType(DismemberedLimbEntity limb) {
         var ghost = limb.getOrCreateGhost();

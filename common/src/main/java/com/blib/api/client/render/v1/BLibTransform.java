@@ -14,8 +14,8 @@ import com.blib.api.client.render.v1.item.BLibItemTransforms;
 
 /**
  * A translation, rotation and scale for a {@link PoseStack}, with an optional pivot. Used by {@link BLibItemTransforms}
- * to place a {@link BLibGeoBoneItemRenderer}'s bone per {@link net.minecraft.world.item.ItemDisplayContext}. Applied as
- * translate, translate(pivot), rotate (Z-Y-X, matching the modeler), scale, translate(-pivot).
+ * to place a {@link BLibGeoBoneItemRenderer}'s bone per {@link net.minecraft.world.item.ItemDisplayContext}. Applied
+ * as translate, translate(pivot), rotate (Z-Y-X, matching the modeler), scale, translate(-pivot).
  *
  * @param translation Translation in blocks (1.0 = 16 pixels).
  * @param rotation    Rotation in degrees, composed Z-Y-X like the modeler's bone math.

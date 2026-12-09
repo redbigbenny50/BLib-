@@ -63,10 +63,10 @@ public class FacadeBlock extends Block implements EntityBlock {
     public static final BooleanProperty SIDEWAYS = BooleanProperty.create("sideways");
 
     /**
-     * How a stair facade bends to the stair facades around it, by vanilla's staircase rule ({@link FacadeStairs}). Only
-     * STAIRS has it. A bent stair is drawn and collided as one of the two geometry-only shapes ({@link #geometryShape},
-     * {@link #geometryFacing}) while staying a Stairs facade (same block, same drop). Older saves without the property
-     * load as straight.
+     * How a stair facade bends to the stair facades around it, by vanilla's staircase rule ({@link FacadeStairs}).
+     * Only STAIRS has it. A bent stair is drawn and collided as one of the two geometry-only shapes
+     * ({@link #geometryShape}, {@link #geometryFacing}) while staying a Stairs facade (same block, same drop). Older
+     * saves without the property load as straight.
      */
     public static final EnumProperty<net.minecraft.world.level.block.state.properties.StairsShape> STAIRS_SHAPE =
         BlockStateProperties.STAIRS_SHAPE;
@@ -385,9 +385,9 @@ public class FacadeBlock extends Block implements EntityBlock {
     }
 
     /**
-     * Vanilla mobs use their own pathfinder, not BLib's. The default {@code isPathfindable} reads "not a full collision
-     * cube" as walk-through, which would route them into a slope or triangle as if it were air. Vanilla stairs answer
-     * false for every type; facades hold no water, so they do the same.
+     * Vanilla mobs use their own pathfinder, not BLib's. The default {@code isPathfindable} reads "not a full
+     * collision cube" as walk-through, which would route them into a slope or triangle as if it were air. Vanilla
+     * stairs answer false for every type; facades hold no water, so they do the same.
      */
     @Override
     protected boolean isPathfindable(BlockState state, PathComputationType type) {
@@ -491,9 +491,7 @@ public class FacadeBlock extends Block implements EntityBlock {
 
         var state = held.defaultBlockState();
 
-        if (
-            held instanceof net.minecraft.world.level.block.SlabBlock && state.hasProperty(net.minecraft.world.level.block.SlabBlock.TYPE)
-        ) {
+        if (held instanceof net.minecraft.world.level.block.SlabBlock && state.hasProperty(net.minecraft.world.level.block.SlabBlock.TYPE)) {
             return state.setValue(
                 net.minecraft.world.level.block.SlabBlock.TYPE,
                 net.minecraft.world.level.block.state.properties.SlabType.DOUBLE
@@ -505,8 +503,8 @@ public class FacadeBlock extends Block implements EntityBlock {
 
     /**
      * {@link #disguiseOf(Block)}, turned the way the block would face if this player placed it here, so a block with a
-     * front (a furnace) or a grain (a log) faces the right way. Only direction properties are taken from the placement
-     * state, so nothing else it may set (powered, lit, waterlogged) comes along.
+     * front (a furnace) or a grain (a log) faces the right way. Only direction properties are taken from the
+     * placement state, so nothing else it may set (powered, lit, waterlogged) comes along.
      */
     public static BlockState disguiseOf(
         Block held,

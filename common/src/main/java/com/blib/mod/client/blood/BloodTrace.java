@@ -10,10 +10,10 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import com.blib.api.common.blood.v1.BloodType;
 
 /**
- * A drop's whole flight, worked out at once. Blood the server kept for a player who was not there to see it (they
- * logged out, or only just walked up) has no drops left to watch, so each one's flight is followed here in one go - the
- * same gravity and drag a {@link BloodDropParticle} flies under - and it leaves its stain where it lands, as old as it
- * really is.
+ * A drop's whole flight, worked out at once. Blood the server kept for a player who was not there to see it
+ * (they logged out, or only just walked up) has no drops left to watch, so each one's flight is followed here in one
+ * go - the same gravity and drag a {@link BloodDropParticle} flies under - and it leaves its stain where it lands,
+ * as old as it really is.
  */
 final class BloodTrace {
 

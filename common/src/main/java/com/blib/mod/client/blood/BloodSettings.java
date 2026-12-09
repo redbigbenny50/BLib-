@@ -7,8 +7,8 @@ import com.blib.api.common.settings.v1.JsonFileSettings;
 import com.blib.api.common.settings.v1.SettingsSection;
 
 /**
- * The player's own blood settings ({@code config/blib-blood.json}) on the settings screen's My Settings tab. The
- * server's advancedBlood game rule still decides whether there is blood at all.
+ * The player's own blood settings ({@code config/blib-blood.json}) on the settings screen's My Settings tab.
+ * The server's advancedBlood game rule still decides whether there is blood at all.
  */
 public final class BloodSettings {
 

@@ -120,8 +120,8 @@ public final class BLibGameRules {
 
     /**
      * Performance: a wander that finds no spot, or no path to it, gives up and is chosen again the next tick, searching
-     * every tick. {@code true}: after a failed wander the mob stands for two seconds before trying again (anything more
-     * urgent still interrupts). {@code false} restores retrying every tick.
+     * every tick. {@code true}: after a failed wander the mob stands for two seconds before trying
+     * again (anything more urgent still interrupts). {@code false} restores retrying every tick.
      */
     public static final GameRules.Key<GameRules.BooleanValue> WANDER_FAILURE_PAUSE = MixinGameRulesAccessor
         .blib$register(
@@ -131,9 +131,9 @@ public final class BLibGameRules {
         );
 
     /**
-     * Performance: a mob's pathfinder keeps its block lookups from one search to the next instead of re-reading every
-     * block each time, as long as nothing changed nearby (see BlockChangeLog). {@code false} clears them before every
-     * search.
+     * Performance: a mob's pathfinder keeps its block lookups from one search to the next instead of re-reading
+     * every block each time, as long as nothing changed nearby (see BlockChangeLog). {@code false} clears them before
+     * every search.
      */
     public static final GameRules.Key<GameRules.BooleanValue> PATH_CACHE_REUSE = MixinGameRulesAccessor
         .blib$register(
@@ -143,9 +143,9 @@ public final class BLibGameRules {
         );
 
     /**
-     * Performance: a search to a target the mob just failed to reach gets a smaller node budget each time it repeats
-     * (half, a quarter, then an eighth), so a mob chasing something it cannot reach does not run every search to the
-     * full node limit. {@code false} gives every search the full budget.
+     * Performance: a search to a target the mob just failed to reach gets a smaller node budget each time it
+     * repeats (half, a quarter, then an eighth), so a mob chasing something it cannot reach does not run every search
+     * to the full node limit. {@code false} gives every search the full budget.
      */
     public static final GameRules.Key<GameRules.BooleanValue> PATH_FAILED_SEARCH_CAP = MixinGameRulesAccessor
         .blib$register(

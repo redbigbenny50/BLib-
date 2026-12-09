@@ -115,6 +115,7 @@
     "MixinClientChunkCache_ExternalFacadeCovers",
     "MixinRenderChunkRegion_Accessor",
     "MixinPistonHeadRenderer_ExternalFacadeCover",
+    "MixinMultiPlayerGameMode_FacadeCoverBreak",
     "MixinAbstractContainerScreen_Size",
     "MixinMinecraft_ScreenFit"
   ],

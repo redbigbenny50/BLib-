@@ -1,8 +1,8 @@
 package com.blib.api.client.animation.v1.command.policy;
 
 /**
- * What {@link AzDispatchMode#PLAY_IF_NOT_PLAYING} does when the new sequence has the same animation names but different
- * stage properties (speed, easing). Lets callers retune a running animation instead of restarting it.
+ * What {@link AzDispatchMode#PLAY_IF_NOT_PLAYING} does when the new sequence has the same animation names but
+ * different stage properties (speed, easing). Lets callers retune a running animation instead of restarting it.
  */
 public enum OnPropertiesChanged {
 

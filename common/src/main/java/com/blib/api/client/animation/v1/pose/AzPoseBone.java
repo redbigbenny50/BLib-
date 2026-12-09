@@ -8,9 +8,9 @@ import org.joml.Vector3fc;
 import com.blib.api.client.model.v1.AzBone;
 
 /**
- * A pose modifier's handle on one bone for the current frame. Reads give the bind, animated or current pose. Writes are
- * scaled by the modifier's weight, applied after all modifiers run and undone next frame; writes outside the mask or to
- * missing bones are ignored. Positions are in model pixels (1/16 block), rotations in radians.
+ * A pose modifier's handle on one bone for the current frame. Reads give the bind, animated or current pose. Writes
+ * are scaled by the modifier's weight, applied after all modifiers run and undone next frame; writes outside the mask
+ * or to missing bones are ignored. Positions are in model pixels (1/16 block), rotations in radians.
  */
 public final class AzPoseBone {
 

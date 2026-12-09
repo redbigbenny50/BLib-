@@ -184,8 +184,8 @@ public final class TerrainEvaluatorConfig {
     }
 
     /**
-     * {@return whether a blocked one-block step up may be dug} Off unless the mob asks, so a block breaker doesn't
-     * carve steps into hillsides by default.
+     * {@return whether a blocked one-block step up may be dug} Off unless the mob asks, so a block breaker doesn't carve
+     * steps into hillsides by default.
      */
     public boolean isStepUpBlockBreaking() {
         return stepUpBlockBreaking;
@@ -358,8 +358,8 @@ public final class TerrainEvaluatorConfig {
         }
 
         /**
-         * Lets a mob that breaks blocks dig a blocked one-block step up (its body's space at the higher cell plus the
-         * headroom it rises through), so it can tunnel a staircase. Needs block breaking enabled to do anything.
+         * Lets a mob that breaks blocks dig a blocked one-block step up (its body's space at the higher cell plus the headroom
+         * it rises through), so it can tunnel a staircase. Needs block breaking enabled to do anything.
          */
         public Builder withStepUpBlockBreaking(boolean stepUpBlockBreaking) {
             this.stepUpBlockBreaking = stepUpBlockBreaking;

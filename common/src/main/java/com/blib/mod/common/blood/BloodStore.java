@@ -309,9 +309,9 @@ public final class BloodStore extends SavedData {
     // ------------------------------------------------------------------------------------------------ saving
 
     /**
-     * Records are written as one packed block of bytes with a short list of the blood type ids they use, not as a tag
-     * per record: a full store is thousands of records, and thousands of little tags would be slow to build and to
-     * write every time the world saves.
+     * Records are written as one packed block of bytes with a short list of the blood type ids they use, not as a
+     * tag per record: a full store is thousands of records, and thousands of little tags would be slow to build and
+     * to write every time the world saves.
      */
     private static BloodStore load(CompoundTag tag, HolderLookup.Provider registries) {
         var store = new BloodStore();

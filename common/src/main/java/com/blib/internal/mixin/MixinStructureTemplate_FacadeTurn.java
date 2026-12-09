@@ -1,5 +1,9 @@
 package com.blib.internal.mixin;
 
+import com.blib.api.common.block.v1.StructurePlacedBlockEntity;
+import com.blib.api.common.block.v1.facade.FacadeBlockEntity;
+import com.blib.api.common.block.v1.facade.FacadeCover;
+import com.blib.api.common.block.v1.facade.FacadeCoverHolder;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -10,11 +14,6 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-
-import com.blib.api.common.block.v1.StructurePlacedBlockEntity;
-import com.blib.api.common.block.v1.facade.FacadeBlockEntity;
-import com.blib.api.common.block.v1.facade.FacadeCover;
-import com.blib.api.common.block.v1.facade.FacadeCoverHolder;
 
 /**
  * Facade looks and pipe covers turn with a rotated or mirrored structure; their states are saved in block entity data,

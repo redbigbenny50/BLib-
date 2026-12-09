@@ -42,8 +42,8 @@ public class BLibAction<T> extends DelegatingAction<T> {
     }
 
     /*
-     * Each BLib action's perform/onStart/onFinish is timed and charged to its actor under the action's name, so /blib
-     * perf can say which action the AI time is spent in. While no session runs this costs one static read.
+     * Each BLib action's perform/onStart/onFinish is timed and charged to its actor under the action's name, so
+     * /blib perf can say which action the AI time is spent in. While no session runs this costs one static read.
      */
 
     @Override

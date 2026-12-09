@@ -8,9 +8,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiPredicate;
 
 /**
- * Perception registry behind the claim-awareness HUD. Whether a mob can perceive a player depends on other mods
- * (cloaks, stealth), so they register predicates here and the awareness poll asks every one. All must agree the player
- * is perceivable; a single false hides them. With nothing registered, everyone is perceivable.
+ * Perception registry behind the claim-awareness HUD. Whether a mob can perceive a player depends on other mods (cloaks,
+ * stealth), so they register predicates here and the awareness poll asks every one. All must agree the player is
+ * perceivable; a single false hides them. With nothing registered, everyone is perceivable.
  */
 public final class BLibPerception {
 

@@ -31,8 +31,8 @@ public class MoveToPosAction {
     /**
      * Destinations that just failed, per mob. Callers answer NO_PATH by aborting, the planner picks the same move again
      * at once, and its fresh action blackboard has no re-path cooldown - so without this the same impossible search
-     * would run every tick. Weak keys: a removed mob, or a closed world's mobs, are collected with nothing to clean up.
-     * Server thread only.
+     * would run every tick. Weak keys: a removed mob, or a closed world's
+     * mobs, are collected with nothing to clean up. Server thread only.
      */
     private static final java.util.Map<PathfinderMob, FailedDestination> FAILED_DESTINATIONS = new java.util.WeakHashMap<>();
 

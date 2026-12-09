@@ -91,11 +91,11 @@ final class PathNavigationFailureBackoff {
     }
 
     /**
-     * Whether a request from {@code entityStart} toward {@code searchTarget} should be refused because the last
-     * searches toward that target kept ending at the same spot, and the mob is standing there.
+     * Whether a request from {@code entityStart} toward {@code searchTarget} should be refused because the last searches
+     * toward that target kept ending at the same spot, and the mob is standing there.
      * <p>
-     * Any real change clears it at once: the target moving two blocks, the mob being three blocks from the stalled end,
-     * a search ending somewhere new, or a search reaching (see {@link #recordPartial} and {@link #resetPartialStall}).
+     * Any real change clears it at once: the target moving two blocks, the mob being three blocks from the stalled end, a
+     * search ending somewhere new, or a search reaching (see {@link #recordPartial} and {@link #resetPartialStall}).
      * </p>
      */
     boolean isInPartialStall(BlockPos entityStart, BlockPos searchTarget) {
@@ -117,8 +117,8 @@ final class PathNavigationFailureBackoff {
 
     /**
      * Records a usable path that does not reach its target. The first one is free; every repeat toward the same target
-     * that ends in the same place extends the rest - 10, 20, 40, 80, then 100 ticks. {@code entityStart} is accepted
-     * for symmetry with the failure backoff but deliberately not compared (see PARTIAL_STALL_AT_END_DISTANCE_SQUARED).
+     * that ends in the same place extends the rest - 10, 20, 40, 80, then 100 ticks. {@code entityStart} is accepted for
+     * symmetry with the failure backoff but deliberately not compared (see PARTIAL_STALL_AT_END_DISTANCE_SQUARED).
      */
     void recordPartial(BlockPos entityStart, BlockPos searchTarget, BlockPos pathEnd) {
         var sameAsLast = partialStallCount > 0

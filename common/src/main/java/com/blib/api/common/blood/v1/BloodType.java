@@ -29,8 +29,8 @@ public record BloodType(
 ) {
 
     /**
-     * How a hurt mob of this blood type looks. The more health it has lost, the more of it is covered, in four steps;
-     * it clears again as it heals.
+     * How a hurt mob of this blood type looks. The more health it has lost, the more of it is covered, in four
+     * steps; it clears again as it heals.
      */
     public enum DamageLook {
 
