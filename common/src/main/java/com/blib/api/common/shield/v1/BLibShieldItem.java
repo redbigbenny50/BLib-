@@ -7,9 +7,9 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * Opts any {@link Item} into BLib's shield blocking without extending vanilla's
- * {@link net.minecraft.world.item.ShieldItem}. While in use, hits within {@link BLibShieldConfig#blockAngleDegrees}
- * go to {@link #onBlocked}, which sets the {@link BlockResult#damageReduction()} and any disable cooldown. Vanilla's
- * own shield handling is skipped for these items.
+ * {@link net.minecraft.world.item.ShieldItem}. While in use, hits within {@link BLibShieldConfig#blockAngleDegrees} go
+ * to {@link #onBlocked}, which sets the {@link BlockResult#damageReduction()} and any disable cooldown. Vanilla's own
+ * shield handling is skipped for these items.
  */
 public interface BLibShieldItem {
 

@@ -3,8 +3,8 @@ package com.blib.internal.client.posteffect;
 import org.jetbrains.annotations.ApiStatus;
 
 /**
- * Render-thread flag set while a held item draws. Patched shaders then write mask {@code 0.875}, which the thermal
- * post shader passes through in original colour so held items stay readable.
+ * Render-thread flag set while a held item draws. Patched shaders then write mask {@code 0.875}, which the thermal post
+ * shader passes through in original colour so held items stay readable.
  */
 @ApiStatus.Internal
 public final class BLibHeldItemRenderState {

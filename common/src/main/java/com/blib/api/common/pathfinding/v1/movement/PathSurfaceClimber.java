@@ -35,8 +35,8 @@ public interface PathSurfaceClimber {
     /**
      * Called when the mob lets go of its surface, just before BLib refreshes its box.
      * <p>
-     * {@code intoCrawlSpace} is true when it let go because it slipped off a wall into a crawl-height opening: a mob with
-     * a crawl should start crawling here, so the box it grows into is the crawl box and not the full standing one.
+     * {@code intoCrawlSpace} is true when it let go because it slipped off a wall into a crawl-height opening: a mob
+     * with a crawl should start crawling here, so the box it grows into is the crawl box and not the full standing one.
      * </p>
      *
      * @param intoCrawlSpace whether it let go inside a crawl-height opening
@@ -45,8 +45,8 @@ public interface PathSurfaceClimber {
 
     /**
      * How long this mob may hang on a wall or ceiling with nothing moving it along a route before it lets go, in ticks,
-     * asked each tick it holds. A mob with a reason to stay (striking from the ceiling, mid-attack) answers long; one that
-     * has run out of route answers short.
+     * asked each tick it holds. A mob with a reason to stay (striking from the ceiling, mid-attack) answers long; one
+     * that has run out of route answers short.
      *
      * @return the hold limit in ticks
      */

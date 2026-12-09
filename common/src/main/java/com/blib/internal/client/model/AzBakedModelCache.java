@@ -108,9 +108,9 @@ public class AzBakedModelCache extends AzResourceCache {
     }
 
     /**
-     * Bumped every time {@link #apply} publishes a reload. Every model baked before it is stale. Lets a cache
-     * holding per-instance animators tell "this animator's model was replaced by a reload" (rebuild it) apart from "a
-     * different renderer drew the same stack with a different model" (keep it) - see
+     * Bumped every time {@link #apply} publishes a reload. Every model baked before it is stale. Lets a cache holding
+     * per-instance animators tell "this animator's model was replaced by a reload" (rebuild it) apart from "a different
+     * renderer drew the same stack with a different model" (keep it) - see
      * {@code AzIdentifiableItemStackAnimatorCache#add}.
      */
     public int generation() {

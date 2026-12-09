@@ -89,7 +89,7 @@ public class GOAPSensors {
             .toList()
     );
 
-    public static Compose<Mob, List<LivingEntity>, List<LivingEntity>> NEAREST_ATTACKABLE_TARGETS = Sensors.compose(
+    public static final Compose<Mob, List<LivingEntity>, List<LivingEntity>> NEAREST_ATTACKABLE_TARGETS = Sensors.compose(
         NEARBY_ATTACKABLE_TARGETS_KEY,
         StateKey.sensed("nearest_attackable_targets"),
         (mob, nearbyAttackableTargets) -> nearbyAttackableTargets.stream()
@@ -97,7 +97,7 @@ public class GOAPSensors {
             .toList()
     );
 
-    public static Compose<Mob, List<LivingEntity>, Option<LivingEntity>> NEAREST_ATTACKABLE_TARGET = Sensors.compose(
+    public static final Compose<Mob, List<LivingEntity>, Option<LivingEntity>> NEAREST_ATTACKABLE_TARGET = Sensors.compose(
         NEAREST_ATTACKABLE_TARGETS.key(),
         StateKey.sensed("nearest_attackable_target"),
         (mob, nearestAttackableTargets) -> {

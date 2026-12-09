@@ -58,7 +58,7 @@ public final class TerrainClassificationCache {
 
     private TerrainCacheSection getOrPopulateSection(LevelReader level, int sectionX, int sectionY, int sectionZ) {
         // Classifying a section reads all 4096 of its blocks, and in an unloaded chunk each read would load or
-        // generate the chunk synchronously. The corridor search and area pre-population reach well past the mob, so
+        // generate the chunk synchronously. The corridor search reaches well past the mob, so
         // an unloaded chunk reads as solid until it loads. hasChunk never loads anything.
         if (level != null && !level.hasChunk(sectionX, sectionZ)) {
             return UNLOADED_SECTION;
@@ -127,12 +127,8 @@ public final class TerrainClassificationCache {
      * Invalidates a specific section, forcing re-classification on next access.
      */
     public void invalidateSection(int sectionX, int sectionY, int sectionZ) {
-        var key = packSectionKey(sectionX, sectionY, sectionZ);
-        var section = sections.get(key);
-
-        if (section != null) {
-            section.clear();
-        }
+        // Dropping the section is O(1) and frees its memory; it is classified again only if something asks for it.
+        sections.remove(packSectionKey(sectionX, sectionY, sectionZ));
     }
 
     /**
@@ -143,8 +139,8 @@ public final class TerrainClassificationCache {
     }
 
     /**
-     * Pre-populates all sections within the block-coordinate bounding box. Call from the main thread before dispatching
-     * an async search to ensure the worker thread only reads pre-populated data.
+     * Pre-populates all sections within the block-coordinate bounding box, on the main thread. The path finder no
+     * longer calls this (its background search never reads this cache); it stays for API users.
      */
     public void prePopulateArea(LevelReader level, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
         var minSX = minX >> 4;
@@ -165,7 +161,7 @@ public final class TerrainClassificationCache {
 
     /**
      * Returns the cached terrain classification for the given position without populating. Returns null if the section
-     * is not populated or the position is impassable. Safe to call from any thread after pre-population.
+     * is not populated or the position is impassable. Main thread only: the cache is not thread-safe.
      */
     public @Nullable TerrainType getClassificationIfCached(BlockPos pos) {
         var sectionX = pos.getX() >> 4;

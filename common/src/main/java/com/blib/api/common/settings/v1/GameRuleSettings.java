@@ -3,8 +3,8 @@ package com.blib.api.common.settings.v1;
 import net.minecraft.world.level.GameRules;
 
 /**
- * An ON / OFF game rule as a settings row. It reads and sets the world's own rule, exactly as
- * {@code /gamerule} does, so the two always agree and every rule's own change listener still runs.
+ * An ON / OFF game rule as a settings row. It reads and sets the world's own rule, exactly as {@code /gamerule} does,
+ * so the two always agree and every rule's own change listener still runs.
  */
 public final class GameRuleSettings {
 

@@ -13,8 +13,8 @@ import org.jetbrains.annotations.NotNull;
 import com.blib.api.common.blood.v1.BloodType;
 
 /**
- * Blood that reaches water spreads into a slowly sinking cloud instead of vanishing. The game's own soft puff
- * sprite, tinted the blood's colour and faded out.
+ * Blood that reaches water spreads into a slowly sinking cloud instead of vanishing. The game's own soft puff sprite,
+ * tinted the blood's colour and faded out.
  */
 final class BloodCloudParticle extends TextureSheetParticle {
 

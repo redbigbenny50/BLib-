@@ -23,6 +23,13 @@ public class AzArmorRendererRegistry {
     private static final Map<ArmorKey, Supplier<AzArmorRenderer>> ITEM_TO_RENDERER_SUPPLIER =
         new HashMap<>();
 
+    /**
+     * Every item with a renderer. Armour from vanilla and other mods is asked about for every piece on every humanoid
+     * each frame, and a null result is never cached, so this answers those with one lookup.
+     */
+    private static final java.util.Set<Item> REGISTERED_ITEMS =
+        java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+
     public static void register(Item item, Supplier<AzArmorRenderer> armorRendererSupplier) {
         register(item, -1, armorRendererSupplier); // -1 indicates no specific CustomModelData
     }
@@ -33,6 +40,7 @@ public class AzArmorRendererRegistry {
         Supplier<AzArmorRenderer> armorRendererSupplier
     ) {
         ITEM_TO_RENDERER_SUPPLIER.put(new ArmorKey(item, customModelData), armorRendererSupplier);
+        REGISTERED_ITEMS.add(item);
     }
 
     public static void register(
@@ -59,6 +67,10 @@ public class AzArmorRendererRegistry {
     }
 
     public static @Nullable AzArmorRenderer getOrNull(Item item, int customModelData) {
+        if (!REGISTERED_ITEMS.contains(item)) {
+            return null;
+        }
+
         ArmorKey specificKey = new ArmorKey(item, customModelData);
         return ITEM_TO_RENDERER.computeIfAbsent(specificKey, (key) -> {
             var rendererSupplier = ITEM_TO_RENDERER_SUPPLIER.get(specificKey);

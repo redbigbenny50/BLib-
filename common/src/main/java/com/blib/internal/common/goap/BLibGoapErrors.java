@@ -11,8 +11,8 @@ import com.blib.internal.common.perf.BLibPerfProfiler;
 import com.blib.mod.BLib;
 
 /**
- * Logs a GOAP failure once per (mob type, where, exception type, throwing frame) and counts repeats silently.
- * At most {@code MAX_DISTINCT_KEYS} causes are logged; later ones are only counted in {@code /blib perf}.
+ * Logs a GOAP failure once per (mob type, where, exception type, throwing frame) and counts repeats silently. At most
+ * {@code MAX_DISTINCT_KEYS} causes are logged; later ones are only counted in {@code /blib perf}.
  */
 @ApiStatus.Internal
 public final class BLibGoapErrors {

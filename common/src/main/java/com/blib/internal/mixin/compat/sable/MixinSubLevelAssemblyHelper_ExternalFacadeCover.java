@@ -23,10 +23,10 @@ import com.blib.internal.facade.ExternalFacadeCoverableState;
 import com.blib.mod.BLib;
 
 /**
- * Create Aeronautics (and anything else on Sable) builds a flying machine by moving its blocks into a
- * Sable sub-level, and back out when it is taken apart. Both go through Sable's moveBlocks, so a covered pipe's cover
- * is taken off before its block moves and landed, turned the same way, where the block arrives. Optional: does nothing
- * without Sable. Sable's AssemblyTransform is reached by name, so BLib does not need Sable to build.
+ * Create Aeronautics (and anything else on Sable) builds a flying machine by moving its blocks into a Sable sub-level,
+ * and back out when it is taken apart. Both go through Sable's moveBlocks, so a covered pipe's cover is taken off
+ * before its block moves and landed, turned the same way, where the block arrives. Optional: does nothing without
+ * Sable. Sable's AssemblyTransform is reached by name, so BLib does not need Sable to build.
  */
 @Pseudo
 @Mixin(targets = "dev.ryanhcode.sable.api.SubLevelAssemblyHelper", remap = false)

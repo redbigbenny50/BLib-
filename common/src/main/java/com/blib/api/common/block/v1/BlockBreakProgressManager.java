@@ -1,6 +1,7 @@
 package com.blib.api.common.block.v1;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -16,7 +17,18 @@ public class BlockBreakProgressManager {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(BlockBreakProgressManager.class);
 
-    private static final Map<BlockPos, Map.Entry<Long, Float>> BLOCK_BREAK_PROGRESS_MAP = new ConcurrentHashMap<>();
+    // Keyed by dimension and position, so digging in one dimension never shows on the same spot in another.
+    private static final Map<Key, Map.Entry<Long, Float>> BLOCK_BREAK_PROGRESS_MAP = new ConcurrentHashMap<>();
+
+    private record Key(
+        ResourceKey<Level> dimension,
+        long pos
+    ) {
+
+        static Key of(Level level, BlockPos pos) {
+            return new Key(level.dimension(), pos.asLong());
+        }
+    }
 
     public static void tick(Level level) {
         var gameTime = level.getGameTime();
@@ -48,7 +60,8 @@ public class BlockBreakProgressManager {
      * player within 32 blocks each time, so this skips all of that when nothing is tracked, which is almost always.
      */
     public static boolean clearProgressIfTracked(Level level, BlockPos pos) {
-        if (BlockBreakProgressManager.BLOCK_BREAK_PROGRESS_MAP.remove(pos.immutable()) == null) {
+        // Runs on every block change, so skip the key allocation when nothing is tracked, which is almost always.
+        if (BLOCK_BREAK_PROGRESS_MAP.isEmpty() || BLOCK_BREAK_PROGRESS_MAP.remove(Key.of(level, pos)) == null) {
             return false;
         }
 
@@ -61,22 +74,40 @@ public class BlockBreakProgressManager {
      * blocks themselves; the per-block-change hook uses {@link #clearProgressIfTracked}.
      */
     public static void resetProgress(Level level, BlockPos pos) {
-        BlockBreakProgressManager.BLOCK_BREAK_PROGRESS_MAP.remove(pos.immutable());
+        BLOCK_BREAK_PROGRESS_MAP.remove(Key.of(level, pos));
         level.destroyBlockProgress(computeBlockPosHash(pos), pos, -1);
     }
 
     public static void setProgress(Level level, BlockPos pos, float progress) {
         var newEntry = Map.entry(System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(5), progress);
-        BlockBreakProgressManager.BLOCK_BREAK_PROGRESS_MAP.put(pos.immutable(), newEntry);
+        BLOCK_BREAK_PROGRESS_MAP.put(Key.of(level, pos), newEntry);
 
         var clampedProgress = getClampedProgress(progress);
         level.destroyBlockProgress(computeBlockPosHash(pos), pos, clampedProgress);
     }
 
-    public static float getProgress(BlockPos pos) {
-        var entry = BlockBreakProgressManager.BLOCK_BREAK_PROGRESS_MAP.get(pos.immutable());
+    public static float getProgress(Level level, BlockPos pos) {
+        var entry = BLOCK_BREAK_PROGRESS_MAP.get(Key.of(level, pos));
 
         return entry == null ? 0.0f : entry.getValue();
+    }
+
+    /**
+     * Returns the progress at {@code pos} in whichever dimension tracks it.
+     *
+     * @deprecated use {@link #getProgress(Level, BlockPos)}; progress is kept per dimension.
+     */
+    @Deprecated
+    public static float getProgress(BlockPos pos) {
+        var packed = pos.asLong();
+
+        for (var entry : BLOCK_BREAK_PROGRESS_MAP.entrySet()) {
+            if (entry.getKey().pos() == packed) {
+                return entry.getValue().getValue();
+            }
+        }
+
+        return 0.0f;
     }
 
     // Damage progress is a value ranging from 0 to 9 (both ends inclusively).
@@ -84,7 +115,7 @@ public class BlockBreakProgressManager {
     public static Result damage(Level level, BlockPos blockPos, float damage) {
         var immutableBlockPos = blockPos.immutable();
 
-        var entry = BlockBreakProgressManager.BLOCK_BREAK_PROGRESS_MAP.get(immutableBlockPos);
+        var entry = BLOCK_BREAK_PROGRESS_MAP.get(Key.of(level, immutableBlockPos));
 
         var blockState = level.getBlockState(immutableBlockPos);
         var block = blockState.getBlock();

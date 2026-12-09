@@ -76,8 +76,8 @@ public final class HitResolver {
     public static final double WEAPON_BLOOD_RANGE = 3.0;
 
     /**
-     * Full blood on the weapon within this many blocks (melee, a shot point blank); past it, less with
-     * distance, down to a quarter at {@link #WEAPON_BLOOD_RANGE}.
+     * Full blood on the weapon within this many blocks (melee, a shot point blank); past it, less with distance, down
+     * to a quarter at {@link #WEAPON_BLOOD_RANGE}.
      */
     public static final double FULL_BLOOD_RANGE = 1.5;
 

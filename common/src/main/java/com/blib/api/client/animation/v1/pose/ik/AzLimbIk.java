@@ -7,10 +7,10 @@ import org.joml.Vector3fc;
 import com.blib.api.client.animation.v1.pose.AzBoneChain;
 
 /**
- * Shape-keeping IK for a limb of any number of segments, used by planted feet. Unlike {@link AzIkSolvers#ccd} it
- * bends every joint by the same share from its bind angle, turns the root onto the target and rolls toward a pole, so
- * a held foot stays still and the leg never straightens into a pole (see {@link #MAX_STRAIGHTEN}, {@link #maxReach()}).
- * Per frame: load the clip's rotations, {@link #prepare}, then {@link #solve}; {@link #orient} sets an end bone.
+ * Shape-keeping IK for a limb of any number of segments, used by planted feet. Unlike {@link AzIkSolvers#ccd} it bends
+ * every joint by the same share from its bind angle, turns the root onto the target and rolls toward a pole, so a held
+ * foot stays still and the leg never straightens into a pole (see {@link #MAX_STRAIGHTEN}, {@link #maxReach()}). Per
+ * frame: load the clip's rotations, {@link #prepare}, then {@link #solve}; {@link #orient} sets an end bone.
  */
 public final class AzLimbIk {
 

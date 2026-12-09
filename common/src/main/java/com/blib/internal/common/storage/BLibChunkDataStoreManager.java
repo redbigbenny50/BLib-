@@ -210,8 +210,8 @@ class BLibChunkDataStoreManager {
     }
 
     /**
-     * Drops data of unloaded chunks once it is on disk; nothing else would free entries written for chunks that were never
-     * loaded. Safe because the next read reloads from disk. Call only right after the regions were written.
+     * Drops data of unloaded chunks once it is on disk; nothing else would free entries written for chunks that were
+     * never loaded. Safe because the next read reloads from disk. Call only right after the regions were written.
      */
     private void releaseUnloadedChunks(ServerLevel level, Iterable<ChunkPos> positions) {
         var levelKey = level.dimension();
@@ -520,6 +520,9 @@ class BLibChunkDataStoreManager {
         // Update the chunk's data in the region
         var chunkKey = getChunkKey(pos);
         var chunkTag = regionTag.contains(chunkKey) ? regionTag.getCompound(chunkKey) : new CompoundTag();
+        // What was stored before, to skip marking the region dirty when nothing changed. Most loaded chunks have no
+        // claim at all, and each dirty region means a compressed file write on the next save or unload.
+        var before = regionTag.contains(chunkKey) ? chunkTag.copy() : null;
 
         for (var entry : chunkStores.entrySet()) {
             var id = entry.getKey();
@@ -540,6 +543,8 @@ class BLibChunkDataStoreManager {
             regionTag.put(chunkKey, chunkTag);
         }
 
+        var unchanged = java.util.Objects.equals(before, regionTag.contains(chunkKey) ? regionTag.getCompound(chunkKey) : null);
+
         // Update cache
         var levelKey = level.dimension();
         loadedRegions
@@ -547,7 +552,9 @@ class BLibChunkDataStoreManager {
             .computeIfAbsent(namespace, k -> new ConcurrentHashMap<>())
             .put(regionKey, regionTag);
 
-        markRegionDirty(levelKey, namespace, regionKey);
+        if (!unchanged) {
+            markRegionDirty(levelKey, namespace, regionKey);
+        }
     }
 
     private void saveRegion(
@@ -744,8 +751,11 @@ class BLibChunkDataStoreManager {
                 }
 
                 LOGGER.debug("Loaded region file {}", path);
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 LOGGER.error("Failed to load region file {}", path, e);
+                // Keep the damaged file aside so the next save of this region can't write over the other chunks in it.
+                SafeNbtIo.quarantine(path);
+                regionTag = null;
             }
         }
 

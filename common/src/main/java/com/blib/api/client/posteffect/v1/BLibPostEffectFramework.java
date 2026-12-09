@@ -62,9 +62,9 @@ public final class BLibPostEffectFramework {
     }
 
     /**
-     * Tags draws in this scope with an opaque material ID (0-255) in the {@code entityMaterialId} attachment. Nested scopes
-     * restore the outer ID; pair with {@link #popMaterialId()} on the render thread. The value is only read when the batch
-     * flushes, so call {@code BufferSource.endBatch()} around the scope for per-entity accuracy.
+     * Tags draws in this scope with an opaque material ID (0-255) in the {@code entityMaterialId} attachment. Nested
+     * scopes restore the outer ID; pair with {@link #popMaterialId()} on the render thread. The value is only read when
+     * the batch flushes, so call {@code BufferSource.endBatch()} around the scope for per-entity accuracy.
      */
     public static void pushMaterialId(int materialId) {
         BLibMaterialIdRenderState.push(materialId);

@@ -12,8 +12,8 @@ import com.blib.mod.common.registry.init.BLibDataComponents;
 
 /**
  * When an AzureLib identity item carries its animation id ({@code AZ_ID}): only while equipped on a living entity.
- * Everywhere else (inventory, any open container screen, dropped) it loses the id, so identical items stack again
- * and share one animator per item (see ItemStackMixin_AzItemAnimatorCache).
+ * Everywhere else (inventory, any open container screen, dropped) it loses the id, so identical items stack again and
+ * share one animator per item (see ItemStackMixin_AzItemAnimatorCache).
  */
 public final class AzItemIdentity {
 

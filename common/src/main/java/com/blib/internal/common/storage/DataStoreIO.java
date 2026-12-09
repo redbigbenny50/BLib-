@@ -1,8 +1,6 @@
 package com.blib.internal.common.storage;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -11,8 +9,6 @@ import org.jetbrains.annotations.ApiStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 import com.blib.api.common.storage.v1.DataStore;
@@ -43,39 +39,13 @@ final class DataStoreIO {
     }
 
     static void loadStoreFromFile(Path path, DataStore store, ResourceLocation id) {
-        try {
-            var tag = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
-            store.load(tag);
-            LOGGER.debug("Loaded data store '{}' from {}", id, path);
-        } catch (IOException e) {
-            LOGGER.error("Failed to load data store '{}' from {}", id, path, e);
-        }
+        var tag = SafeNbtIo.read(path, "data store '" + id + "'");
+        store.load(tag);
     }
 
-    static void saveStoreToFile(Path path, DataStore store) {
+    static boolean saveStoreToFile(Path path, DataStore store) {
         var tag = new CompoundTag();
         store.save(tag);
-
-        // Don't create empty files
-        if (tag.isEmpty()) {
-            // If file exists but data is now empty, delete it
-            if (Files.exists(path)) {
-                try {
-                    Files.delete(path);
-                    LOGGER.debug("Deleted empty data store file {}", path);
-                } catch (IOException e) {
-                    LOGGER.error("Failed to delete empty data store file {}", path, e);
-                }
-            }
-            return;
-        }
-
-        try {
-            Files.createDirectories(path.getParent());
-            NbtIo.writeCompressed(tag, path);
-            LOGGER.debug("Saved data store to {}", path);
-        } catch (IOException e) {
-            LOGGER.error("Failed to save data store to {}", path, e);
-        }
+        return SafeNbtIo.write(path, tag, "data store");
     }
 }

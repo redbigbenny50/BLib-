@@ -38,7 +38,11 @@ public final class BLibClaimHud {
         claimHudMessagesEnabled = enabled;
     }
 
+    /** The connection seen last tick; it going null means the player left the world or server. */
+    private static Object lastConnection;
+
     public static void tick() {
+        resetOnDisconnect();
         refreshContestedBlink();
         refreshClaimVisibility();
     }
@@ -62,6 +66,34 @@ public final class BLibClaimHud {
         }
     }
 
+    /**
+     * Drops the old server's claims, factions and HUD switches once the player leaves it. The server only ever sends
+     * claims near the player, so without this the last server's claims would show on the next world's map.
+     */
+    private static void resetOnDisconnect() {
+        var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
+
+        if (connection == lastConnection) {
+            return;
+        }
+
+        var left = lastConnection != null && connection == null;
+        lastConnection = connection;
+
+        if (!left) {
+            return;
+        }
+
+        ClientTerritoryCache.INSTANCE.clear();
+        ClientFactionCache.INSTANCE.clear();
+        claimMapOverlayEnabled = true;
+        claimHudMessagesEnabled = true;
+
+        if (XaeroWorldMapCompat.isLoaded()) {
+            XaeroWorldMapCompat.invalidateAll();
+        }
+    }
+
     private static void refreshContestedBlink() {
         var blinkPhase = XaeroWorldMapCompat.contestedBlinkPhase();
         if (blinkPhase == lastBlinkPhase) {
@@ -69,8 +101,20 @@ public final class BLibClaimHud {
         }
         lastBlinkPhase = blinkPhase;
 
-        if (ClientTerritoryCache.INSTANCE.hasContestedClaims() && XaeroWorldMapCompat.isLoaded()) {
-            XaeroWorldMapCompat.invalidateAll();
+        if (!XaeroWorldMapCompat.isLoaded()) {
+            return;
+        }
+
+        // Only the regions with a contested claim need redrawing for the blink, not the whole map, and the overlay
+        // textures stay cached.
+        var regions = ClientTerritoryCache.INSTANCE.contestedRegions();
+
+        for (var iterator = regions.iterator(); iterator.hasNext();) {
+            var region = iterator.nextLong();
+            XaeroWorldMapCompat.invalidateChunk(
+                net.minecraft.world.level.ChunkPos.getX(region) << 5,
+                net.minecraft.world.level.ChunkPos.getZ(region) << 5
+            );
         }
     }
 

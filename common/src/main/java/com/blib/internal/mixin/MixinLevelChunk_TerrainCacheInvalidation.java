@@ -34,7 +34,8 @@ public abstract class MixinLevelChunk_TerrainCacheInvalidation {
             com.blib.api.common.pathfinding.v1.cache.BlockChangeLog.record(getLevel(), pos);
         }
 
-        // Invalidation drops a whole 16^3 section on every setBlockState, so skip changes that keep the block, collision
+        // Invalidation drops a whole 16^3 section on every setBlockState, so skip changes that keep the block,
+        // collision
         // shape and fluid. Shape reference equality is fine: shapes are cached per state, and a miss just invalidates.
         if (previous.getBlock() == state.getBlock()) {
             var level = getLevel();

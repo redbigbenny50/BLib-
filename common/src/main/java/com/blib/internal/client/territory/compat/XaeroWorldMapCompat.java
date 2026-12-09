@@ -11,6 +11,11 @@ public class XaeroWorldMapCompat {
 
     private static boolean isLoaded = false;
 
+    // Looked up once; the contested-claim blink calls these twice a second.
+    private static java.lang.reflect.Method invalidateAllMethod;
+
+    private static java.lang.reflect.Method invalidateChunkMethod;
+
     public static void init() {
         isLoaded = BLibAPI.isModLoaded("xaeroworldmap") && isHighlighterApiAvailable();
     }
@@ -25,7 +30,11 @@ public class XaeroWorldMapCompat {
         }
 
         try {
-            highlighterClass().getMethod("invalidateAll").invoke(null);
+            if (invalidateAllMethod == null) {
+                invalidateAllMethod = highlighterClass().getMethod("invalidateAll");
+            }
+
+            invalidateAllMethod.invoke(null);
         } catch (Throwable throwable) {
             // Same reasoning as the availability probe: a failure here means the integration is unusable, not that the
             // game should stop. Latching isLoaded off stops it being retried every invalidation.
@@ -39,7 +48,11 @@ public class XaeroWorldMapCompat {
         }
 
         try {
-            highlighterClass().getMethod("invalidateChunk", int.class, int.class).invoke(null, chunkX, chunkZ);
+            if (invalidateChunkMethod == null) {
+                invalidateChunkMethod = highlighterClass().getMethod("invalidateChunk", int.class, int.class);
+            }
+
+            invalidateChunkMethod.invoke(null, chunkX, chunkZ);
         } catch (Throwable throwable) {
             isLoaded = false;
         }
@@ -57,8 +70,8 @@ public class XaeroWorldMapCompat {
      * <p>
      * Catches {@code Throwable} on purpose; don't narrow it. Loading a class runs the mixin transformer, so this probe
      * also runs every other mod's mixins that target Xaero. A broken one throws {@code MixinTransformerError}, an
-     * {@code Error} that is not a {@code LinkageError}, and would otherwise crash the game with BLib in the stack.
-     * Any failure just means the integration is unavailable.
+     * {@code Error} that is not a {@code LinkageError}, and would otherwise crash the game with BLib in the stack. Any
+     * failure just means the integration is unavailable.
      */
     private static boolean isHighlighterApiAvailable() {
         try {

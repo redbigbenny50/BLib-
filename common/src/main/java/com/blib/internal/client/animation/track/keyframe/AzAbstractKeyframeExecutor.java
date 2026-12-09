@@ -47,8 +47,8 @@ public class AzAbstractKeyframeExecutor {
     private AzBakedAnimation cursorAnimation;
 
     /**
-     * The bone whose channels {@link #sampleValue} reads, for Molang's {@code this}.
-     * Set by subclasses before sampling; {@link #writeChannel} uses its queue's bone instead.
+     * The bone whose channels {@link #sampleValue} reads, for Molang's {@code this}. Set by subclasses before sampling;
+     * {@link #writeChannel} uses its queue's bone instead.
      */
     @Nullable
     protected AzBone channelBone;

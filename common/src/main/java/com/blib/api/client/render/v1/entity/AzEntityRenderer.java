@@ -42,6 +42,9 @@ public abstract class AzEntityRenderer<T extends Entity> extends EntityRenderer<
 
     private boolean animateThisFrame = true;
 
+    /** How many renders of this renderer are in progress; above 1 only when one draws another of the same type. */
+    private int renderDepth;
+
     protected AzEntityRenderer(AzEntityRendererConfig<T> config, EntityRendererProvider.Context context) {
         super(context);
         this.config = config;
@@ -91,23 +94,42 @@ public abstract class AzEntityRenderer<T extends Entity> extends EntityRenderer<
         var azBakedModel = provider.provideBakedModel(entity, entity);
 
         // Point the renderer's current animator reference to the cached entity animator before rendering.
+        var previousAnimator = reusedAzEntityAnimator;
         reusedAzEntityAnimator = cachedEntityAnimator;
+        renderDepth++;
 
-        boolean guiRender = AzRenderContext.isGuiRender();
+        try {
+            boolean guiRender = AzRenderContext.isGuiRender();
 
-        animateThisFrame = !guiRender && updateLod(entity, cachedEntityAnimator, azBakedModel);
+            // The shader-pack classification pass draws every entity a second time after the level is drawn. An entity
+            // with its own model copy is already posed for this frame then, so the animator is not run again.
+            if (com.blib.internal.client.posteffect.BLibIrisClassificationPass.isInsidePass()) {
+                animateThisFrame = !guiRender && !ownsModel(cachedEntityAnimator, azBakedModel);
+            } else {
+                animateThisFrame = !guiRender && updateLod(entity, cachedEntityAnimator, azBakedModel);
+            }
 
-        rendererPipeline.render(
-            poseStack,
-            azBakedModel,
-            entity,
-            bufferSource,
-            null,
-            null,
-            entityYaw,
-            partialTick,
-            packedLight
-        );
+            rendererPipeline.render(
+                poseStack,
+                azBakedModel,
+                entity,
+                bufferSource,
+                null,
+                null,
+                entityYaw,
+                partialTick,
+                packedLight
+            );
+        } finally {
+            renderDepth--;
+            reusedAzEntityAnimator = previousAnimator;
+
+            // Nothing outlives the outermost render, so the old world is not kept in memory after the player leaves.
+            if (renderDepth == 0) {
+                reusedAzEntityAnimator = null;
+                rendererPipeline.context().releaseFrameRefs();
+            }
+        }
     }
 
     protected boolean updateLod(T entity, @Nullable AzEntityAnimator<T> animator, @Nullable AzBakedModel bakedModel) {

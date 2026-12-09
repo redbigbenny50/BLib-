@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.blib.internal.client.posteffect.BLibVeilProbe;
 
 /**
- * Feeds {@link BLibVeilProbe}: every buffered draw passes through {@code VertexBuffer.draw()} after its shader
- * has been applied, so this is the point where the program GL really uses can be compared with the one BLib patched.
- * One boolean read per draw while {@code -Dblib.veil.probe} is off.
+ * Feeds {@link BLibVeilProbe}: every buffered draw passes through {@code VertexBuffer.draw()} after its shader has been
+ * applied, so this is the point where the program GL really uses can be compared with the one BLib patched. One boolean
+ * read per draw while {@code -Dblib.veil.probe} is off.
  */
 @Mixin(VertexBuffer.class)
 public abstract class MixinVertexBuffer_VeilProbe {

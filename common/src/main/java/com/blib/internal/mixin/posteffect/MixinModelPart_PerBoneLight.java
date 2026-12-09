@@ -6,7 +6,6 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LightLayer;
-import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -14,9 +13,9 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import com.blib.api.client.posteffect.v1.BLibPerBoneLightContext;
 
 /**
- * In thermal vision, replaces the entity's {@code packedLight} with light sampled at each bone's world position, so heat
- * varies per bone. The entity PoseStack holds no camera rotation, so its origin is the bone's camera-relative position;
- * adding the camera position gives world coordinates. No-op outside thermal mode.
+ * In thermal vision, replaces the entity's {@code packedLight} with light sampled at each bone's world position, so
+ * heat varies per bone. The entity PoseStack holds no camera rotation, so its origin is the bone's camera-relative
+ * position; adding the camera position gives world coordinates. No-op outside thermal mode.
  */
 @Mixin(ModelPart.class)
 public abstract class MixinModelPart_PerBoneLight {
@@ -30,12 +29,10 @@ public abstract class MixinModelPart_PerBoneLight {
         }
 
         // No camera rotation in this matrix (see the class doc), so the transformed origin is the bone's position
-        // relative to the camera.
-        var localOrigin = new Vector4f(0.0F, 0.0F, 0.0F, 1.0F);
-        pose.pose().transform(localOrigin);
-
+        // relative to the camera. The origin transformed by the matrix is just its translation column.
+        var matrix = pose.pose();
         var cam = ctx.cameraPos();
-        var bonePos = BlockPos.containing(cam.x + localOrigin.x, cam.y + localOrigin.y, cam.z + localOrigin.z);
+        var bonePos = BlockPos.containing(cam.x + matrix.m30(), cam.y + matrix.m31(), cam.z + matrix.m32());
 
         var level = ctx.level();
         int blockLight = Math.max(level.getBrightness(LightLayer.BLOCK, bonePos), ctx.blockLightFloor());

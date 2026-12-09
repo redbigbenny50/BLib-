@@ -145,9 +145,9 @@ public class AzBoneAnimationQueueCache<T> {
     }
 
     /**
-     * Returns the bone queue for each of {@code animation}'s bone animations, indexed like {@link
-     * AzBakedAnimation#boneAnimations()}, {@code null} for bones the model lacks. Cached until the animation, model or
-     * {@link #clear()} changes it; the returned array is shared, so don't modify it.
+     * Returns the bone queue for each of {@code animation}'s bone animations, indexed like
+     * {@link AzBakedAnimation#boneAnimations()}, {@code null} for bones the model lacks. Cached until the animation,
+     * model or {@link #clear()} changes it; the returned array is shared, so don't modify it.
      */
     public AzBoneAnimationQueue[] resolveQueues(AzBakedAnimation animation) {
         var model = boneCache.getBakedModel();

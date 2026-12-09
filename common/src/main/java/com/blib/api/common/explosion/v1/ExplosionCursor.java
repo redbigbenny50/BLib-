@@ -7,9 +7,9 @@ import net.minecraft.core.Direction;
  * Walks the expanding wall of blocks belonging to one face of an explosion.
  * <p>
  * A large explosion considers tens of millions of positions, most of which the sampler predicate rejects, so the
- * position is plain integer arithmetic with a single allocation at the end rather than chained {@link BlockPos#relative}
- * and {@link BlockPos#offset} calls. The direction basis and the wall's maximum depth never change for a given cursor,
- * so both are resolved once in the constructor.
+ * position is plain integer arithmetic with a single allocation at the end rather than chained
+ * {@link BlockPos#relative} and {@link BlockPos#offset} calls. The direction basis and the wall's maximum depth never
+ * change for a given cursor, so both are resolved once in the constructor.
  */
 public class ExplosionCursor {
 

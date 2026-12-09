@@ -47,6 +47,16 @@ public class ServerScheduler {
         SCHEDULED_TASKS.add(new ScheduledTask(currentTick + delayInTicks, runnable));
     }
 
+    /**
+     * Drops every queued task and forgets the server. Called when the server stops, so a left world's server and the
+     * entities its tasks captured are not kept in memory.
+     */
+    public static void clear() {
+        SCHEDULED_TASKS.clear();
+        owner = null;
+        currentTick = 0L;
+    }
+
     public static void tick(Level level) {
         if (level.isClientSide) {
             return;

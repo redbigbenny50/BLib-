@@ -18,6 +18,7 @@ import com.blib.api.common.reputation.v1.ReputationKey;
 import com.blib.api.common.reputation.v1.ReputationManager;
 import com.blib.internal.common.entityreference.EntityReferenceOwner;
 import com.blib.internal.common.reputation.io.ReputationDataIO;
+import com.blib.internal.common.storage.SafeNbtIo;
 import com.blib.internal.common.util.ShardManager;
 
 @ApiStatus.Internal
@@ -177,6 +178,7 @@ public class BLibReputationManager implements ReputationManager, EntityReference
             }
         }
 
+        var failedBefore = SafeNbtIo.failedWrites();
         var dirtyShards = List.copyOf(shardManager.dirtyShards());
 
         for (var shardIndex : dirtyShards) {
@@ -189,7 +191,11 @@ public class BLibReputationManager implements ReputationManager, EntityReference
         for (var reputationData : data.values()) {
             reputationData.clearDirty();
         }
-        shardManager.clearDirty();
+
+        // A failed write keeps its shards dirty so the next save tries again.
+        if (SafeNbtIo.failedWrites() == failedBefore) {
+            shardManager.clearDirty();
+        }
     }
 
     public void clear(MinecraftServer server) {

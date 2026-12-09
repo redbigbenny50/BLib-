@@ -1,9 +1,9 @@
 package com.blib.internal.client.animation.track.state;
 
 /**
- * Outcome of a state machine transition: {@link Applied} (legal, exit/enter hooks ran), {@link AlreadyInState}
- * (already there, nothing ran) or {@link Rejected} (not allowed from the current state, nothing ran).
- * {@link #isApplied()} is true for {@link Applied} and {@link AlreadyInState}.
+ * Outcome of a state machine transition: {@link Applied} (legal, exit/enter hooks ran), {@link AlreadyInState} (already
+ * there, nothing ran) or {@link Rejected} (not allowed from the current state, nothing ran). {@link #isApplied()} is
+ * true for {@link Applied} and {@link AlreadyInState}.
  */
 public sealed interface AzTransitionResult {
 

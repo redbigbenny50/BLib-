@@ -126,7 +126,9 @@ public final class ClaimAwarenessTracker {
                     targeted = true;
                 }
 
-                if (BLibPerception.canPerceive(mob, player) && mob.hasLineOfSight(player)) {
+                // Line-of-sight raycasts are the costly part; once one member has seen the player there is no need for
+                // more.
+                if (!seen && BLibPerception.canPerceive(mob, player) && mob.hasLineOfSight(player)) {
                     seen = true;
                 }
 
@@ -210,6 +212,11 @@ public final class ClaimAwarenessTracker {
 
     public static void onPlayerDisconnect(UUID uuid) {
         STATES.remove(uuid);
+    }
+
+    /** Forgets every player when the server stops, so a new world starts with fresh settings and notices. */
+    public static void clear() {
+        STATES.clear();
     }
 
     private static final class PlayerState {

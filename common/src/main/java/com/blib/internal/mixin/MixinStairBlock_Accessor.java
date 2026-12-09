@@ -6,8 +6,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
 /**
- * The block a staircase is made from ({@code protected} on {@link StairBlock}), so a facade right-clicked with
- * stairs can take the look of that block: stone stairs give the look of stone. See FacadeBlock.disguiseOf.
+ * The block a staircase is made from ({@code protected} on {@link StairBlock}), so a facade right-clicked with stairs
+ * can take the look of that block: stone stairs give the look of stone. See FacadeBlock.disguiseOf.
  */
 @Mixin(StairBlock.class)
 public interface MixinStairBlock_Accessor {

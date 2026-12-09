@@ -9,8 +9,8 @@ import com.blib.internal.common.molang.runtime.MolangSlot;
 
 /**
  * {@code query.get_nearby_entities(radius[, 'entity_id'])}: living entities within {@code radius} blocks (capped at
- * {@value AzMolangQueryContext#MAX_NEARBY_RADIUS}), nearest first, including the entity itself.
- * Scans the level on every call, so store the result in a {@code temp.*} instead of calling it repeatedly.
+ * {@value AzMolangQueryContext#MAX_NEARBY_RADIUS}), nearest first, including the entity itself. Scans the level on
+ * every call, so store the result in a {@code temp.*} instead of calling it repeatedly.
  */
 public class GetNearbyEntities extends AzQueryFunction implements MolangObjectValue {
 

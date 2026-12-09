@@ -222,8 +222,8 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
     }
 
     /**
-     * Plays {@code sequence} from its start, replacing whatever runs, to make this
-     * track follow another one (animated overlay layers).
+     * Plays {@code sequence} from its start, replacing whatever runs, to make this track follow another one (animated
+     * overlay layers).
      *
      * @param sequence the sequence to play
      */
@@ -369,9 +369,9 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
     }
 
     /**
-     * A timing for placing stage-anchored sequence events on the client: this track's
-     * speed, transition, start offset, freeze point, repeat count and direction, and every animation's length read from
-     * the animation file. Give it to {@code AzSequencePlayer#withTiming}.
+     * A timing for placing stage-anchored sequence events on the client: this track's speed, transition, start offset,
+     * freeze point, repeat count and direction, and every animation's length read from the animation file. Give it to
+     * {@code AzSequencePlayer#withTiming}.
      *
      * @return the timing
      */

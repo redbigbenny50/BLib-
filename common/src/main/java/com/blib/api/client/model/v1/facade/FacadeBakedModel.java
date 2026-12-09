@@ -192,7 +192,8 @@ public class FacadeBakedModel implements BakedModel {
 
     /**
      * One face as a quad in vanilla's block vertex layout; triangles repeat one vertex. Keep the corner order
-     * {@link FacadeGeometry} gives: smooth lighting lights corners by index, so a wrong order shows seams at block edges.
+     * {@link FacadeGeometry} gives: smooth lighting lights corners by index, so a wrong order shows seams at block
+     * edges.
      */
     public static BakedQuad bake(FacadeGeometry.FacadeFace face, TextureAtlasSprite sprite, int tintIndex, boolean shade) {
         var data = new int[32];

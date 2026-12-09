@@ -105,9 +105,9 @@ public final class AzMolangQueryContext implements MolangQueryContext {
     }
 
     /**
-     * Lets go of every entity this shared context still points at. Called when an animation pass ends, so the
-     * last animated mob (and through it its whole level) is not kept in memory after it is gone, for example after
-     * leaving a world.
+     * Lets go of every entity this shared context still points at. Called when an animation pass ends, so the last
+     * animated mob (and through it its whole level) is not kept in memory after it is gone, for example after leaving a
+     * world.
      */
     public void release() {
         setEntity(null);

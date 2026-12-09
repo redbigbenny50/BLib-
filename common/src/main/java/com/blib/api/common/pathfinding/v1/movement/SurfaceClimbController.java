@@ -24,8 +24,8 @@ public final class SurfaceClimbController {
 
     /**
      * Grip reach beyond the body box. Wider than the planner's (0.65, so that fences, gates and bars are in reach) on
-     * purpose: the real body can sit a few tenths further from the face than the planner assumed, and equal reaches would
-     * let the planner promise a grip the body then cannot find.
+     * purpose: the real body can sit a few tenths further from the face than the planner assumed, and equal reaches
+     * would let the planner promise a grip the body then cannot find.
      */
     private static final double GRIP_REACH = 0.8;
 
@@ -285,9 +285,8 @@ public final class SurfaceClimbController {
     private static final int STALL_REATTACH_COOLDOWN_TICKS = 40;
 
     /**
-     * The highest the top may be above the feet for the crest hop, in blocks. The hop is a
-     * jump (about 1.25 blocks of lift), so until the top is this close the body keeps climbing instead of hopping
-     * short.
+     * The highest the top may be above the feet for the crest hop, in blocks. The hop is a jump (about 1.25 blocks of
+     * lift), so until the top is this close the body keeps climbing instead of hopping short.
      */
     private static final double CREST_HOP_REACH = 1.1;
 
@@ -393,9 +392,12 @@ public final class SurfaceClimbController {
                 return false; // not at the wall yet: walk or swim to it the ordinary way
             }
 
-            // Grab only what the climbing body can still reach. The wall is found from the body as it stands, and the moment it
-            // takes hold its box narrows to the climbing width, so each side draws back from the wall (a fifth of a block for a
-            // wide body). Grabbing at the far end of the reach would leave the wall out of reach a tick later and the body would
+            // Grab only what the climbing body can still reach. The wall is found from the body as it stands, and the
+            // moment it
+            // takes hold its box narrows to the climbing width, so each side draws back from the wall (a fifth of a
+            // block for a
+            // wide body). Grabbing at the far end of the reach would leave the wall out of reach a tick later and the
+            // body would
             // fall after its grace. It walks that last step closer first.
             if (Math.abs(grip.up().y) < 0.5 && grip.distance() > GRIP_REACH - narrowingOnAttach(mob)) {
                 return false;
@@ -407,7 +409,8 @@ public final class SurfaceClimbController {
         state.lastDriveGameTime = mob.level().getGameTime();
         state.holdTicks = 0;
 
-        // The next step is on the far side of the wall it holds, over its top: vault it (see tryVaultOver). A railing at the
+        // The next step is on the far side of the wall it holds, over its top: vault it (see tryVaultOver). A railing
+        // at the
         // top of its climb is passed straight through, before any hop over it is tried.
         if (!intoCrawlSpace && tryPassRailing(mob, state, waypointCenter, surfaceWaypoint)) {
             return true;
@@ -419,9 +422,11 @@ public final class SurfaceClimbController {
             return true;
         }
 
-        // Ledge bridging: on jagged cliffs the route alternates wall, one-block ledge, wall. A ground step whose next step is
+        // Ledge bridging: on jagged cliffs the route alternates wall, one-block ledge, wall. A ground step whose next
+        // step is
         // back on the wall is a foothold, not the end of the climb, so it stays attached and steps across it instead of
-        // letting go and re-grabbing a tick later. A floor far enough below to be a drop is never bridged: a body bound for a
+        // letting go and re-grabbing a tick later. A floor far enough below to be a drop is never bridged: a body bound
+        // for a
         // landing off to one side (see pushAcrossForDrop) would be walked out into the air.
         var bridging = !surfaceWaypoint
             && !intoCrawlSpace
@@ -434,12 +439,16 @@ public final class SurfaceClimbController {
         }
 
         if (!surfaceWaypoint && !bridging) {
-            // Leaving the surface for the ground. Not a drop when the step below is on the far side of the wall it holds: letting
-            // go here would land it at the wall's foot on this side. (If the vault over was refused, stall handling routes it.)
+            // Leaving the surface for the ground. Not a drop when the step below is on the far side of the wall it
+            // holds: letting
+            // go here would land it at the wall's foot on this side. (If the vault over was refused, stall handling
+            // routes it.)
             var dropsBelow = waypointCenter.y < mob.getY() - LET_GO_DROP && !beyondHeldWall;
 
-            // "On the ground" also means "a floor just under it": a body holding a wall a third of a block above the floor it is
-            // about to walk on is not standing by the game's reckoning, and would otherwise hop at a floor level with its feet.
+            // "On the ground" also means "a floor just under it": a body holding a wall a third of a block above the
+            // floor it is
+            // about to walk on is not standing by the game's reckoning, and would otherwise hop at a floor level with
+            // its feet.
             var onFloor = mob.onGround()
                 || !mob.level().noCollision(mob, mob.getBoundingBox().move(0.0, -STEP_OFF_FLOOR_REACH, 0.0));
 
@@ -454,7 +463,8 @@ public final class SurfaceClimbController {
                 );
 
                 // A drop whose landing is off to one side (stepping off a hold over a railing, see
-                // UnifiedTerrainEvaluator.surfaceLetGoSideways): pushed across just far enough to come down on it. A body in the air
+                // UnifiedTerrainEvaluator.surfaceLetGoSideways): pushed across just far enough to come down on it. A
+                // body in the air
                 // steers too little to get there by itself, and straight down is the fence.
                 if (dropsBelow && !intoCrawlSpace) {
                     pushAcrossForDrop(mob, waypointCenter);
@@ -630,9 +640,9 @@ public final class SurfaceClimbController {
     private static final int RAILING_MIN_TICKS = 6;
 
     /**
-     * Carries the body straight through a railing at the top of a climb, collision off, a fifth of a block a tick
-     * (the planner's side is UnifiedTerrainEvaluator.surfaceThroughRailing). Rechecks the world first, since the route
-     * is a few ticks old: still a thin barrier on an edge, with room to stand beyond.
+     * Carries the body straight through a railing at the top of a climb, collision off, a fifth of a block a tick (the
+     * planner's side is UnifiedTerrainEvaluator.surfaceThroughRailing). Rechecks the world first, since the route is a
+     * few ticks old: still a thin barrier on an edge, with room to stand beyond.
      *
      * @return true when the pass began, and this tick's movement is done
      */
@@ -663,13 +673,17 @@ public final class SurfaceClimbController {
         var stepX = Math.abs(dx) >= Math.abs(dz) ? (int) Math.signum(dx) : 0;
         var stepZ = stepX == 0 ? (int) Math.signum(dz) : 0;
 
-        // Not only through the wall it is holding: the planner offers this move from any hold with a railing beside it, and a
-        // climber on one wall with a balcony railing at its elbow is holding the wall, not the railing. What matters is that
+        // Not only through the wall it is holding: the planner offers this move from any hold with a railing beside it,
+        // and a
+        // climber on one wall with a balcony railing at its elbow is holding the wall, not the railing. What matters is
+        // that
         // the railing is between the body and the next step (checked below).
         var level = mob.level();
 
-        // The railing's level is found from the body, not assumed: a body counted as arrived at its hold may be more than
-        // half a block off that hold's height, and a fence is a block and a half tall. So try the block the feet are level
+        // The railing's level is found from the body, not assumed: a body counted as arrived at its hold may be more
+        // than
+        // half a block off that hold's height, and a fence is a block and a half tall. So try the block the feet are
+        // level
         // with, the one rounding puts them in, and the one just below whose top still stands above the feet.
         BlockPos far = null;
         BlockPos railing = null;
@@ -760,8 +774,10 @@ public final class SurfaceClimbController {
             return;
         }
 
-        // Moved by something else: let it go. This puts the body at a computed spot outright each tick, so anything else that
-        // moves the mob meanwhile (a teleport, a command, a portal) would be undone. If the body is not near where the pass
+        // Moved by something else: let it go. This puts the body at a computed spot outright each tick, so anything
+        // else that
+        // moves the mob meanwhile (a teleport, a command, a portal) would be undone. If the body is not near where the
+        // pass
         // last left it, the pass is over and the body stays where it is.
         var doneBefore = (double) (state.railingPassTotal - state.railingPassTicks) / state.railingPassTotal;
 
@@ -824,8 +840,10 @@ public final class SurfaceClimbController {
                         continue;
                     }
 
-                    // Fences and fence gates only, also for a body carried through a railing. A railing can be a wall block, a pane or
-                    // bars (other mods build base walls, glass and bars from these): passed at the top of a climb, never broken.
+                    // Fences and fence gates only, also for a body carried through a railing. A railing can be a wall
+                    // block, a pane or
+                    // bars (other mods build base walls, glass and bars from these): passed at the top of a climb,
+                    // never broken.
                     if (!isFenceOrGate(blockState)) {
                         continue;
                     }
@@ -930,8 +948,8 @@ public final class SurfaceClimbController {
     /**
      * The highest (in blocks above the feet) a wall's top may be for the vault over.
      * <p>
-     * A fence is a block and a half tall. A body that slid down to the foot of a fence (standing on the rim of the floor
-     * the fence stands on) needs this much to vault it again; the hop itself carries two blocks.
+     * A fence is a block and a half tall. A body that slid down to the foot of a fence (standing on the rim of the
+     * floor the fence stands on) needs this much to vault it again; the hop itself carries two blocks.
      * </p>
      */
     private static final double VAULT_OVER_REACH = 1.75;
@@ -1011,7 +1029,8 @@ public final class SurfaceClimbController {
             return false;
         }
 
-        // Room on top for the whole standing body, not the narrow climbing one, or the hop lands in the underside of whatever
+        // Room on top for the whole standing body, not the narrow climbing one, or the hop lands in the underside of
+        // whatever
         // is over the top.
         var standing = mob.getType().getDimensions().scale(mob.getScale()).makeBoundingBox(landing.add(0.0, 0.01, 0.0));
 
@@ -1019,8 +1038,10 @@ public final class SurfaceClimbController {
             return false;
         }
 
-        // And nothing thin standing between here and there at that height: a trapdoor or a pane on the edge of the top is a
-        // wall the hop only bounces off. Checked halfway back along the way it travels (a hair narrower across, so a taller
+        // And nothing thin standing between here and there at that height: a trapdoor or a pane on the edge of the top
+        // is a
+        // wall the hop only bounces off. Checked halfway back along the way it travels (a hair narrower across, so a
+        // taller
         // board beside the gap it is aiming for does not count).
         var back = Math.abs(dx) >= Math.abs(dz) ? new Vec3(-dx * 0.5, 0.0, 0.0) : new Vec3(0.0, 0.0, -dz * 0.5);
         var alongX = Math.abs(dx) >= Math.abs(dz);
@@ -1029,7 +1050,8 @@ public final class SurfaceClimbController {
             return false;
         }
 
-        // Needs open air straight up as high as the hop goes, tested with the full standing body (a hair narrower, moved
+        // Needs open air straight up as high as the hop goes, tested with the full standing body (a hair narrower,
+        // moved
         // off the face) since that is what jumps; under a ledge the route goes out round the edge first.
         var fullBody = mob.getType().getDimensions().scale(mob.getScale());
         var gained = Math.max(0.0, (fullBody.width() - mob.getBbWidth()) / 2.0);
@@ -1063,10 +1085,10 @@ public final class SurfaceClimbController {
     }
 
     /**
-     * {@return the lift that carries the feet {@value #CREST_HOP_CLEARANCE} of a block above the top} Simulated with the
-     * game's own jump physics (gravity 0.08 a tick, then 2% drag), so the hop is exactly as high as it needs to be: from a
-     * vanilla jump (0.42) for a top level with the feet up to at most {@value #CREST_HOP_MAX_UP}. Never short, and never a
-     * launch over the far side of a narrow top.
+     * {@return the lift that carries the feet {@value #CREST_HOP_CLEARANCE} of a block above the top} Simulated with
+     * the game's own jump physics (gravity 0.08 a tick, then 2% drag), so the hop is exactly as high as it needs to be:
+     * from a vanilla jump (0.42) for a top level with the feet up to at most {@value #CREST_HOP_MAX_UP}. Never short,
+     * and never a launch over the far side of a narrow top.
      *
      * @param rise how far the top is above the feet, in blocks
      */
@@ -1125,15 +1147,17 @@ public final class SurfaceClimbController {
     }
 
     /**
-     * Carries a mantle on between the ticks its route drives it, as {@link #coast} does a climb; some move actions do not
-     * drive every tick, and one undriven tick would drop the body off the lip it is halfway over. Uses the mantle's own
-     * phases and its own timeout.
+     * Carries a mantle on between the ticks its route drives it, as {@link #coast} does a climb; some move actions do
+     * not drive every tick, and one undriven tick would drop the body off the lip it is halfway over. Uses the mantle's
+     * own phases and its own timeout.
      *
      * @return true when it was moved
      */
     private static boolean continueMantle(Mob mob, SurfaceClimbState state) {
-        // A mantle once begun is finished, even if the route stopped being driven (the chase gave up a target or is waiting
-        // for a new route). A body half way over a lip has one sensible thing to do: get onto the ledge. The mantle's own time
+        // A mantle once begun is finished, even if the route stopped being driven (the chase gave up a target or is
+        // waiting
+        // for a new route). A body half way over a lip has one sensible thing to do: get onto the ledge. The mantle's
+        // own time
         // limit ends one that cannot finish.
         if (
             !(mob instanceof PathfinderMob pathfinder)
@@ -1160,10 +1184,10 @@ public final class SurfaceClimbController {
     private static final double COAST_ARRIVED = 0.2;
 
     /**
-     * Keeps a climber moving between the ticks its route is driven. A walking mob never notices an undriven tick: vanilla
-     * MoveControl keeps walking it to the last wanted position. A climber would just hang there, and a wander drives its
-     * route only about once a second, a chase not at all while a background search runs. So it keeps climbing toward the
-     * waypoint it was last given while its route is still live, as a walker keeps walking.
+     * Keeps a climber moving between the ticks its route is driven. A walking mob never notices an undriven tick:
+     * vanilla MoveControl keeps walking it to the last wanted position. A climber would just hang there, and a wander
+     * drives its route only about once a second, a chase not at all while a background search runs. So it keeps
+     * climbing toward the waypoint it was last given while its route is still live, as a walker keeps walking.
      *
      * @return true when it was moved
      */
@@ -1243,8 +1267,10 @@ public final class SurfaceClimbController {
             replanAfterVault(mob, state);
         }
 
-        // A mob that fences do not stop breaks the ones its body is in (see breakBarriersInBody), every other tick. Only a
-        // live mob with its AI on that moves the ordinary way: not a corpse, not a display mob, and not one travelling through
+        // A mob that fences do not stop breaks the ones its body is in (see breakBarriersInBody), every other tick.
+        // Only a
+        // live mob with its AI on that moves the ordinary way: not a corpse, not a display mob, and not one travelling
+        // through
         // the ground with its collision off (it would take out every fence along a line it is not really walking).
         if (
             (mob.tickCount & 1) == 0
@@ -1254,7 +1280,8 @@ public final class SurfaceClimbController {
                 && mob instanceof ThinBarrierPasser passer
                 && passer.blib$passesThinBarriers()
         ) {
-            // Brought up short against something: reach a little past the body as well. A fence from another mod can supply its
+            // Brought up short against something: reach a little past the body as well. A fence from another mod can
+            // supply its
             // own collision, which the pass-through cannot see; the planner would still route this mob across it.
             breakBarriersInBody(mob, mob.horizontalCollision ? COLLIDED_BREAK_REACH : 0.0);
         }
@@ -1295,7 +1322,8 @@ public final class SurfaceClimbController {
             return;
         }
 
-        // A mantle missed by its route for a tick or two is carried on from where it is, as a climb is (coast); one left with
+        // A mantle missed by its route for a tick or two is carried on from where it is, as a climb is (coast); one
+        // left with
         // no live route is abandoned.
         if (state.isMantling()) {
             if (continueMantle(mob, state)) {
@@ -1355,6 +1383,26 @@ public final class SurfaceClimbController {
      *
      * @param mob the climbing mob
      */
+    /**
+     * The no-gravity flag to save for this mob. Climbing turns gravity off while it holds a wall and the hold is not
+     * saved, so saving the live flag left a mob that relogged mid-climb floating for good. A held mob saves the flag it
+     * had before it took hold.
+     *
+     * @param mob the mob being saved
+     * @return the flag to write
+     */
+    public static boolean noGravityToSave(Mob mob) {
+        if (mob instanceof PathSurfaceClimber climber) {
+            var state = climber.blib$getSurfaceClimbState();
+
+            if (state.attached || state.isMantling()) {
+                return state.noGravityBeforeAttach;
+            }
+        }
+
+        return mob.isNoGravity();
+    }
+
     public static void detach(Mob mob) {
         if (mob instanceof PathSurfaceClimber climber) {
             var state = climber.blib$getSurfaceClimbState();
@@ -1400,9 +1448,12 @@ public final class SurfaceClimbController {
         var levelFirst = false;
         var levelDrop = offset.y;
 
-        // Up first for a hold that is up and across, over a ledge. A wide body's next hold can sit with a block under one
-        // corner and still be a hold rather than a floor, so the step rules above don't cover it, and steering straight at it
-        // creeps to a hair below the block's top. Where the way across is blocked at this height and open at the hold's, it
+        // Up first for a hold that is up and across, over a ledge. A wide body's next hold can sit with a block under
+        // one
+        // corner and still be a hold rather than a floor, so the step rules above don't cover it, and steering straight
+        // at it
+        // creeps to a hair below the block's top. Where the way across is blocked at this height and open at the
+        // hold's, it
         // rises to the hold's height first (a hair over), then crosses.
         var upAndAcross = surfaceWaypoint && !sidewaysHold && !lowEntry && offset.y > 0.0 && offset.y <= UP_AND_ACROSS_REACH;
 
@@ -1414,8 +1465,10 @@ public final class SurfaceClimbController {
                 var box = lowEntry ? flatBoxAtFeet(mob) : mob.getBoundingBox();
 
                 if (!mob.level().noCollision(mob, box.move(ahead))) {
-                    // Always a hair above the hold's own height: level with a block's top to the last digit, a body is still caught on
-                    // it, and would then be risen clear by the rule below into the lintel it just came down from, forever.
+                    // Always a hair above the hold's own height: level with a block's top to the last digit, a body is
+                    // still caught on
+                    // it, and would then be risen clear by the rule below into the lintel it just came down from,
+                    // forever.
                     // Coming down level is for holds only; a step onto a floor keeps the rise-clear rule.
                     var level = upAndAcross ? offset.y + UP_AND_ACROSS_CLEARANCE : offset.y + LOW_ENTRY_CLEARANCE;
 
@@ -1431,8 +1484,10 @@ public final class SurfaceClimbController {
                         levelFirst = true;
                         levelDrop = level;
 
-                        // Risen level with the ledge's top, the face it was holding is under its feet and nothing is beside it for the block
-                        // or so it now crosses, so it gets a longer grace. Only while it really holds something: topping up the grace every
+                        // Risen level with the ledge's top, the face it was holding is under its feet and nothing is
+                        // beside it for the block
+                        // or so it now crosses, so it gets a longer grace. Only while it really holds something:
+                        // topping up the grace every
                         // tick for a body already riding it out would mean it never lets go.
                         if (upAndAcross && found != null) {
                             state.graceTicks = Math.max(state.graceTicks, UP_AND_ACROSS_GRACE_TICKS);
@@ -1446,9 +1501,12 @@ public final class SurfaceClimbController {
             }
         }
 
-        // Lie flat to get under a ledge. Under a ledge the route's hold is a ceiling hold, hung flat. Lying flat only when the
-        // ceiling is the nearest grip never happens while the body is pressed to a wall, so it would push its head into the
-        // ledge. It also lies flat when the hold it is heading for is above it with no room for the upright body to rise to
+        // Lie flat to get under a ledge. Under a ledge the route's hold is a ceiling hold, hung flat. Lying flat only
+        // when the
+        // ceiling is the nearest grip never happens while the body is pressed to a wall, so it would push its head into
+        // the
+        // ledge. It also lies flat when the hold it is heading for is above it with no room for the upright body to
+        // rise to
         // it, and when the hold itself has no room for an upright body, whichever way it lies.
         var needsFlat = surfaceWaypoint
             && ceilings
@@ -1465,8 +1523,10 @@ public final class SurfaceClimbController {
         var awayFromFace = offset.dot(grip.up());
 
         // Stepping out around a lip. Toward a hold on the same face, the waypoint's offset off the face is ignored (the
-        // waypoint is a cell centre, the body belongs against the wall). But a step out from the face is the only way round a
-        // slab or stair jutting from the wall overhead, so a waypoint a cell or more off the face (out, or in to a recess) is
+        // waypoint is a cell centre, the body belongs against the wall). But a step out from the face is the only way
+        // round a
+        // slab or stair jutting from the wall overhead, so a waypoint a cell or more off the face (out, or in to a
+        // recess) is
         // moved to in full, without the pull, until the body is in that cell and grips what it finds there.
         var leavingFace = Math.abs(awayFromFace) > STEP_OFF_FACE;
 
@@ -1476,8 +1536,10 @@ public final class SurfaceClimbController {
             leavingFace = true;
         }
 
-        // Never leave the wall for a hold that is not the next one. Route steps are neighbours: the next hold is a block
-        // away, a block and a half round a corner. One further off means the route and the body are out of step, and stepping
+        // Never leave the wall for a hold that is not the next one. Route steps are neighbours: the next hold is a
+        // block
+        // away, a block and a half round a corner. One further off means the route and the body are out of step, and
+        // stepping
         // off the face toward it is stepping into the air. It holds where it is and asks for a route from here instead.
         if (leavingFace && surfaceWaypoint && offset.lengthSqr() > NEXT_HOLD_REACH * NEXT_HOLD_REACH) {
             var now = mob.level().getGameTime();
@@ -1499,7 +1561,8 @@ public final class SurfaceClimbController {
             return;
         }
 
-        // Hanging from a ceiling, steer to the hang height of the cell being entered and nothing else moves it vertically;
+        // Hanging from a ceiling, steer to the hang height of the cell being entered and nothing else moves it
+        // vertically;
         // otherwise the body bobs too high to pass under a lower roof without counting as stuck.
         var ceilingSteered = false;
         var hangLift = 0.0;
@@ -1513,9 +1576,12 @@ public final class SurfaceClimbController {
         } else if (surfaceWaypoint && !leavingFace) {
             var across = offset.subtract(grip.up().scale(awayFromFace));
 
-            // Not arrived until the route says so. The follower measures to the middle of the hold's block; a hold right beside
-            // the body across the face but off it by more than that would leave only the across-the-face part of the move, which
-            // is nothing. With nothing left across the face, it moves the rest of the way off the face toward the hold's middle
+            // Not arrived until the route says so. The follower measures to the middle of the hold's block; a hold
+            // right beside
+            // the body across the face but off it by more than that would leave only the across-the-face part of the
+            // move, which
+            // is nothing. With nothing left across the face, it moves the rest of the way off the face toward the
+            // hold's middle
             // until the follower counts it.
             if (across.length() < COAST_ARRIVED && offset.length() > HOLD_REACHED) {
                 leavingFace = true;
@@ -1524,7 +1590,8 @@ public final class SurfaceClimbController {
             }
         }
 
-        // Lip vault: head against a ledge's underside with a clearable lip and open air beyond, swing out and up in one move.
+        // Lip vault: head against a ledge's underside with a clearable lip and open air beyond, swing out and up in one
+        // move.
         // Deeper roofs are left to the route; for a body that can lie flat this is only the fallback when it wedges.
         // The route measures "reached" from where it has the hold; under a ceiling the body hangs above that.
         if (mob instanceof com.blib.api.common.pathfinding.v1.navigator.PathNavigatorUser user) {
@@ -1547,16 +1614,20 @@ public final class SurfaceClimbController {
             motion = new Vec3(offset.x * pace, Math.max(-speed, Math.min(speed, offset.y)), offset.z * pace);
         }
 
-        // Unwedging. A body asked to move that has not moved for a while is caught on an edge (the corner of a lip, a slab's
-        // rim, the top of a pillar). Pressed into the face it can only push harder into the same corner, so it eases a little
+        // Unwedging. A body asked to move that has not moved for a while is caught on an edge (the corner of a lip, a
+        // slab's
+        // rim, the top of a pillar). Pressed into the face it can only push harder into the same corner, so it eases a
+        // little
         // off the face for a tick, which frees the box, and carries on.
         var here = mob.position();
         var stillHere = state.lastClimbPosition != null && state.lastClimbPosition.distanceToSqr(here) < WEDGED_MOVE_SQR;
         state.wedgedTicks = distance > COAST_ARRIVED && stillHere ? state.wedgedTicks + 1 : 0;
         state.lastClimbPosition = here;
 
-        // Stuck also means "has not got anywhere": NO_PROGRESS_TICKS of being steered at a hold without leaving half a block
-        // of the same spot. A body shuffling back and forth never trips the not-moving check above, so this is counted as the
+        // Stuck also means "has not got anywhere": NO_PROGRESS_TICKS of being steered at a hold without leaving half a
+        // block
+        // of the same spot. A body shuffling back and forth never trips the not-moving check above, so this is counted
+        // as the
         // same thing and handled the same way.
         if (state.progressAnchor == null || state.progressAnchor.distanceToSqr(here) > NO_PROGRESS_RADIUS * NO_PROGRESS_RADIUS) {
             state.progressAnchor = here;
@@ -1585,8 +1656,10 @@ public final class SurfaceClimbController {
                 state.unwedgeTries = 0;
                 state.unwedgePosition = null;
 
-                // Go round it first, let go only if that fails too. The waypoint it cannot reach is left out of its searches for
-                // AVOID_CELL_TICKS and it plans again from where it hangs, so the new route goes round the block. Only a second stall
+                // Go round it first, let go only if that fails too. The waypoint it cannot reach is left out of its
+                // searches for
+                // AVOID_CELL_TICKS and it plans again from where it hangs, so the new route goes round the block. Only
+                // a second stall
                 // at the same spot (no way round found) makes it let go.
                 var now = mob.level().getGameTime();
                 state.stallRepeats = state.lastStallPosition != null
@@ -1629,8 +1702,10 @@ public final class SurfaceClimbController {
 
             motion = motion.add(grip.up().scale(UNWEDGE_PUSH));
 
-            // Then straight for the hold, not along the face. A body drawn in against a thin board in the middle of its block (a
-            // fence gate) sits further in than its route ran, under whatever is above; a one-tick ease off the face is undone by
+            // Then straight for the hold, not along the face. A body drawn in against a thin board in the middle of its
+            // block (a
+            // fence gate) sits further in than its route ran, under whatever is above; a one-tick ease off the face is
+            // undone by
             // the pull before the next try. For the next half second it steers at the hold's middle itself.
             state.straightTicks = UNWEDGE_STRAIGHT_TICKS;
 
@@ -1647,14 +1722,20 @@ public final class SurfaceClimbController {
             grip.distance() > ADHESION_GAP
                 && !leavingFace
                 && !ceilingSteered
-                // Only a face on the edge of its block: a wall, a slab's side, a trapdoor board. A fence, gate or bar stands in the
-                // middle of the next block, and closing up to it drags the body out of the column its route was planned in, under
-                // whatever juts out above. (A ceiling is always closed up to: nothing is beside the body to be dragged under.)
+                // Only a face on the edge of its block: a wall, a slab's side, a trapdoor board. A fence, gate or bar
+                // stands in the
+                // middle of the next block, and closing up to it drags the body out of the column its route was planned
+                // in, under
+                // whatever juts out above. (A ceiling is always closed up to: nothing is beside the body to be dragged
+                // under.)
                 && (grip.up().y < -0.5 || isFaceOnBlockEdge(mob, grip))
         ) {
-            // A wall is closed up to the distance the route keeps from it, not to the touch. The planner checks the climbing body
-            // 0.6 wide in the middle of its block, so 0.2 clear of a wall on the block's edge; pressed flat to the wall the body
-            // would run into an open trapdoor standing proud of that wall where the route had it passing clear. (It is still
+            // A wall is closed up to the distance the route keeps from it, not to the touch. The planner checks the
+            // climbing body
+            // 0.6 wide in the middle of its block, so 0.2 clear of a wall on the block's edge; pressed flat to the wall
+            // the body
+            // would run into an open trapdoor standing proud of that wall where the route had it passing clear. (It is
+            // still
             // drawn against the wall: the pose places the model by the gap.) A ceiling is closed up to the touch.
             var standoff = grip.up().y < -0.5 ? 0.0 : wallStandoff(mob);
             var excess = grip.distance() - standoff;
@@ -1671,7 +1752,8 @@ public final class SurfaceClimbController {
     }
 
     private static boolean driveMantle(PathfinderMob mob, SurfaceClimbState state, PathNode node, Vec3 landing, double speed) {
-        // Already vaulted onto this lip: walk the last bit to the waypoint the ordinary way until the follower moves on.
+        // Already vaulted onto this lip: walk the last bit to the waypoint the ordinary way until the follower moves
+        // on.
         if (state.completedMantleNode == node) {
             return false;
         }
@@ -1688,7 +1770,8 @@ public final class SurfaceClimbController {
         state.lastDriveGameTime = mob.level().getGameTime();
         state.holdTicks = 0;
 
-        // The time a mantle gets grows with how far it has to pull: a tall body's pull past a lip alone can take the whole
+        // The time a mantle gets grows with how far it has to pull: a tall body's pull past a lip alone can take the
+        // whole
         // base limit at mantling pace. The limit is the base time plus the time the pull itself needs.
         var mantleLimit = MANTLE_TIMEOUT_TICKS;
 
@@ -1705,7 +1788,8 @@ public final class SurfaceClimbController {
                 "climb failed: mantle onto " + describePoint(state.mantleLanding) + " timed out in phase " + state.mantlePhase
             );
 
-            // And leave that landing out of its next routes for a while, so it looks for another way over (a different lip, the
+            // And leave that landing out of its next routes for a while, so it looks for another way over (a different
+            // lip, the
             // crawl under, a hop) instead of planning the same mantle again from the same hold.
             if (mob instanceof com.blib.api.common.pathfinding.v1.navigator.PathNavigatorUser user) {
                 user.getPathNavigator().avoidCellFor(BlockPos.containing(state.mantleLanding), AVOID_CELL_TICKS);
@@ -1735,8 +1819,10 @@ public final class SurfaceClimbController {
                     nextMantlePhase(state, SurfaceClimbState.MANTLE_VAULT, feet, state.mantleLanding);
                     target = state.mantleLanding;
                 } else if (horizontalDistance(feet, state.mantleHang) > MANTLE_PULL_ALIGN) {
-                    // Square up under the clear column before rising. The grab hands over within a quarter of a block of the hang point;
-                    // with half a body either side that can leave its edge a few hundredths inside the lip's column, and the rise then
+                    // Square up under the clear column before rising. The grab hands over within a quarter of a block
+                    // of the hang point;
+                    // with half a body either side that can leave its edge a few hundredths inside the lip's column,
+                    // and the rise then
                     // catches the lip's edge and goes nowhere. The rise starts once it is centred in the clear column.
                     target = new Vec3(state.mantleHang.x, feet.y, state.mantleHang.z);
                 }
@@ -1810,7 +1896,8 @@ public final class SurfaceClimbController {
             return new Grip(state.up, 0.0);
         }
 
-        // A grip lost in the middle of a climb is reported with the blocks round it, like every other climb failure, so the
+        // A grip lost in the middle of a climb is reported with the blocks round it, like every other climb failure, so
+        // the
         // log shows what the wall looked like there.
         var heading = state.coastWaypoint;
         SurfaceClimbDebug.report(
@@ -1841,7 +1928,8 @@ public final class SurfaceClimbController {
         mob.fallDistance = 0.0f;
         state.setAttachedSynced(true);
 
-        // The live box narrows to the climbing width as it takes hold (the mob's getDefaultDimensions reads isAttached), the
+        // The live box narrows to the climbing width as it takes hold (the mob's getDefaultDimensions reads
+        // isAttached), the
         // width the planner checked every climbing cell with. Narrowing never pushes into a block.
         if (!wasAttached) {
             mob.refreshDimensions();
@@ -1870,7 +1958,8 @@ public final class SurfaceClimbController {
 
         if (wasAttached) {
             mob.setNoGravity(state.noGravityBeforeAttach);
-            // The cooldown is only for a body that lets go in the air, so it cannot re-grab the wall it is falling past. One that
+            // The cooldown is only for a body that lets go in the air, so it cannot re-grab the wall it is falling
+            // past. One that
             // stepped off onto a floor or ledge may take the next wall at once.
             state.reattachCooldown = mob.onGround() ? 0 : REATTACH_COOLDOWN_TICKS;
             state.droppingFromClimb = !mob.onGround();
@@ -1888,7 +1977,8 @@ public final class SurfaceClimbController {
         }
 
         if (wasAttached) {
-            // The mob first (it may start its crawl for a low opening), then the box: refreshing first would grow the body to
+            // The mob first (it may start its crawl for a low opening), then the box: refreshing first would grow the
+            // body to
             // full standing height inside a crawl-height hole, and the vanilla un-stick would shove it out.
             if (mob instanceof PathSurfaceClimber climber) {
                 climber.blib$onSurfaceLetGo(intoCrawlSpace);
@@ -1900,10 +1990,11 @@ public final class SurfaceClimbController {
     }
 
     /**
-     * Letting go must not grow the body into the wall. A climber holds on with a narrow body pressed to the face; letting
-     * go gives back its full width, and grown in place its wall side would end up inside the block (a body already
-     * overlapping a block is not stopped by it, so the hop over the top goes straight through). Before it widens, the body
-     * is moved off the face by exactly the width it gains on that side, if there is room; only then does it grow.
+     * Letting go must not grow the body into the wall. A climber holds on with a narrow body pressed to the face;
+     * letting go gives back its full width, and grown in place its wall side would end up inside the block (a body
+     * already overlapping a block is not stopped by it, so the hop over the top goes straight through). Before it
+     * widens, the body is moved off the face by exactly the width it gains on that side, if there is room; only then
+     * does it grow.
      *
      * @param mob    the mob letting go
      * @param heldUp the face it was holding's outward direction
@@ -1945,8 +2036,10 @@ public final class SurfaceClimbController {
             return;
         }
 
-        // No flickering between shapes. In an inside corner under a ledge the nearest grip can alternate between wall and
-        // ledge tick by tick, and every shape change resizes the live box and nudges the body, so it would shudder on the
+        // No flickering between shapes. In an inside corner under a ledge the nearest grip can alternate between wall
+        // and
+        // ledge tick by tick, and every shape change resizes the live box and nudges the body, so it would shudder on
+        // the
         // spot. A shape change needs the grip to ask for it SHAPE_CHANGE_TICKS running.
         if (++state.shapeChangeTicks < SHAPE_CHANGE_TICKS) {
             return;
@@ -1981,11 +2074,12 @@ public final class SurfaceClimbController {
     }
 
     /**
-     * The grip, for the body as it is - or, for a flat body that finds nothing to hold, for the same body stood upright.
+     * The grip, for the body as it is - or, for a flat body that finds nothing to hold, for the same body stood
+     * upright.
      * <p>
-     * Coming out from under a ledge, the hold past the ledge's edge is its outer face, at the height of an upright body's
-     * shoulders: above a flat body entirely. A flat body with nothing to hold stands up, if it has the room, and looks
-     * again, instead of dropping where the route had a good hold.
+     * Coming out from under a ledge, the hold past the ledge's edge is its outer face, at the height of an upright
+     * body's shoulders: above a flat body entirely. A flat body with nothing to hold stands up, if it has the room, and
+     * looks again, instead of dropping where the route had a good hold.
      * </p>
      */
     private static @Nullable Grip probeGripEitherShape(Mob mob, SurfaceClimbState state, boolean ceilings) {
@@ -2003,8 +2097,8 @@ public final class SurfaceClimbController {
     }
 
     /**
-     * The farthest (in blocks) the next hold of a route in step with the body can be. A step is a block, a block and a half
-     * on the diagonal, and the body may be most of a block from the hold it last counted as reached.
+     * The farthest (in blocks) the next hold of a route in step with the body can be. A step is a block, a block and a
+     * half on the diagonal, and the body may be most of a block from the hold it last counted as reached.
      */
     private static final double NEXT_HOLD_REACH = 2.5;
 
@@ -2123,8 +2217,8 @@ public final class SurfaceClimbController {
     /**
      * {@return true when it vaulted (this tick's movement is done)} See the note in climbToward. Only from a wall hold,
      * only when the route wants the body up (the waypoint at least half a block above), only when the head is already
-     * against something, only for a lip at most {@value #VAULT_MAX_LIP} blocks thick, and only when the swing out and up
-     * is open air all the way.
+     * against something, only for a lip at most {@value #VAULT_MAX_LIP} blocks thick, and only when the swing out and
+     * up is open air all the way.
      */
     private static boolean tryVault(Mob mob, SurfaceClimbState state, Grip grip, Vec3 offset) {
         var up = grip.up();
@@ -2152,8 +2246,10 @@ public final class SurfaceClimbController {
             return false; // a roof, not a lip
         }
 
-        // The swing: out a block and up past the lip's top must be open air for the whole body at its full width, which it
-        // gets back the moment it lets go. Straight out from the held wall first, then the other three ways: in an inside
+        // The swing: out a block and up past the lip's top must be open air for the whole body at its full width, which
+        // it
+        // gets back the moment it lets go. Straight out from the held wall first, then the other three ways: in an
+        // inside
         // corner the wall it holds may not be the one the ledge juts from.
         var rise = lip + 0.5;
         var fullBody = mob.getType().getDimensions().scale(mob.getScale()).makeBoundingBox(mob.position());
@@ -2173,7 +2269,8 @@ public final class SurfaceClimbController {
             return false;
         }
 
-        // A vault that keeps landing back under the same lip (three at one spot inside ten seconds) is not working: leave
+        // A vault that keeps landing back under the same lip (three at one spot inside ten seconds) is not working:
+        // leave
         // that lip to the route (its way round, or its stall handling) instead of bouncing off it forever.
         var now = level.getGameTime();
         var here = mob.position();
@@ -2200,7 +2297,8 @@ public final class SurfaceClimbController {
         mob.fallDistance = 0.0f;
 
         // The route it was following led into the lip; plan again from the far side, but only once it is there. A route
-        // planned from a body in mid-swing starts somewhere the body won't be when it next takes hold. The route is asked for
+        // planned from a body in mid-swing starts somewhere the body won't be when it next takes hold. The route is
+        // asked for
         // when it next takes hold, or lands.
         state.replanAfterVault = true;
 
@@ -2322,8 +2420,8 @@ public final class SurfaceClimbController {
     ) {}
 
     /**
-     * {@return the nearest gripping face within reach of the body, or null}
-     * Liquids, {@code blib:pathfinding/unclimbable} blocks and the floor below never grip.
+     * {@return the nearest gripping face within reach of the body, or null} Liquids,
+     * {@code blib:pathfinding/unclimbable} blocks and the floor below never grip.
      *
      * @param mob       the mob
      * @param ceilings  whether a ceiling counts
@@ -2434,7 +2532,8 @@ public final class SurfaceClimbController {
                 score += GRIP_HYSTERESIS;
             }
 
-            // Prefer a face squarely beside the body over one only reached round a corner, so the body is not drawn against
+            // Prefer a face squarely beside the body over one only reached round a corner, so the body is not drawn
+            // against
             // open air beside a diagonal block. A corner-only wall still wins when it is the only wall.
             if (face < 4 && !square[face] && anySquareWall) {
                 score += CORNER_GRIP_PENALTY;

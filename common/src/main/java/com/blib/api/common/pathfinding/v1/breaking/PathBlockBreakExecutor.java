@@ -192,7 +192,7 @@ public final class PathBlockBreakExecutor {
             new DebugState(
                 result,
                 PathDebugBlockPos.of(activeBlock),
-                BlockBreakProgressManager.getProgress(activeBlock),
+                BlockBreakProgressManager.getProgress(actor.level(), activeBlock),
                 plan.blocks().contains(activeBlock)
             )
         );

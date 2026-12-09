@@ -36,8 +36,8 @@ public sealed interface FactionHubView {
     ) {}
 
     /**
-     * A page of text that scrolls a line at a time (the clan history): a title box, then headings, paragraphs
-     * and label/value rows. The mouse wheel over the middle, or the scroll bar's arrows, move it.
+     * A page of text that scrolls a line at a time (the clan history): a title box, then headings, paragraphs and
+     * label/value rows. The mouse wheel over the middle, or the scroll bar's arrows, move it.
      */
     record Article(
         String title,

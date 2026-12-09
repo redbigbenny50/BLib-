@@ -34,10 +34,10 @@ public class AzBoneCache {
     private int indexedVersion = -1;
 
     /**
-     * {@code atRest[i]}: bone {@code i} has finished easing back to its bind pose on
-     * every channel and nothing has changed it since, so {@link #update} skips it until something marks it changed
-     * again. The cost of a frame then scales with the bones that are actually animated, not the whole model. Rebuilt
-     * (all false) with {@link #indexedSnapshots}, so a model switch or {@link #restoreState} re-checks every bone once.
+     * {@code atRest[i]}: bone {@code i} has finished easing back to its bind pose on every channel and nothing has
+     * changed it since, so {@link #update} skips it until something marks it changed again. The cost of a frame then
+     * scales with the bones that are actually animated, not the whole model. Rebuilt (all false) with
+     * {@link #indexedSnapshots}, so a model switch or {@link #restoreState} re-checks every bone once.
      */
     private boolean[] atRest = new boolean[0];
 
@@ -160,9 +160,9 @@ public class AzBoneCache {
     }
 
     /**
-     * Forces the per-bone arrays to be rebuilt on the next {@link #update}. Call it after replacing
-     * or removing entries in {@link #getBoneSnapshotsByName()} directly; changing a snapshot's values does not need it.
-     * Every BLib path that swaps the model or the snapshot map already does this itself.
+     * Forces the per-bone arrays to be rebuilt on the next {@link #update}. Call it after replacing or removing entries
+     * in {@link #getBoneSnapshotsByName()} directly; changing a snapshot's values does not need it. Every BLib path
+     * that swaps the model or the snapshot map already does this itself.
      */
     public void invalidateBoneArrays() {
         snapshotsVersion++;

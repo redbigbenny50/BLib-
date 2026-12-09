@@ -45,13 +45,13 @@ public class Cooldown implements NBTSerializable {
 
     @Override
     public void load(CompoundTag compoundTag) {
-        compoundTag.putLong(name, cooldownInTicks);
+        if (compoundTag.contains(name)) {
+            this.cooldownInTicks = compoundTag.getLong(name);
+        }
     }
 
     @Override
     public void save(CompoundTag compoundTag) {
-        if (compoundTag.contains(name)) {
-            this.cooldownInTicks = compoundTag.getLong(name);
-        }
+        compoundTag.putLong(name, cooldownInTicks);
     }
 }

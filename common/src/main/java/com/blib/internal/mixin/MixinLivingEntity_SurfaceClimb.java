@@ -14,8 +14,8 @@ import com.blib.api.common.pathfinding.v1.movement.PathSurfaceClimber;
 import com.blib.api.common.pathfinding.v1.movement.SurfaceClimbController;
 
 /**
- * Drives wall and ceiling climbing for every {@link PathSurfaceClimber}, so a climbing mob needs no tick code
- * of its own: holding on between moves, letting go, the landing report after a drop, and client interpolation.
+ * Drives wall and ceiling climbing for every {@link PathSurfaceClimber}, so a climbing mob needs no tick code of its
+ * own: holding on between moves, letting go, the landing report after a drop, and client interpolation.
  */
 @Mixin(LivingEntity.class)
 public abstract class MixinLivingEntity_SurfaceClimb {
@@ -43,10 +43,10 @@ public abstract class MixinLivingEntity_SurfaceClimb {
     }
 
     /**
-     * A climber holding a wall or ceiling is not on a ladder. Vines, ladders and scaffolding give vanilla ladder physics
-     * (sideways speed clamped to 0.15, vertical speed forced to 0.2 up against a wall), which would override the climb
-     * controller's moves for a mob still standing in a vine block. While attached, the controller moves it; otherwise
-     * vanilla climbing works as normal.
+     * A climber holding a wall or ceiling is not on a ladder. Vines, ladders and scaffolding give vanilla ladder
+     * physics (sideways speed clamped to 0.15, vertical speed forced to 0.2 up against a wall), which would override
+     * the climb controller's moves for a mob still standing in a vine block. While attached, the controller moves it;
+     * otherwise vanilla climbing works as normal.
      */
     @Inject(method = "onClimbable", at = @At("HEAD"), cancellable = true)
     private void blib$notOnLadderWhileHoldingSurface(CallbackInfoReturnable<Boolean> callbackInfo) {

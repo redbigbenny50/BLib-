@@ -19,7 +19,8 @@ import com.blib.api.common.block.v1.facade.FacadeGeometry;
  * is made of boxes, so vanilla would trace a slope's collision staircase.
  * <p>
  * Same look as vanilla otherwise: black at 40% opacity, each line's normal its own direction, as
- * LevelRenderer.renderShape draws them. Only the outline changes; collision, picking and walking are untouched. Pipes and cables carrying a cover keep their own outline.
+ * LevelRenderer.renderShape draws them. Only the outline changes; collision, picking and walking are untouched. Pipes
+ * and cables carrying a cover keep their own outline.
  * </p>
  */
 @Mixin(LevelRenderer.class)

@@ -13,9 +13,9 @@ import com.blib.internal.common.perf.BLibPerfProfiler;
 /**
  * {@code /blib perf start [seconds]}, {@code /blib perf stop}, {@code /blib perf status}.
  * <p>
- * Measures server performance. Op level 2 comes from the {@code /blib} root. A session
- * runs for a fixed window (60 seconds unless told otherwise, 5 to 600), then prints a summary to whoever started it and
- * writes the full tables to {@code logs/blib-perf/}. Nothing is recorded while no session runs.
+ * Measures server performance. Op level 2 comes from the {@code /blib} root. A session runs for a fixed window (60
+ * seconds unless told otherwise, 5 to 600), then prints a summary to whoever started it and writes the full tables to
+ * {@code logs/blib-perf/}. Nothing is recorded while no session runs.
  * </p>
  */
 @ApiStatus.Internal

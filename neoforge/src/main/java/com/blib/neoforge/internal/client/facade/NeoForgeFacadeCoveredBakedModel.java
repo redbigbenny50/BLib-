@@ -112,8 +112,8 @@ public final class NeoForgeFacadeCoveredBakedModel extends FacadeCoveredBakedMod
     }
 
     /**
-     * Other mods' pipes often decide their particle texture and shading from their model data (Create, Refined
-     * Storage, AE2), so the wrapper hands those questions straight to the pipe's own model.
+     * Other mods' pipes often decide their particle texture and shading from their model data (Create, Refined Storage,
+     * AE2), so the wrapper hands those questions straight to the pipe's own model.
      */
     @Override
     public net.minecraft.client.renderer.texture.TextureAtlasSprite getParticleIcon(ModelData data) {

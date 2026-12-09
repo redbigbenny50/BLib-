@@ -183,7 +183,10 @@ public final class BloodServer {
         }
 
         BLib.MOD.networking()
-            .sendToAllClientsTrackingEntity(victim, new S2CBloodHitPayload(victim.getId(), attacker == null ? -1 : attacker.getId(), record));
+            .sendToAllClientsTrackingEntity(
+                victim,
+                new S2CBloodHitPayload(victim.getId(), attacker == null ? -1 : attacker.getId(), record)
+            );
     }
 
     // ------------------------------------------------------------------------------------------------ weapons

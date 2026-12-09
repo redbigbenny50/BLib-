@@ -11,8 +11,8 @@ import com.blib.mod.BLib;
 
 /**
  * One payload for the whole claim-HUD feature. kind: 0 = entering territory, 1 = leaving, 2 = the faction is taking
- * notice (neutral standing, seen), 3 = the faction is aware of your trespassing (hostile standing, seen or targeted),
- * 4 = settings sync (color bit0 = map overlay on, bit1 = HUD messages on; factionName unused). Colors are the standing
+ * notice (neutral standing, seen), 3 = the faction is aware of your trespassing (hostile standing, seen or targeted), 4
+ * = settings sync (color bit0 = map overlay on, bit1 = HUD messages on; factionName unused). Colors are the standing
  * colors: green friendly, yellow neutral, red hostile.
  */
 public record S2CClaimHudEventPayload(

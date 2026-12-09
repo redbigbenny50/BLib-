@@ -10,13 +10,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
-import com.blib.api.common.codec.v1.BLibCodecs;
-
 public class EntityReserves {
 
     /**
-     * Saved as mob-type name to count. A name that is no mob right now (its mod was removed) is skipped, so one
-     * missing mob type never fails the whole table.
+     * Saved as mob-type name to count. A name that is no mob right now (its mod was removed) is skipped, so one missing
+     * mob type never fails the whole table.
      */
     public static final Codec<EntityReserves> CODEC = Codec.unboundedMap(
         Codecs.STRING,

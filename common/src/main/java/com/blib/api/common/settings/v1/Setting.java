@@ -14,8 +14,8 @@ import java.util.function.Supplier;
  * One row on the settings screen: a description, a live value, or one applied at the next restart.
  * <p>
  * Values travel as text ({@code true}/{@code false}, a number, or a JSON object for a list). Getters and setters take
- * the server, or {@code null} for a player's own settings. A setter's {@link IllegalArgumentException} message is
- * shown to the player.
+ * the server, or {@code null} for a player's own settings. A setter's {@link IllegalArgumentException} message is shown
+ * to the player.
  */
 public final class Setting {
 

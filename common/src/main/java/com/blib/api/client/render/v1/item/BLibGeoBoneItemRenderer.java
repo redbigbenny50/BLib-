@@ -109,7 +109,8 @@ public class BLibGeoBoneItemRenderer extends AzItemRenderer {
         var pivot = bonePivotInPoseFrame(context.bakedModel(), config.boneName());
         var poseStack = itemContext.poseStack();
 
-        // pose = T(translation) T(user.pivot) R S T(-user.pivot) T(-bone.pivot/16). The last term cancels the bind transform's
+        // pose = T(translation) T(user.pivot) R S T(-user.pivot) T(-bone.pivot/16). The last term cancels the bind
+        // transform's
         // pivot, so the bone's pivot lands on the user-transformed origin and rotation/scale act around it.
         transform.apply(poseStack);
         poseStack.translate(-pivot.x, -pivot.y, -pivot.z);

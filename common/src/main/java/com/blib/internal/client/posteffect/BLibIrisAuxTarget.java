@@ -12,8 +12,8 @@ import com.blib.mod.BLib;
 
 /**
  * Private framebuffer holding the six aux attachments while a shader pack owns the main target (attaching them there
- * breaks the pack's image). Draw buffer 0 is {@code GL_NONE}, so only the classification data is kept.
- * Textures come from {@link BLibMainTargetMRT}; this class owns the FBO and its depth texture.
+ * breaks the pack's image). Draw buffer 0 is {@code GL_NONE}, so only the classification data is kept. Textures come
+ * from {@link BLibMainTargetMRT}; this class owns the FBO and its depth texture.
  */
 @ApiStatus.Internal
 public final class BLibIrisAuxTarget {

@@ -6,8 +6,8 @@ import net.minecraft.core.SectionPos;
 import com.blib.api.common.blood.v1.BloodType;
 
 /**
- * One patch of blood lying on a block face: a sprite from {@link BloodSprites} laid flat on the face's plane,
- * turned by an angle and clipped to the blocks it lies over (see {@link StainMesher}).
+ * One patch of blood lying on a block face: a sprite from {@link BloodSprites} laid flat on the face's plane, turned by
+ * an angle and clipped to the blocks it lies over (see {@link StainMesher}).
  * <p>
  * Plane coordinates: every face has an (s, t) pair across it and n along its normal - x/z on floors and ceilings, z/y
  * on east and west walls, x/y on north and south walls. The sprite's u runs along (cos, sin) in (s, t) and its v along

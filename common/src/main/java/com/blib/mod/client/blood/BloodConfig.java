@@ -15,10 +15,10 @@ import java.nio.file.Path;
 import com.blib.mod.BLib;
 
 /**
- * Each player's own advanced-blood settings, in {@code config/blib-blood.json}. The server's
- * {@code advancedBlood} game rule decides whether there is any blood at all; this only decides how much of it a
- * player's own game draws, so a weaker machine can turn it down without affecting anyone else. Written with defaults
- * the first time; a value missing from the file keeps its default.
+ * Each player's own advanced-blood settings, in {@code config/blib-blood.json}. The server's {@code advancedBlood} game
+ * rule decides whether there is any blood at all; this only decides how much of it a player's own game draws, so a
+ * weaker machine can turn it down without affecting anyone else. Written with defaults the first time; a value missing
+ * from the file keeps its default.
  */
 public final class BloodConfig {
 
@@ -86,9 +86,9 @@ public final class BloodConfig {
     public static boolean damageLook = true;
 
     /**
-     * This player has blood switched off for themselves (the hide-blood key). Nothing is thrown away: what
-     * bleeds meanwhile is kept and shown when blood is switched back on. Acid lying on the ground still shows - it
-     * hurts to stand in.
+     * This player has blood switched off for themselves (the hide-blood key). Nothing is thrown away: what bleeds
+     * meanwhile is kept and shown when blood is switched back on. Acid lying on the ground still shows - it hurts to
+     * stand in.
      */
     public static boolean hidden;
 
@@ -96,8 +96,8 @@ public final class BloodConfig {
     public static boolean chunks = true;
 
     /**
-     * With a shader pack on, stains are drawn through the game's ordinary material so the pack lights and
-     * shadows them. Off = BLib's own stain shader, which a pack does not light.
+     * With a shader pack on, stains are drawn through the game's ordinary material so the pack lights and shadows them.
+     * Off = BLib's own stain shader, which a pack does not light.
      */
     public static boolean packLighting = true;
 

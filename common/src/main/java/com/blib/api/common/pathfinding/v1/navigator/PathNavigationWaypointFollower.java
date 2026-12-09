@@ -131,7 +131,8 @@ final class PathNavigationWaypointFollower {
                 markFeatureUsed(PathfindingFeature.STEPPED_FOOTPRINT_SUPPORT);
             }
 
-            // Grounded fallback: a stair's tread height varies, so a mob resting on a surface less than a full block off
+            // Grounded fallback: a stair's tread height varies, so a mob resting on a surface less than a full block
+            // off
             // the node counts as reached vertically. The horizontal check still applies.
             if (
                 !awaitingDropEntry

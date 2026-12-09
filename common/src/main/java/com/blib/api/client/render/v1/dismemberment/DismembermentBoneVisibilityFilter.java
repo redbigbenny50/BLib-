@@ -3,7 +3,6 @@ package com.blib.api.client.render.v1.dismemberment;
 import net.minecraft.world.entity.LivingEntity;
 
 import com.blib.api.client.model.v1.AzBone;
-import com.blib.api.client.render.v1.AzRendererConfig;
 import com.blib.api.client.render.v1.BoneVisibilityFilter;
 import com.blib.api.common.dismemberment.v1.Dismemberable;
 import com.blib.api.common.dismemberment.v1.LimbVisualsRegistry;
@@ -21,8 +20,8 @@ public final class DismembermentBoneVisibilityFilter<T extends LivingEntity> imp
     }
 
     /**
-     * Always-on check used by {@code AzModelRenderer}; returns {@code false} for anything not {@link Dismemberable}. Bone
-     * names are read live from {@link LimbVisualsRegistry} so resource reloads apply at once.
+     * Always-on check used by {@code AzModelRenderer}; returns {@code false} for anything not {@link Dismemberable}.
+     * Bone names are read live from {@link LimbVisualsRegistry} so resource reloads apply at once.
      */
     public static boolean isDetachedBone(AzBone bone, Object animatable) {
         if (!(animatable instanceof Dismemberable dismemberable) || !(animatable instanceof LivingEntity living)) {

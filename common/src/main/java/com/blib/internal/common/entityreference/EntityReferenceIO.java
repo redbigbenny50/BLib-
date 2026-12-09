@@ -5,8 +5,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -21,6 +19,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+
+import com.blib.internal.common.storage.SafeNbtIo;
 
 @ApiStatus.Internal
 public final class EntityReferenceIO {
@@ -99,8 +99,9 @@ public final class EntityReferenceIO {
 
     public static void save(MinecraftServer server, List<EntityLastSeen> entries) {
         if (entries.isEmpty()) {
-            writeCompressed(getEntityLastSeenPath(server), new CompoundTag());
-            deleteLegacyFactionMemberLocations(server);
+            if (writeCompressed(getEntityLastSeenPath(server), new CompoundTag())) {
+                deleteLegacyFactionMemberLocations(server);
+            }
             return;
         }
 
@@ -117,8 +118,9 @@ public final class EntityReferenceIO {
 
         var root = new CompoundTag();
         root.put(KEY_ENTITIES, list);
-        writeCompressed(getEntityLastSeenPath(server), root);
-        deleteLegacyFactionMemberLocations(server);
+        if (writeCompressed(getEntityLastSeenPath(server), root)) {
+            deleteLegacyFactionMemberLocations(server);
+        }
     }
 
     private static Path getEntityLastSeenPath(MinecraftServer server) {
@@ -140,34 +142,11 @@ public final class EntityReferenceIO {
     }
 
     private static CompoundTag readCompressed(Path path) {
-        try {
-            return NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
-        } catch (IOException e) {
-            LOGGER.error("Failed to read entity reference data from {}", path, e);
-            return new CompoundTag();
-        }
+        return SafeNbtIo.read(path, "entity reference data");
     }
 
-    private static void writeCompressed(Path path, CompoundTag tag) {
-        if (tag.isEmpty()) {
-            if (Files.exists(path)) {
-                try {
-                    Files.delete(path);
-                    LOGGER.debug("Deleted empty entity reference file {}", path);
-                } catch (IOException e) {
-                    LOGGER.error("Failed to delete empty entity reference file {}", path, e);
-                }
-            }
-            return;
-        }
-
-        try {
-            Files.createDirectories(path.getParent());
-            NbtIo.writeCompressed(tag, path);
-            LOGGER.debug("Saved entity reference data to {}", path);
-        } catch (IOException e) {
-            LOGGER.error("Failed to save entity reference data to {}", path, e);
-        }
+    private static boolean writeCompressed(Path path, CompoundTag tag) {
+        return SafeNbtIo.write(path, tag, "entity reference data");
     }
 
     private static void deleteLegacyFactionMemberLocations(MinecraftServer server) {

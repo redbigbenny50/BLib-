@@ -22,10 +22,9 @@ import com.blib.api.common.shield.v1.BLibShieldItem;
 public abstract class MixinLivingEntity_BLibShieldBlocking {
 
     /**
-     * Re-entrancy guard. Only touched on the server thread, so a static flag is safe. When
-     * the partial-reduction branch recursively calls {@code self.hurt(source, reducedAmount)}, the inject fires again
-     * on the recursive entry; this flag short-circuits it so vanilla flow proceeds with the reduced amount instead of
-     * looping.
+     * Re-entrancy guard. Only touched on the server thread, so a static flag is safe. When the partial-reduction branch
+     * recursively calls {@code self.hurt(source, reducedAmount)}, the inject fires again on the recursive entry; this
+     * flag short-circuits it so vanilla flow proceeds with the reduced amount instead of looping.
      */
     private static boolean blib$reentrant = false;
 

@@ -16,6 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -23,7 +24,6 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.Map;
 
 import com.blib.api.client.render.v1.AzRendererPipelineContext;
@@ -68,7 +68,15 @@ public final class WeaponBlood {
         }
     }
 
-    private static final Int2ObjectOpenHashMap<Map<Item, Bloody>> HOLDERS = new Int2ObjectOpenHashMap<>();
+    // Per holder, blood keyed by the item for the main hand, or by OffHand(item) for the off hand.
+    private static final Int2ObjectOpenHashMap<Map<Object, Bloody>> HOLDERS = new Int2ObjectOpenHashMap<>();
+
+    /** The key for an off-hand weapon, so a dual-wielded pair keeps separate blood. */
+    private record OffHand(Item item) {}
+
+    private static Object key(InteractionHand hand, Item item) {
+        return hand == InteractionHand.OFF_HAND ? new OffHand(item) : item;
+    }
 
     private static final Map<String, ResourceLocation> MASKS = new HashMap<>();
 
@@ -94,19 +102,22 @@ public final class WeaponBlood {
             ? 1.0F
             : (float) (1.0 - 0.75 * (distance - FULL_BLOOD_RANGE) / (range - FULL_BLOOD_RANGE));
 
-        var stack = attacker.getMainHandItem();
+        // The hand that swung; an off-hand strike (the dual-wield dagger) bloodies the off-hand weapon.
+        var hand = attacker.swinging ? attacker.swingingArm : InteractionHand.MAIN_HAND;
+        var stack = attacker.getItemInHand(hand);
 
         if (stack.isEmpty()) {
             return;
         }
 
         var now = attacker.level().getGameTime();
-        var perItem = HOLDERS.computeIfAbsent(attacker.getId(), id -> new IdentityHashMap<>());
-        var bloody = perItem.get(stack.getItem());
+        var perItem = HOLDERS.computeIfAbsent(attacker.getId(), id -> new HashMap<>());
+        var key = key(hand, stack.getItem());
+        var bloody = perItem.get(key);
 
         if (bloody == null || bloody.type != type) {
             bloody = new Bloody(type);
-            perItem.put(stack.getItem(), bloody);
+            perItem.put(key, bloody);
         }
 
         bloody.coverage = Math.min(1.0F, bloody.coverage + (0.2F + damage * 0.03F) * share);
@@ -115,8 +126,8 @@ public final class WeaponBlood {
     }
 
     /**
-     * The blood the server kept for this holder's weapon, told when the holder comes into view or this player
-     * logs back in. Never lowers what is already on it.
+     * The blood the server kept for this holder's weapon, told when the holder comes into view or this player logs back
+     * in. Never lowers what is already on it.
      *
      * @param born the game time of the last hit that bloodied it
      */
@@ -128,7 +139,7 @@ public final class WeaponBlood {
             return;
         }
 
-        var perItem = HOLDERS.computeIfAbsent(holder, id -> new IdentityHashMap<>());
+        var perItem = HOLDERS.computeIfAbsent(holder, id -> new HashMap<>());
         var bloody = perItem.get(item);
 
         if (bloody == null || bloody.type != type) {
@@ -194,13 +205,27 @@ public final class WeaponBlood {
 
         var holder = AzMolangQueryContext.INSTANCE.itemHolder();
 
+        if (holder == null) {
+            return null;
+        }
+
         // The held stack itself; first person can draw a copy for a frame while the item swaps, hence the fallback.
-        if (holder == null || holder.getMainHandItem() != stack && !ItemStack.isSameItem(holder.getMainHandItem(), stack)) {
+        InteractionHand hand;
+
+        if (holder.getMainHandItem() == stack) {
+            hand = InteractionHand.MAIN_HAND;
+        } else if (holder.getOffhandItem() == stack) {
+            hand = InteractionHand.OFF_HAND;
+        } else if (ItemStack.isSameItem(holder.getMainHandItem(), stack)) {
+            hand = InteractionHand.MAIN_HAND;
+        } else if (ItemStack.isSameItem(holder.getOffhandItem(), stack)) {
+            hand = InteractionHand.OFF_HAND;
+        } else {
             return null;
         }
 
         var perItem = HOLDERS.get(holder.getId());
-        return perItem == null ? null : perItem.get(stack.getItem());
+        return perItem == null ? null : perItem.get(key(hand, stack.getItem()));
     }
 
     private static int argb(Bloody bloody, long now) {

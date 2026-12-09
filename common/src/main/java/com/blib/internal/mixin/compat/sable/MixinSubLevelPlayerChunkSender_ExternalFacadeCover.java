@@ -17,8 +17,8 @@ import java.util.function.Consumer;
 import com.blib.api.common.block.v1.facade.ExternalFacadeCovers;
 
 /**
- * Sable sends its sub-levels' chunks (Create Aeronautics ships) through its own sender, not vanilla's, so the
- * covers on a ship's pipes follow each of those chunks here. Optional: does nothing without Sable.
+ * Sable sends its sub-levels' chunks (Create Aeronautics ships) through its own sender, not vanilla's, so the covers on
+ * a ship's pipes follow each of those chunks here. Optional: does nothing without Sable.
  */
 @Pseudo
 @Mixin(targets = "dev.ryanhcode.sable.sublevel.plot.SubLevelPlayerChunkSender", remap = false)

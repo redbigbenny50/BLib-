@@ -16,11 +16,11 @@ import java.util.Map;
 import com.blib.mod.BLib;
 
 /**
- * The stain sprite sheet, {@code assets/blib/textures/blood/stains.png} with its layout in
- * {@code stains.json}. The sheet is BLib's own pixel art, drawn for it in vanilla's style (one mid-tone, a highlight on
- * the upper-left edges, a shadow on the lower-right). Each texel's red is its shade, green the order a spreading stain
- * reaches it in (pools and runs grow by it), and alpha its coverage - the blood_stain shader reads all three. Reloaded
- * with the resource packs, so a pack can replace the art.
+ * The stain sprite sheet, {@code assets/blib/textures/blood/stains.png} with its layout in {@code stains.json}. The
+ * sheet is BLib's own pixel art, drawn for it in vanilla's style (one mid-tone, a highlight on the upper-left edges, a
+ * shadow on the lower-right). Each texel's red is its shade, green the order a spreading stain reaches it in (pools and
+ * runs grow by it), and alpha its coverage - the blood_stain shader reads all three. Reloaded with the resource packs,
+ * so a pack can replace the art.
  */
 public final class BloodSprites {
 
@@ -48,11 +48,11 @@ public final class BloodSprites {
     ) {}
 
     /**
-     * The sheet again, for the game's ordinary cutout material (which a shader pack lights and shadows): plain
-     * grey shade with solid-or-nothing coverage. That material cannot grow a pool texel by texel the way BLib's own
-     * shader does, so the sheet is laid out {@link #FRAMES} times, each frame showing a little more: a spreading
-     * sprite (a run, a pool) fills out in the order it spreads, and every sprite breaks up into specks as it is
-     * thinned. Made from the stain sheet when first needed and again whenever the resource packs change.
+     * The sheet again, for the game's ordinary cutout material (which a shader pack lights and shadows): plain grey
+     * shade with solid-or-nothing coverage. That material cannot grow a pool texel by texel the way BLib's own shader
+     * does, so the sheet is laid out {@link #FRAMES} times, each frame showing a little more: a spreading sprite (a
+     * run, a pool) fills out in the order it spreads, and every sprite breaks up into specks as it is thinned. Made
+     * from the stain sheet when first needed and again whenever the resource packs change.
      */
     private static final ResourceLocation PLAIN = ResourceLocation.fromNamespaceAndPath(BLib.MOD_ID, "dynamic/blood_stains_plain");
 
@@ -63,8 +63,8 @@ public final class BloodSprites {
     static final int FRAME_ROWS = 4;
 
     /**
-     * How much of a spreading sprite's showing order is its spread; the rest is the speckle it breaks up by. Nearly
-     * all of it, so a growing pool keeps a clean edge instead of a scatter of stray texels.
+     * How much of a spreading sprite's showing order is its spread; the rest is the speckle it breaks up by. Nearly all
+     * of it, so a growing pool keeps a clean edge instead of a scatter of stray texels.
      */
     static final float SPREAD_SHARE = 0.95F;
 

@@ -38,6 +38,7 @@ import com.blib.internal.common.faction.io.FactionDataIO;
 import com.blib.internal.common.faction.io.FactionIO;
 import com.blib.internal.common.faction.io.FactionMembershipIO;
 import com.blib.internal.common.faction.serializer.FactionRelationshipTableSerializer;
+import com.blib.internal.common.storage.SafeNbtIo;
 import com.blib.internal.common.util.ShardManager;
 import com.blib.mod.BLib;
 import com.blib.mod.common.network.packet.S2CFactionMetadataSyncPayload;
@@ -239,10 +240,15 @@ public class BLibFactionManager implements FactionManager, EntityReferenceOwner 
     public void save(MinecraftServer server) {
         // Don't short-circuit on empty factions - pending deletion-shards still need to be rewritten if the last
         // faction was just removed. Save sub-methods no-op when there's nothing to do.
+        var failedBefore = SafeNbtIo.failedWrites();
         saveMemberships(server);
         saveData(server);
         saveRelationshipTable(server);
-        shardManager.clearDirty();
+
+        // A failed write keeps its shards dirty so the next save tries again.
+        if (SafeNbtIo.failedWrites() == failedBefore) {
+            shardManager.clearDirty();
+        }
     }
 
     public void clear(MinecraftServer minecraftServer) {
@@ -471,7 +477,8 @@ public class BLibFactionManager implements FactionManager, EntityReferenceOwner 
         }
 
         var tag = FactionRelationshipTableSerializer.serialize(relationshipTable);
-        FactionIO.writeCompressed(FactionIO.getRelationshipsPath(server), tag);
-        relationshipTable.clearDirty();
+        if (FactionIO.writeCompressed(FactionIO.getRelationshipsPath(server), tag)) {
+            relationshipTable.clearDirty();
+        }
     }
 }

@@ -10,8 +10,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.blib.api.common.dismemberment.v1.hitbox.LimbHitboxColliders;
 
 /**
- * A player standing on a solid or platform limb is standing on something: without this the server's "flying is
- * not enabled on this server" check would kick them after a few seconds. See {@link LimbHitboxColliders}.
+ * A player standing on a solid or platform limb is standing on something: without this the server's "flying is not
+ * enabled on this server" check would kick them after a few seconds. See {@link LimbHitboxColliders}.
  */
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class MixinServerGamePacketListenerImpl_LimbHitboxColliders {

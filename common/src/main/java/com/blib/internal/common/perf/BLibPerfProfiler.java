@@ -30,8 +30,8 @@ import com.blib.mod.BLib;
  * {@code /blib perf}: a built-in server profiler for mob AI (tick, GOAP, path searches, entity scans, errors per mob).
  * Near-zero cost when off: every hook first reads one static volatile boolean.
  * <p>
- * Server thread only; recorders ignore other threads (except the async path search counter) so parallel entity
- * ticking can't corrupt the attribution stack.
+ * Server thread only; recorders ignore other threads (except the async path search counter) so parallel entity ticking
+ * can't corrupt the attribution stack.
  * </p>
  */
 @ApiStatus.Internal
@@ -230,8 +230,8 @@ public final class BLibPerfProfiler {
     private static final long[] PATH_CACHE_COUNTS = new long[PATH_CACHE_DECISIONS + 1];
 
     /**
-     * One server-thread search prepared, and why it did or did not keep the previous search's lookups:
-     * {@code decision} is a {@code UnifiedTerrainEvaluator.CacheDecision} ordinal.
+     * One server-thread search prepared, and why it did or did not keep the previous search's lookups: {@code decision}
+     * is a {@code UnifiedTerrainEvaluator.CacheDecision} ordinal.
      */
     public static void recordPathCacheDecision(int decision) {
         if (!active || !onServerThread() || decision < 0 || decision >= PATH_CACHE_DECISIONS) {
@@ -361,10 +361,10 @@ public final class BLibPerfProfiler {
     }
 
     /**
-     * The most report text the "[Copy full report]" button may carry. A click event travels inside the chat packet, whose
-     * strings have a hard 65,535-byte limit; past it the server fails to encode the packet and disconnects the player.
-     * The file report has no cut-offs, so a busy world's report can be far past that. 20,000 characters leaves room for
-     * multi-byte characters and the rest of the message.
+     * The most report text the "[Copy full report]" button may carry. A click event travels inside the chat packet,
+     * whose strings have a hard 65,535-byte limit; past it the server fails to encode the packet and disconnects the
+     * player. The file report has no cut-offs, so a busy world's report can be far past that. 20,000 characters leaves
+     * room for multi-byte characters and the rest of the message.
      */
     private static final int MAX_CLIPBOARD_CHARS = 20_000;
 
@@ -532,9 +532,9 @@ public final class BLibPerfProfiler {
 
     /*
      * Labelled time inside the tick, each kind a separate table in the report: GOAL - every vanilla Goal, timed
-     * automatically around its canUse/canContinueToUse/start/stop/tick (any mod); ACTION - every
-     * BLib GOAP action's perform/onStart/onFinish (part of the AI column); CODE - named laps a mod puts in its own tick
-     * code through BLibPerf.lap (part of the "other" column); SENSOR - each GOAP sensor by the key it senses.
+     * automatically around its canUse/canContinueToUse/start/stop/tick (any mod); ACTION - every BLib GOAP action's
+     * perform/onStart/onFinish (part of the AI column); CODE - named laps a mod puts in its own tick code through
+     * BLibPerf.lap (part of the "other" column); SENSOR - each GOAP sensor by the key it senses.
      */
 
     /** Label kind: a vanilla Goal. */
@@ -590,8 +590,8 @@ public final class BLibPerfProfiler {
     }
 
     /**
-     * Charges an already-measured {@code nanos} to {@code label} (for callers that subtract nested time
-     * themselves, like the exclusive sensor timer). A no-op while no session runs.
+     * Charges an already-measured {@code nanos} to {@code label} (for callers that subtract nested time themselves,
+     * like the exclusive sensor timer). A no-op while no session runs.
      */
     public static void recordLabelNanos(@Nullable Entity entity, int kind, String label, long nanos) {
         if (entity == null || !active || nanos < 0L) {

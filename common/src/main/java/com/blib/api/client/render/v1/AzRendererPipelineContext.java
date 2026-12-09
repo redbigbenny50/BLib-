@@ -60,6 +60,18 @@ public abstract class AzRendererPipelineContext<K, T> {
         this.rendererPipeline = rendererPipeline;
     }
 
+    /**
+     * Forgets what the last render drew. Renderers outlive worlds, so a kept entity or block entity would keep its
+     * whole world in memory after the player leaves it.
+     */
+    public void releaseFrameRefs() {
+        this.animatable = null;
+        this.currentEntity = null;
+        this.multiBufferSource = null;
+        this.poseStack = null;
+        this.vertexConsumer = null;
+    }
+
     public void populate(
         T animatable,
         AzBakedModel bakedModel,

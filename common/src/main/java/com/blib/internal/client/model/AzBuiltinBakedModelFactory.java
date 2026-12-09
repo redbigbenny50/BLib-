@@ -72,8 +72,8 @@ public final class AzBuiltinBakedModelFactory extends AzBakedModelFactory {
     }
 
     /**
-     * From AzureLib 3.2.3: bakes a bone's Blockbench locators relative to its pivot, in Blockbench pixels
-     * and degrees, for bone sockets.
+     * From AzureLib 3.2.3: bakes a bone's Blockbench locators relative to its pivot, in Blockbench pixels and degrees,
+     * for bone sockets.
      */
     private Map<String, AzBoneLocator> bakeLocators(Bone bone, Vec3 pivot) {
         Map<String, LocatorValue> locators = bone.locators();

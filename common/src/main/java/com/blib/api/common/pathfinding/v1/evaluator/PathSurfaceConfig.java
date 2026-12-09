@@ -1,8 +1,8 @@
 package com.blib.api.common.pathfinding.v1.evaluator;
 
 /**
- * How a mob climbs walls and ceilings, for the pathfinder's surface moves. Off by default ({@link #DISABLED}).
- * Any collision block grips unless tagged {@code blib:pathfinding/unclimbable}.
+ * How a mob climbs walls and ceilings, for the pathfinder's surface moves. Off by default ({@link #DISABLED}). Any
+ * collision block grips unless tagged {@code blib:pathfinding/unclimbable}.
  *
  * @param enabled      whether this mob can climb at all
  * @param ceilings     whether it may also hang from ceilings (walls only when false)
@@ -65,8 +65,8 @@ public record PathSurfaceConfig(
     }
 
     /**
-     * A wall climber that may also hang from ceilings, and may mantle over a lip up to {@link #MAX_MANTLE_DEPTH} deep as
-     * well as crawl under it, whichever route is shorter.
+     * A wall climber that may also hang from ceilings, and may mantle over a lip up to {@link #MAX_MANTLE_DEPTH} deep
+     * as well as crawl under it, whichever route is shorter.
      *
      * @param cost         path cost per block climbed (1 = as cheap as walking)
      * @param maxLetGoDrop the furthest it drops from a wall or ceiling to the ground

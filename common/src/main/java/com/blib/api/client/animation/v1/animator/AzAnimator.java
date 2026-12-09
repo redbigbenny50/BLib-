@@ -149,9 +149,8 @@ public abstract class AzAnimator<K, T> {
     }
 
     /**
-     * The context this animator keeps for {@code key}, without creating one or
-     * changing the current context. Molang's arrow operator uses it to read another animatable's {@code variable.*}
-     * values.
+     * The context this animator keeps for {@code key}, without creating one or changing the current context. Molang's
+     * arrow operator uses it to read another animatable's {@code variable.*} values.
      *
      * @return the context, or {@code null} if this animator has never animated {@code key}
      */
@@ -169,9 +168,9 @@ public abstract class AzAnimator<K, T> {
     }
 
     /**
-     * {@link #getOrCreateContext(Object)} that also binds the animatable to the
-     * context, so anything that runs before the first {@link #animate} call (queued commands replayed when the animator
-     * is created, {@link #onFirstAnimate}) sees a non-null {@link AzAnimationContext#animatable()}.
+     * {@link #getOrCreateContext(Object)} that also binds the animatable to the context, so anything that runs before
+     * the first {@link #animate} call (queued commands replayed when the animator is created, {@link #onFirstAnimate})
+     * sees a non-null {@link AzAnimationContext#animatable()}.
      */
     public AzAnimationContext<T> getOrCreateContext(K uuid, T animatable) {
         var ctx = getOrCreateContext(uuid);
@@ -323,10 +322,10 @@ public abstract class AzAnimator<K, T> {
     protected void registerPoseModifiers(AzPoseModifierRegistry<T> modifiers) {}
 
     /**
-     * Turns the pose modifier pass off for the length of {@code pass}. A render layer that swaps a different
-     * model into the bone cache and animates it again ({@code AzRenderLayer#reRenderWithBakedModel}) must not run the
-     * modifiers on that model: the pose layer would re-bind to it, drop every modifier's state (spring tails would
-     * reset each frame) and stop restoring the main model's bones. The swapped-in model gets the tracks' pose only.
+     * Turns the pose modifier pass off for the length of {@code pass}. A render layer that swaps a different model into
+     * the bone cache and animates it again ({@code AzRenderLayer#reRenderWithBakedModel}) must not run the modifiers on
+     * that model: the pose layer would re-bind to it, drop every modifier's state (spring tails would reset each frame)
+     * and stop restoring the main model's bones. The swapped-in model gets the tracks' pose only.
      *
      * @param pass the work to run with pose modifiers off
      */

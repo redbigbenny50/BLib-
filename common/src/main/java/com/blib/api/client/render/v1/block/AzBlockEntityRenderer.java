@@ -20,6 +20,9 @@ public abstract class AzBlockEntityRenderer<T extends BlockEntity> implements Bl
     @Nullable
     private AzBlockAnimator<T> reusedAzBlockAnimator;
 
+    /** How many renders of this renderer are in progress; above 1 only when one draws another of the same type. */
+    private int renderDepth;
+
     protected AzBlockEntityRenderer(AzBlockEntityRendererConfig<T> config) {
         this.provider = new AzProvider<>(
             config::createAnimator,
@@ -49,9 +52,22 @@ public abstract class AzBlockEntityRenderer<T extends BlockEntity> implements Bl
         var model = provider.provideBakedModel(rendererPipeline.context().currentEntity(), entity);
 
         // Point the renderer's current animator reference to the cached entity animator before rendering.
+        var previousAnimator = reusedAzBlockAnimator;
         reusedAzBlockAnimator = cachedEntityAnimator;
+        renderDepth++;
 
-        rendererPipeline.render(poseStack, model, entity, source, null, null, 0, partialTick, packedLight);
+        try {
+            rendererPipeline.render(poseStack, model, entity, source, null, null, 0, partialTick, packedLight);
+        } finally {
+            renderDepth--;
+            reusedAzBlockAnimator = previousAnimator;
+
+            // Nothing outlives the outermost render, so the old world is not kept in memory after the player leaves.
+            if (renderDepth == 0) {
+                reusedAzBlockAnimator = null;
+                rendererPipeline.context().releaseFrameRefs();
+            }
+        }
     }
 
     public AzBlockAnimator<T> getAnimator() {

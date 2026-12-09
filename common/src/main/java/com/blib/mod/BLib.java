@@ -64,6 +64,7 @@ import com.blib.mod.common.registry.init.BLibLootItemConditionTypes;
 import com.blib.mod.common.registry.init.BLibPropertyContainerTypes;
 import com.blib.mod.common.registry.init.BLibReloadListeners;
 import com.blib.mod.common.registry.init.BLibTerritoryDataStoreTypes;
+import com.blib.mod.common.territory.ClaimAwarenessTracker;
 
 @ApiStatus.Internal
 public class BLib {
@@ -73,6 +74,9 @@ public class BLib {
     public static final String MOD_ID = "blib";
 
     public static final BLibMod MOD = BLibAPI.createMod(MOD_ID);
+
+    /** Players who have had every faction's metadata this login. */
+    private static final java.util.Set<java.util.UUID> FACTION_METADATA_SENT = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public static void initialize() {
         ShoulderSurfingCompat.init();
@@ -190,6 +194,21 @@ public class BLib {
         BLib.MOD.events().onServerStopped().register(BLibDataStoreManager.INSTANCE::onServerStopped);
         BLib.MOD.events().onServerStopped().register(BLibPlayerClaimContestNotifier.INSTANCE::clear);
         BLib.MOD.events().onServerStopped().register(GOAPDebugTracker.INSTANCE::clear);
+        BLib.MOD.events().onServerStopped().register(server -> {
+            ClaimAwarenessTracker.clear();
+            ServerScheduler.clear();
+            FACTION_METADATA_SENT.clear();
+        });
+        // A player logging out leaves their claim HUD state behind; drop it so a relog resends settings and notices.
+        BLib.MOD.events().onEntityRemove().register((entity, reason) -> {
+            if (
+                entity instanceof net.minecraft.server.level.ServerPlayer player
+                    && reason == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_WITH_PLAYER
+            ) {
+                ClaimAwarenessTracker.onPlayerDisconnect(player.getUUID());
+                FACTION_METADATA_SENT.remove(player.getUUID());
+            }
+        });
         // Release every world's terrain caches; see TerrainCacheRegistry.clear() for why this is safe.
         BLib.MOD.events().onServerStopped().register(server -> TerrainCacheRegistry.clear());
         // These two caches are client classes. On a dedicated server touching them throws out of the server-stopped
@@ -331,7 +350,11 @@ public class BLib {
                             player.server.getTickCount() + 20,
                             () -> {
                                 if (player.connection != null) {
-                                    BLibFactionManager.INSTANCE.syncAllFactionMetadataToPlayer(player);
+                                    // Every faction's metadata once per login; respawns and portal trips reuse what the
+                                    // client already holds, and later changes are pushed to everyone as they happen.
+                                    if (FACTION_METADATA_SENT.add(player.getUUID())) {
+                                        BLibFactionManager.INSTANCE.syncAllFactionMetadataToPlayer(player);
+                                    }
                                     BLibTerritoryManager.INSTANCE.syncClaimsAroundPlayer(
                                         player,
                                         Math.max(16, player.server.getPlayerList().getViewDistance() + 2)

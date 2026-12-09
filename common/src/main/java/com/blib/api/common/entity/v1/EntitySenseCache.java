@@ -68,7 +68,8 @@ public class EntitySenseCache {
         this.refreshPolicy = refreshPolicy;
         this.scanRadiusFunction = scanRadiusFunction;
         this.trackedTags = trackedTags;
-        this.lastSenseTick = 0;
+        // Far in the past, so a mob that just spawned or loaded scans on its first tick instead of a second later.
+        this.lastSenseTick = -1000;
     }
 
     public static Builder builder(Entity entity) {

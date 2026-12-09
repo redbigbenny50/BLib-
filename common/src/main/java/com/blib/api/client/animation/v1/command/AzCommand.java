@@ -122,8 +122,8 @@ public record AzCommand<T>(List<AzAction<T>> actions) {
     }
 
     /**
-     * Dispatches to the animator for one view only, or to every animator the stack has when
-     * {@code view} is null. {@code FIRST_PERSON} only has an effect when the item's renderer was built with
+     * Dispatches to the animator for one view only, or to every animator the stack has when {@code view} is null.
+     * {@code FIRST_PERSON} only has an effect when the item's renderer was built with
      * {@code useSeparateFirstPersonAnimator()}; {@code DEFAULT} is third person and every other context.
      */
     @SuppressWarnings("unchecked")
@@ -200,8 +200,8 @@ public record AzCommand<T>(List<AzAction<T>> actions) {
      *         {@code false}, and the caller stops there.
      *         <p>
      *         The caller must stop because a missing animator queues the command: a server dispatch would park entries
-     *         in the client-side pending maps from the server thread, and in singleplayer a server ItemStack shares
-     *         its AZ_ID with its client copy, so the command would then play on the client.
+     *         in the client-side pending maps from the server thread, and in singleplayer a server ItemStack shares its
+     *         AZ_ID with its client copy, so the command would then play on the client.
      *         </p>
      */
     private boolean validateClientSide(Level level, String type, Object animatable) {

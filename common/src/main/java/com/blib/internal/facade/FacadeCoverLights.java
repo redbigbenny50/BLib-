@@ -1,8 +1,5 @@
 package com.blib.internal.facade;
 
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
@@ -11,6 +8,9 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 import com.blib.api.common.block.v1.facade.FacadeBlock;
 import com.blib.api.common.block.v1.facade.FacadeCover;
@@ -29,7 +29,11 @@ public final class FacadeCoverLights {
      * One of our own disguised covers: the light it gives off, whether it shuts light out like a wall
      * (FacadeCover.isWall), and the block entity that holds it.
      */
-    public record Entry(int light, boolean wall, Object owner) {}
+    public record Entry(
+        int light,
+        boolean wall,
+        Object owner
+    ) {}
 
     /** Client only: whether a level is the real client world (not a contraption's or a preview's stand-in). */
     private static volatile Predicate<Level> realClientLevel = level -> false;

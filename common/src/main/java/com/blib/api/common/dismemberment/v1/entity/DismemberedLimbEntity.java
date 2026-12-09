@@ -217,9 +217,8 @@ public class DismemberedLimbEntity extends Entity {
     }
 
     /**
-     * The limb's own name, e.g. "Severed Drone Left Arm", for anything that shows an entity's name (Jade and the
-     * like). Built from the mob it came off and the part read from the limb id; a part this cannot read is just
-     * "Limb".
+     * The limb's own name, e.g. "Severed Drone Left Arm", for anything that shows an entity's name (Jade and the like).
+     * Built from the mob it came off and the part read from the limb id; a part this cannot read is just "Limb".
      */
     @Override
     protected @NotNull net.minecraft.network.chat.Component getTypeName() {

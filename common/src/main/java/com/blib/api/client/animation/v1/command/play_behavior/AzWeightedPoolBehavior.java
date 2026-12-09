@@ -12,8 +12,7 @@ import com.blib.internal.client.animation.track.state.machine.AzAnimationTrackSt
 /**
  * A play behavior that, when its animation ends, picks the next one from a weighted pool and keeps chaining. Picks are
  * client-local and use the baked animation length. Only the pool name is synced (via {@link AzPlayBehaviorRegistry}),
- * so build pools during common init. Use it as the last stage of a sequence; otherwise it acts like
- * {@code play_once}.
+ * so build pools during common init. Use it as the last stage of a sequence; otherwise it acts like {@code play_once}.
  */
 public final class AzWeightedPoolBehavior extends AzPlayBehavior {
 

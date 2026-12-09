@@ -150,7 +150,8 @@ public final class AzSpringBone<T> implements AzPoseModifier<T> {
         } else if (!(pose.deltaTicks() > STOPPED_CLOCK_TICKS) && state.heldValid) {
             // The clock is stopped (a mob frozen solid, a cryotube's display copy, a paused game): the chain is a
             // statue, put back exactly where it last hung on the model, wherever the body has since moved or turned.
-            // Don't let the world-space step below run here: with no simulation to pull particles home, sliding them by the
+            // Don't let the world-space step below run here: with no simulation to pull particles home, sliding them by
+            // the
             // body's movement would leave the chain pointing at where the body used to be.
             state.position[0] = state.target[0];
             state.position[1] = state.target[1];

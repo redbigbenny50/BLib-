@@ -25,8 +25,8 @@ public final class FacadeStairs {
     }
 
     /**
-     * The Stairs facade at {@code pos}, as a block or as the cover of the pipe or cable there, or null. Reads the
-     * block state first; the cover (a block entity or a stored cover) is only looked up where a covered block stands.
+     * The Stairs facade at {@code pos}, as a block or as the cover of the pipe or cable there, or null. Reads the block
+     * state first; the cover (a block entity or a stored cover) is only looked up where a covered block stands.
      */
     public static @Nullable BlockState at(BlockGetter level, BlockPos pos) {
         var state = level.getBlockState(pos);

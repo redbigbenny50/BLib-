@@ -170,9 +170,9 @@ public final class WaterPathMovementController {
     private static final double FULL_SWIM_ACCELERATION = 0.06;
 
     /**
-     * Full 3D swimming for aquatic and amphibious mobs: steer the velocity toward the waypoint in all three axes at once,
-     * with momentum, and point the body along the swim (yaw to the heading, pitch to the climb or dive) so a renderer can
-     * tilt the model with it. No surface bobbing: up and down are as free as across.
+     * Full 3D swimming for aquatic and amphibious mobs: steer the velocity toward the waypoint in all three axes at
+     * once, with momentum, and point the body along the swim (yaw to the heading, pitch to the climb or dive) so a
+     * renderer can tilt the model with it. No surface bobbing: up and down are as free as across.
      */
     private static void applyFullSwim(PathfinderMob actor, Vec3 waypointCenter, double speedMultiplier) {
         var offset = waypointCenter.subtract(actor.position());

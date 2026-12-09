@@ -11,9 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.blib.internal.common.perf.BLibPerfProfiler;
 
 /**
- * Times every vanilla Goal, for any mob of any mod, around the five calls the goal selector makes
- * through its wrapper (canUse, canContinueToUse, start, stop, tick). The time is charged to the mob whose AI step is
- * running and shown per goal class in {@code /blib perf}. Goals never call each other, so one start field is enough.
+ * Times every vanilla Goal, for any mob of any mod, around the five calls the goal selector makes through its wrapper
+ * (canUse, canContinueToUse, start, stop, tick). The time is charged to the mob whose AI step is running and shown per
+ * goal class in {@code /blib perf}. Goals never call each other, so one start field is enough.
  * <p>
  * Optional injections; with no session running each is one static read.
  * </p>

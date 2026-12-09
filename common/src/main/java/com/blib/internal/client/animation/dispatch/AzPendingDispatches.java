@@ -11,10 +11,10 @@ import com.blib.api.client.animation.v1.animator.AzAnimator;
 import com.blib.mod.BLib;
 
 /**
- * Animation commands sent before an animator exists, replayed when
- * {@link com.blib.internal.client.render.AzProvider AzProvider} creates one, so a new mob doesn't render a T-pose.
- * Unlike AzureLib, capped at {@value #MAX_QUEUED} newest per animatable and expiring after {@value #EXPIRY_MILLIS} ms,
- * since off-screen mobs never get an animator but are dispatched to every tick. Weak keys; client thread only.
+ * Animation commands sent before an animator exists, replayed when {@link com.blib.internal.client.render.AzProvider
+ * AzProvider} creates one, so a new mob doesn't render a T-pose. Unlike AzureLib, capped at {@value #MAX_QUEUED} newest
+ * per animatable and expiring after {@value #EXPIRY_MILLIS} ms, since off-screen mobs never get an animator but are
+ * dispatched to every tick. Weak keys; client thread only.
  */
 public final class AzPendingDispatches {
 

@@ -469,7 +469,9 @@ public final class ExternalFacadeCovers {
         return cover == null || !cover.isPresent() ? pipe : cover.unionWith(pipe);
     }
 
-    /** Whether the cover here blocks light: only a full-block cover in a solid disguise ({@link FacadeCover#isWall}). */
+    /**
+     * Whether the cover here blocks light: only a full-block cover in a solid disguise ({@link FacadeCover#isWall}).
+     */
     public static boolean blocksLight(@Nullable BlockGetter level, BlockPos pos) {
         var cover = get(level, pos);
         return cover != null && cover.isWall();

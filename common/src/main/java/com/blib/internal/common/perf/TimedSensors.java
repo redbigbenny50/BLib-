@@ -15,8 +15,8 @@ import java.util.WeakHashMap;
 /**
  * Per-sensor timing, so the GOAP "(planning + sensors)" line splits into named sensors and the remaining planning.
  * While a session runs, each graph's sensors are swapped once for {@link Timed} wrappers (one wrapper per original).
- * Each sensor is charged only its own work, nested sensors subtracted, and reads inside an action's perform are left
- * to that action, so the lines partition the time.
+ * Each sensor is charged only its own work, nested sensors subtracted, and reads inside an action's perform are left to
+ * that action, so the lines partition the time.
  */
 public final class TimedSensors {
 

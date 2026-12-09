@@ -16,9 +16,9 @@ import java.util.List;
 import com.blib.api.common.tag.v1.BLibMobEffectTags;
 
 /**
- * Effects tagged {@link BLibMobEffectTags#MILK_IMMUNE} survive milk: snapshot them at HEAD of
- * {@code finishUsingItem}, restore them unchanged at RETURN. Don't redirect the inner wipe call instead: vanilla and
- * NeoForge call different methods. Snapshots sit on a {@link ThreadLocal} stack in case of nested calls.
+ * Effects tagged {@link BLibMobEffectTags#MILK_IMMUNE} survive milk: snapshot them at HEAD of {@code finishUsingItem},
+ * restore them unchanged at RETURN. Don't redirect the inner wipe call instead: vanilla and NeoForge call different
+ * methods. Snapshots sit on a {@link ThreadLocal} stack in case of nested calls.
  */
 @Mixin(MilkBucketItem.class)
 public abstract class MixinMilkBucketItem_PreserveTaggedEffects {

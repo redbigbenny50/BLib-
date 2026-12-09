@@ -9,8 +9,8 @@ import com.blib.api.client.render.v1.AzRendererPipelineContext;
 import com.blib.api.client.render.v1.layer.AzRenderLayer;
 
 /**
- * Draws {@link DamageLook} on BLib (AzureLib-style) entity models. Every BLib entity renderer gets one, added
- * last by {@code AzEntityRendererConfig.Builder#build}, so no mod has to add it itself.
+ * Draws {@link DamageLook} on BLib (AzureLib-style) entity models. Every BLib entity renderer gets one, added last by
+ * {@code AzEntityRendererConfig.Builder#build}, so no mod has to add it itself.
  * <p>
  * The re-render skips every quad whose part of the skin the overlay doesn't touch, and flat single-face cubes (fins,
  * whiskers), the same as the glow layer. Bones a renderer gives a texture of their own (attachments such as shackles)

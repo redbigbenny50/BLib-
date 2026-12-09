@@ -11,9 +11,9 @@ import java.util.Set;
 import com.blib.mod.BLib;
 
 /**
- * Diagnostic ({@code -Dblib.veil.probe=true}) for entity classification under Veil: logs, once per entity shader,
- * which GL program actually draws, whether it has BLib's mask output, and the draw framebuffer state.
- * Stops after {@code MAX_REPORTS}; any failure turns it off.
+ * Diagnostic ({@code -Dblib.veil.probe=true}) for entity classification under Veil: logs, once per entity shader, which
+ * GL program actually draws, whether it has BLib's mask output, and the draw framebuffer state. Stops after
+ * {@code MAX_REPORTS}; any failure turns it off.
  */
 @ApiStatus.Internal
 public final class BLibVeilProbe {

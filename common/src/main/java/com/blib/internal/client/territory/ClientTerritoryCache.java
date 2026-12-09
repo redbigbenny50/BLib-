@@ -150,6 +150,27 @@ public class ClientTerritoryCache {
         return playerOwnerNamesByDimension.getOrDefault(dimension, Map.of()).getOrDefault(pos, "");
     }
 
+    /**
+     * The Xaero map regions (32x32 chunks) holding a contested claim the player can see, packed as
+     * {@code ChunkPos.asLong(regionX, regionZ)}. Covers every dimension; a region key from another dimension only
+     * redraws one extra map region.
+     */
+    public it.unimi.dsi.fastutil.longs.LongSet contestedRegions() {
+        var regions = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+
+        for (var chunks : factionsByDimension.values()) {
+            for (var entry : chunks.entrySet()) {
+                var factionIds = entry.getValue();
+
+                if (factionIds.size() > 1 && visible(factionIds).size() > 1) {
+                    regions.add(ChunkPos.asLong(entry.getKey().x >> 5, entry.getKey().z >> 5));
+                }
+            }
+        }
+
+        return regions;
+    }
+
     public boolean hasContestedClaims() {
         for (var chunks : factionsByDimension.values()) {
             for (var factionIds : chunks.values()) {

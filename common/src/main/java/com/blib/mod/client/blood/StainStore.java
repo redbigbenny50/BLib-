@@ -30,7 +30,8 @@ import com.blib.internal.client.shader.BLibShaders;
 /**
  * Every stain in the player's world, meshed into one GPU buffer per 16x16x16 section and rebuilt only on change and
  * every two seconds (drying, light); spreading animates in the shader. Nothing is saved; {@link BloodReplay} restores
- * stains. With a shader pack on, stains use the game's cutout material instead of BLib's shader so the pack lights them.
+ * stains. With a shader pack on, stains use the game's cutout material instead of BLib's shader so the pack lights
+ * them.
  */
 final class StainStore {
 
@@ -76,7 +77,9 @@ final class StainStore {
      */
     private int stepTicks;
 
-    /** Whether the early call ran this frame, and what it decided, so the later call need not ask about the pack again. */
+    /**
+     * Whether the early call ran this frame, and what it decided, so the later call need not ask about the pack again.
+     */
     private boolean earlyRan;
 
     private boolean earlyStandard;
@@ -247,8 +250,8 @@ final class StainStore {
     }
 
     /**
-     * Whether a run hangs from within reach of (x, y, z) on this wall. Measured to the top of the run, where it
-     * hangs from: its centre is half its length further down. Only the one section is looked at, like {@link #near}.
+     * Whether a run hangs from within reach of (x, y, z) on this wall. Measured to the top of the run, where it hangs
+     * from: its centre is half its length further down. Only the one section is looked at, like {@link #near}.
      */
     boolean hasRunFrom(Direction face, double x, double y, double z, double reach) {
         var section = sections.get(
@@ -549,9 +552,9 @@ final class StainStore {
     }
 
     /**
-     * The stains through the game's ordinary cutout material. Under a shader pack that material is the pack's
-     * own, so the stains are lit, shadowed and fogged as the pack does everything else. The render type sets up the
-     * texture, light map and shader; only the decal's depth offset is added here.
+     * The stains through the game's ordinary cutout material. Under a shader pack that material is the pack's own, so
+     * the stains are lit, shadowed and fogged as the pack does everything else. The render type sets up the texture,
+     * light map and shader; only the decal's depth offset is added here.
      */
     private void drawStandard(Matrix4f view, Matrix4f projection, net.minecraft.world.phys.Vec3 camera, double maxDistanceSq) {
         var texture = BloodSprites.plainTexture();
@@ -615,8 +618,8 @@ final class StainStore {
     }
 
     /**
-     * Limits drawing to the bound framebuffer's first colour target and returns what was set before, or null
-     * when the framebuffer only had one (nothing to change, nothing to put back).
+     * Limits drawing to the bound framebuffer's first colour target and returns what was set before, or null when the
+     * framebuffer only had one (nothing to change, nothing to put back).
      */
     private static int @Nullable [] onlyFirstDrawBuffer() {
         var max = Math.min(8, org.lwjgl.opengl.GL30.glGetInteger(org.lwjgl.opengl.GL30.GL_MAX_DRAW_BUFFERS));
@@ -768,9 +771,9 @@ final class StainStore {
     }
 
     /**
-     * One stain for the ordinary material: how much of it shows (how far it has spread, thinned by its fading
-     * and its faintness) picks the frame of the plain sheet. The sheet's grey is the blood's own colour at 0.625, as
-     * in BLib's shader, so the colour is lifted to match.
+     * One stain for the ordinary material: how much of it shows (how far it has spread, thinned by its fading and its
+     * faintness) picks the frame of the plain sheet. The sheet's grey is the blood's own colour at 0.625, as in BLib's
+     * shader, so the colour is lifted to match.
      */
     private boolean emitStandard(
         ClientLevel level,

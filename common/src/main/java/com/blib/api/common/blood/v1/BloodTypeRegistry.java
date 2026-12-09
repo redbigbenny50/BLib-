@@ -16,9 +16,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Which blood each mob bleeds. Two copies: {@link #SERVER}, filled by the data-pack loader, and
- * {@link #CLIENT}, filled from the server's sync packet. In a single-player world both live in the same game and must
- * never share state, which is why they are separate objects.
+ * Which blood each mob bleeds. Two copies: {@link #SERVER}, filled by the data-pack loader, and {@link #CLIENT}, filled
+ * from the server's sync packet. In a single-player world both live in the same game and must never share state, which
+ * is why they are separate objects.
  */
 public final class BloodTypeRegistry {
 

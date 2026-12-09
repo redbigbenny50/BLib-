@@ -10,9 +10,9 @@ import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Draws {@link DamageLook} on vanilla-style mobs (anything with a {@link LivingEntityRenderer}). Added to
- * every such renderer as it is made, before the renderer's own layers, so armour and held items are drawn over the
- * blood. BLib's own models get {@link AzDamageLookLayer} instead.
+ * Draws {@link DamageLook} on vanilla-style mobs (anything with a {@link LivingEntityRenderer}). Added to every such
+ * renderer as it is made, before the renderer's own layers, so armour and held items are drawn over the blood. BLib's
+ * own models get {@link AzDamageLookLayer} instead.
  * <p>
  * With Cruor installed and this player's {@code defer_to_cruor} on, this layer draws nothing: Cruor paints its own
  * wounds on these models. BLib models still get the look, since Cruor can't paint them.

@@ -24,9 +24,9 @@ import com.blib.internal.mixin.MixinLivingEntityRenderer_Accessor;
 import com.blib.internal.mixin.MixinModelPart_Accessor;
 
 /**
- * Renders the vanilla {@link ModelPart}s that make up a {@link DismemberedLimbEntity} (root subtree plus companions from
- * its {@link LimbDefinition}), with their pose zeroed. Descendants that are other limbs' roots are hidden, so a warden
- * body fragment doesn't redraw its separate head and arms.
+ * Renders the vanilla {@link ModelPart}s that make up a {@link DismemberedLimbEntity} (root subtree plus companions
+ * from its {@link LimbDefinition}), with their pose zeroed. Descendants that are other limbs' roots are hidden, so a
+ * warden body fragment doesn't redraw its separate head and arms.
  */
 public final class VanillaLimbRenderer {
 

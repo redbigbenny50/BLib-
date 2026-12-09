@@ -13,8 +13,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.blib.api.common.block.v1.facade.FacadeCover;
 
 /**
- * Breaking a covered pipe only takes the cover off, so the client must not guess the pipe is gone. That guess set it
- * to air, which made the pipes around it drop their connection, and the server only sent the pipe back.
+ * Breaking a covered pipe only takes the cover off, so the client must not guess the pipe is gone. That guess set it to
+ * air, which made the pipes around it drop their connection, and the server only sent the pipe back.
  */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class MixinMultiPlayerGameMode_FacadeCoverBreak {

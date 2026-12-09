@@ -17,8 +17,8 @@ import com.blib.api.client.mod.v1.BLibClientMod;
  * The faction hub: the one-stop screen for every module's factions, clans and cults.
  * <p>
  * Opened by a key (default U; not F, which is vanilla's swap-hands key) and by a "Factions" button on the pause menu.
- * Both are installed by the first module that registers a page, through that module's own BLib mod, so BLib
- * itself needs no start-up change and the hub only exists when a module uses it.
+ * Both are installed by the first module that registers a page, through that module's own BLib mod, so BLib itself
+ * needs no start-up change and the hub only exists when a module uses it.
  * </p>
  */
 public final class FactionHub {

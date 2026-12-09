@@ -171,8 +171,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     private int boundsMaxZ;
 
     /*
-     * The block-break decision per cell, for this search only (cleared at every prepare). A wall cell is reached from up
-     * to four sides and the break check, policy included, is not cheap.
+     * The block-break decision per cell, for this search only (cleared at every prepare). A wall cell is reached from
+     * up to four sides and the break check, policy included, is not cheap.
      */
     private final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<Object> breakCandidateMemo =
         new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
@@ -249,8 +249,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     }
 
     /**
-     * Why a search did or did not keep the last search's lookups. Reported by /blib perf in this order (the profiler reads
-     * {@code ordinal()}).
+     * Why a search did or did not keep the last search's lookups. Reported by /blib perf in this order (the profiler
+     * reads {@code ordinal()}).
      */
     public enum CacheDecision {
         /** Kept: nothing invalidated them. */
@@ -343,7 +343,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             return CacheDecision.REUSED;
         }
 
-        // Something nearby changes between almost every search in a busy area, so throw away only the answers that could
+        // Something nearby changes between almost every search in a busy area, so throw away only the answers that
+        // could
         // depend on a changed block (same margins as above, around each changed section) and keep the rest.
         if (changed.length > MAX_PATCH_SECTIONS || cachedEntryCount() * changed.length > MAX_PATCH_WORK) {
             return CacheDecision.BLOCK_CHANGED;
@@ -358,8 +359,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
      * Removes every cached answer that might read a block inside one of the changed sections.
      * <p>
      * An answer at cell P reads blocks up to {@code horizontal} away sideways, {@code up} above and {@code down} below,
-     * so a change at C can affect P when P.x is within {@code horizontal} of C.x and P.y lies between C.y - up and
-     * C.y + down. That gives one block box per changed section; any answer inside any box is evicted.
+     * so a change at C can affect P when P.x is within {@code horizontal} of C.x and P.y lies between C.y - up and C.y
+     * + down. That gives one block box per changed section; any answer inside any box is evicted.
      */
     private void evictNear(long[] changedSections, int horizontal, int up, int down) {
         var boxes = new int[changedSections.length * 6];
@@ -463,8 +464,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     }
 
     /**
-     * Runs once per search, after the finder has applied this search's features and excluded terrains: caches built under
-     * a different feature set or different terrain costs are thrown away here.
+     * Runs once per search, after the finder has applied this search's features and excluded terrains: caches built
+     * under a different feature set or different terrain costs are thrown away here.
      */
     private void ensureCachesMatchThisSearch() {
         if (cacheValidityChecked) {
@@ -534,8 +535,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
 
     /**
      * Sets cells this mob tried to move into and could not, left out of its searches for a while. The plan can be right
-     * about the world and still wrong about one spot (an odd block shape, a mob in the way, a box a hair too wide), and a
-     * re-plan from the same spot would find the same route into the same block. Set from the server thread before a
+     * about the world and still wrong about one spot (an odd block shape, a mob in the way, a box a hair too wide), and
+     * a re-plan from the same spot would find the same route into the same block. Set from the server thread before a
      * search; never changed while one runs.
      *
      * @param cells the cells to avoid, as {@code BlockPos.asLong} keys sorted ascending, or null for none
@@ -657,10 +658,10 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     }
 
     /**
-     * Set while a search runs back from a target toward the mob (BLibPathFinder.searchBackFromTarget): only moves that can
-     * also be made the other way round are offered - a step, a climb, over an edge onto the face below it - never a drop,
-     * a leap, a hop over a wall, a mantle or a dug block. Whatever such a search finds, the mob can follow in the opposite
-     * direction.
+     * Set while a search runs back from a target toward the mob (BLibPathFinder.searchBackFromTarget): only moves that
+     * can also be made the other way round are offered - a step, a climb, over an edge onto the face below it - never a
+     * drop, a leap, a hop over a wall, a mantle or a dug block. Whatever such a search finds, the mob can follow in the
+     * opposite direction.
      */
     private boolean twoWayMovesOnly;
 
@@ -694,8 +695,10 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
         for (var i = 0; i < count; i++) {
             var neighbor = neighbors[i];
 
-            // Through a railing (surfaceThroughRailing / groundThroughRailing): two blocks straight across, level, between a
-            // hold and a floor. It works both ways; the wall hop and the mantle have the same shape but are switched off here.
+            // Through a railing (surfaceThroughRailing / groundThroughRailing): two blocks straight across, level,
+            // between a
+            // hold and a floor. It works both ways; the wall hop and the mantle have the same shape but are switched
+            // off here.
             var throughRailing = neighbor.getY() == node.getY()
                 && (node.getTerrainType() == TerrainType.SURFACE) != (neighbor.getTerrainType() == TerrainType.SURFACE)
                 && Math.abs(neighbor.getX() - node.getX()) + Math.abs(neighbor.getZ() - node.getZ()) == 2
@@ -741,8 +744,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     private int preferredSwimLevel = Integer.MIN_VALUE;
 
     /**
-     * Sets the level an aquatic mob prefers to swim at (its hive's). A soft preference: routes away from it cost a little
-     * more per block, never forbidden.
+     * Sets the level an aquatic mob prefers to swim at (its hive's). A soft preference: routes away from it cost a
+     * little more per block, never forbidden.
      *
      * @param y the preferred feet Y, or {@link Integer#MIN_VALUE} for none
      */
@@ -751,9 +754,9 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     }
 
     /**
-     * Limits how far an aquatic mob follows prey onto land. Every step on land (ground, a wall) carries the count of land
-     * blocks since the route left the fluid; one past {@link PathAquaticConfig#maxLandDistance} is never offered. A target
-     * further inland is not reached: the search returns its closest approach, the shore.
+     * Limits how far an aquatic mob follows prey onto land. Every step on land (ground, a wall) carries the count of
+     * land blocks since the route left the fluid; one past {@link PathAquaticConfig#maxLandDistance} is never offered.
+     * A target further inland is not reached: the search returns its closest approach, the shore.
      */
     private int applyLandLeash(PathNode node, PathNode[] neighbors, int count) {
         var max = config.getAquaticConfig().maxLandDistance();
@@ -812,10 +815,10 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     }
 
     /**
-     * The direct-swim shortcut. Open water is a huge 3D volume to search node by node; when start and target are both in
-     * the swim fluid and the straight line between them stays in it with room for the body all the way, the route is just
-     * that line. Only for full swimmers (aquatic and amphibious). {@return the two-node route, or null when the straight
-     * line does not work}
+     * The direct-swim shortcut. Open water is a huge 3D volume to search node by node; when start and target are both
+     * in the swim fluid and the straight line between them stays in it with room for the body all the way, the route is
+     * just that line. Only for full swimmers (aquatic and amphibious). {@return the two-node route, or null when the
+     * straight line does not work}
      *
      * @param start  the start cell
      * @param target the target cell
@@ -865,8 +868,10 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
 
     @Override
     public boolean supportsBidirectionalSearch() {
-        // Leaps, surface moves and the aquatic land leash are forward-only (a leap needs the step before take-off to tell a
-        // run-up from a standstill, surface moves have no predecessor rules, the leash counts land steps from the water), so
+        // Leaps, surface moves and the aquatic land leash are forward-only (a leap needs the step before take-off to
+        // tell a
+        // run-up from a standstill, surface moves have no predecessor rules, the leash counts land steps from the
+        // water), so
         // those mobs search one way, as a block breaker does.
         return !usesGroundBlockBreaking()
             && !config.getLeapConfig().enabled()
@@ -1044,16 +1049,16 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     // ---------------------------------------------------------------- surface climbing
 
     /*
-     * Walls and ceilings, used only in the climbing pass (beginSurfacePass). A surface node is a clear cell with no floor
-     * and a grip beside it (wall) or above it (ceiling); a grip is any collision shape except liquids, passable doors and
-     * blib:pathfinding/unclimbable blocks.
+     * Walls and ceilings, used only in the climbing pass (beginSurfacePass). A surface node is a clear cell with no
+     * floor and a grip beside it (wall) or above it (ceiling); a grip is any collision shape except liquids, passable
+     * doors and blib:pathfinding/unclimbable blocks.
      */
 
     /**
      * How far beyond the body a grip may be. A climbing body 0.6 wide in the middle of its block has its side 0.2 from
      * the block's edge, and a fence gate, fence post or iron bar stands in the middle of the next block, 0.575 to 0.64
-     * away, so this must reach past 0.64. Also covers a surface set half a block back (the far half of a vertical slab).
-     * The body's own reach (SurfaceClimbController) must stay above this one.
+     * away, so this must reach past 0.64. Also covers a surface set half a block back (the far half of a vertical
+     * slab). The body's own reach (SurfaceClimbController) must stay above this one.
      */
     private static final double SURFACE_GRIP_REACH = 0.65;
 
@@ -1090,8 +1095,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     private static final byte SURFACE_FLAT_CEILING = 32;
 
     /**
-     * The flat body, where the upright one does not fit, has a wall beside it: the last block of a wall under a ceiling.
-     * Bridges the gap between wall and ceiling holds for a body at least two blocks taller upright than flat.
+     * The flat body, where the upright one does not fit, has a wall beside it: the last block of a wall under a
+     * ceiling. Bridges the gap between wall and ceiling holds for a body at least two blocks taller upright than flat.
      */
     private static final byte SURFACE_FLAT_WALL = 64;
 
@@ -1119,8 +1124,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     /**
      * Starts the climbing pass, optionally with the target itself a hold on a wall or ceiling.
      *
-     * @param surfaceGoal true when the mob is going to a hold (taking the ceiling above its prey), so the goal resolves to
-     *                    the nearest surface cell at the target instead of the floor under it
+     * @param surfaceGoal true when the mob is going to a hold (taking the ceiling above its prey), so the goal resolves
+     *                    to the nearest surface cell at the target instead of the floor under it
      */
     public void beginSurfacePass(boolean surfaceGoal) {
         nodePool.reset();
@@ -1205,8 +1210,10 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
 
         var surface = config.getSurfaceConfig();
 
-        // Every climber with a mantle depth, ceiling climbers included: the mantle and the crawl under a lip are both in the
-        // graph and the search takes the shorter. Only from a wall hold, where a mantle starts; a body already on a ceiling
+        // Every climber with a mantle depth, ceiling climbers included: the mantle and the crawl under a lip are both
+        // in the
+        // graph and the search takes the shorter. Only from a wall hold, where a mantle starts; a body already on a
+        // ceiling
         // crawls on along it, which keeps ceiling-heavy searches cheap.
         if (surface.mantleDepth() > 0 && (surfaceCellBits(node.getX(), node.getY(), node.getZ()) & SURFACE_WALL) != 0) {
             for (var offset : CARDINAL_OFFSETS) {
@@ -1233,7 +1240,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
         var y = node.getY();
         var z = node.getZ();
 
-        // hasNodeSupport, not tryCreateGroundNode, for "is this walkable anyway": tryCreateGroundNode resets the pending
+        // hasNodeSupport, not tryCreateGroundNode, for "is this walkable anyway": tryCreateGroundNode resets the
+        // pending
         // traversal of a node this same expansion may already have handed out with its own cost.
         if (isSurfaceCell(x, y + 1, z) && !hasNodeSupport(x, y + 1, z)) {
             count = appendNeighbor(neighbors, count, previous, getOrCreateSurfaceNode(x, y + 1, z, SURFACE_ATTACH_MALUS));
@@ -1254,8 +1262,10 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             count = appendNeighbor(neighbors, count, previous, getOrCreateSurfaceNode(nx, y, nz, SURFACE_ATTACH_MALUS));
         }
 
-        // Over the edge and down onto the face below it: the top of a cliff, the lip of a pit or shaft. Without this a climb
-        // could only start by going up, and a drop deeper than the safe fall had no way down. The body steps out over the
+        // Over the edge and down onto the face below it: the top of a cliff, the lip of a pit or shaft. Without this a
+        // climb
+        // could only start by going up, and a drop deeper than the safe fall had no way down. The body steps out over
+        // the
         // edge first, so that cell must have room for it.
         for (var offset : CARDINAL_OFFSETS) {
             var nx = x + offset[0];
@@ -1429,7 +1439,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
                 return ground;
             }
 
-            // Straight off the wall into a crawl-height opening: a vent or a hole high up a wall. The body lies flat for the move
+            // Straight off the wall into a crawl-height opening: a vent or a hole high up a wall. The body lies flat
+            // for the move
             // in and is crawling once inside.
             if (dy == 0 && usesCrawling() && !twoWayMovesOnly) {
                 var crawl = tryCreateGroundNode(x, y, z, PathPosture.CRAWLING);
@@ -1629,7 +1640,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
         // Lying flat if the upright body does not fit at either end (a crawl along a ceiling), upright otherwise.
         var height = isSurfaceBodyClear(x, y, z) && isSurfaceBodyClear(toX, y, toZ) ? entityHeight() : surfaceFlatHeight();
 
-        // From a little above the floor of the move: a carpet, a layer of snow or a low sill on the edge of a top is stepped
+        // From a little above the floor of the move: a carpet, a layer of snow or a low sill on the edge of a top is
+        // stepped
         // over (the hop onto a top clears as much) and must not read as a wall.
         return isEntityBoxClear(
             nodeCenterX(x) + dx * 0.5,
@@ -1687,8 +1699,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     }
 
     /**
-     * The mantle, for a walls-only climber stopped under an overhanging lip: swing out sideways under the lip (the hang),
-     * rise beside its outer face once clear of it (the pull) and step back onto its top (the vault). Lips up to
+     * The mantle, for a walls-only climber stopped under an overhanging lip: swing out sideways under the lip (the
+     * hang), rise beside its outer face once clear of it (the pull) and step back onto its top (the vault). Lips up to
      * {@link PathSurfaceConfig#mantleDepth} deep; a deeper overhang stops it.
      */
     private @Nullable PathNode surfaceMantle(PathNode from, @Nullable PathNode previous, int ox, int oz) {
@@ -1780,7 +1792,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             return false;
         }
 
-        // A ceiling: held flat when the mob can lie flat, upright otherwise (computeSurfaceCellBits sets one or the other).
+        // A ceiling: held flat when the mob can lie flat, upright otherwise (computeSurfaceCellBits sets one or the
+        // other).
         // Or, for a tall body, flat against the wall on its way up to one (SURFACE_FLAT_WALL).
         return ((bits & SURFACE_CLEAR) != 0 && (bits & SURFACE_CEILING) != 0)
             || ((bits & SURFACE_FLAT_CLEAR) != 0 && (bits & (SURFACE_FLAT_CEILING | SURFACE_FLAT_WALL)) != 0);
@@ -1800,9 +1813,10 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     /**
      * The body's width while it climbs, in blocks: at most {@value #CLIMB_BODY_WIDTH}.
      * <p>
-     * A climbing body is pressed flat to the face and narrow. Testing the full footprint makes a body against a wall touch
-     * every half-slab, stair or frame that stands a pixel into its cell, so window sills and stair lips stop the climb. The
-     * live box narrows to the same width while it holds on (the mob's job, see SurfaceClimbState), so plan and body agree.
+     * A climbing body is pressed flat to the face and narrow. Testing the full footprint makes a body against a wall
+     * touch every half-slab, stair or frame that stands a pixel into its cell, so window sills and stair lips stop the
+     * climb. The live box narrows to the same width while it holds on (the mob's job, see SurfaceClimbState), so plan
+     * and body agree.
      * </p>
      */
     private double climbWidth() {
@@ -1834,9 +1848,9 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     /**
      * The surface bits for one cell.
      * <p>
-     * A wall is held with the ordinary upright body. A ceiling is held with the flat body (the crawl height) when the mob
-     * can crawl at all, because that is what the body becomes under a ceiling; hanging the full upright box blocks gaps the
-     * body visibly fits. A mob without a crawl hangs from ceilings with its upright box.
+     * A wall is held with the ordinary upright body. A ceiling is held with the flat body (the crawl height) when the
+     * mob can crawl at all, because that is what the body becomes under a ceiling; hanging the full upright box blocks
+     * gaps the body visibly fits. A mob without a crawl hangs from ceilings with its upright box.
      * </p>
      */
     private byte computeSurfaceCellBits(int x, int y, int z) {
@@ -1972,7 +1986,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
                         continue;
                     }
 
-                    // A mob that fences do not stop doesn't hold them either, or it could be routed up a fence it is standing inside.
+                    // A mob that fences do not stop doesn't hold them either, or it could be routed up a fence it is
+                    // standing inside.
                     if (config.canWalkOverFences() && isFenceOrGate(state)) {
                         continue;
                     }
@@ -2023,8 +2038,10 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             count = appendWaterVerticalNeighbors(node, previous, neighbors, count);
         }
 
-        // Full 3D swimming for aquatic and amphibious mobs: rising or sinking while moving across, so routes curve through
-        // open water instead of stair-stepping. The vertical-diagonal corner check in hasMovementClearance keeps them from
+        // Full 3D swimming for aquatic and amphibious mobs: rising or sinking while moving across, so routes curve
+        // through
+        // open water instead of stair-stepping. The vertical-diagonal corner check in hasMovementClearance keeps them
+        // from
         // cutting through the edge of a block.
         if (config.getAquaticConfig().fullSwim()) {
             for (var offset : CARDINAL_OFFSETS) {
@@ -3543,7 +3560,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
         var maxY = (int) Math.floor(entityBox.maxY - COLLISION_EPSILON);
         var maxZ = (int) Math.floor(entityBox.maxZ - COLLISION_EPSILON);
 
-        // Fences, walls and gates reach half a block into the block above, so the row under the body is read for them too.
+        // Fences, walls and gates reach half a block into the block above, so the row under the body is read for them
+        // too.
         // A mob with config.canWalkOverFences() ignores them.
         var passesFences = config.canWalkOverFences();
 
@@ -3840,8 +3858,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
 
     /**
      * A step up that has to be dug, so a block breaker can tunnel a staircase. Clears the body space above the step and
-     * the headroom over the current cell, within {@code maxBlocksPerEdge}. The planner returns null for both "nothing in
-     * the way" and "refused", so real clearance is checked before reading null as clear.
+     * the headroom over the current cell, within {@code maxBlocksPerEdge}. The planner returns null for both "nothing
+     * in the way" and "refused", so real clearance is checked before reading null as clear.
      */
     private @Nullable PathNode tryCreateStepUpBlockBreakingGroundNode(PathNode from, int x, int y, int z, int dx, int dz) {
         if (
@@ -3890,8 +3908,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     }
 
     /**
-     * The break decision for a cell, worked out once per search. Only without a debug recorder: with one, every rejection
-     * must be recorded where it happens, so the decision is made fresh each time.
+     * The break decision for a cell, worked out once per search. Only without a debug recorder: with one, every
+     * rejection must be recorded where it happens, so the decision is made fresh each time.
      */
     private @Nullable BlockBreakCandidate memoizedGroundBlockBreakCandidate(int x, int y, int z, PathPosture posture) {
         if (debugRecorder != null) {
@@ -4022,7 +4040,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
                         continue;
                     }
 
-                    // Not in the way of a mob that fences do not stop: nothing to plan to break, and it must not use up the count of
+                    // Not in the way of a mob that fences do not stop: nothing to plan to break, and it must not use up
+                    // the count of
                     // blocks one step may break.
                     if (config.canWalkOverFences() && isFenceOrGate(state)) {
                         continue;
@@ -4282,9 +4301,12 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             }
         }
 
-        // A goal with nowhere to stand but something to hold, in the climbing pass: prey on a ladder or vine against a wall
-        // (which this pass climbs as the wall), or pressed to a wall with no floor. The goal is the hold in the prey's own
-        // cell, mirroring getOrCreateStartNode; a standing node there cannot exist, so no search could arrive otherwise.
+        // A goal with nowhere to stand but something to hold, in the climbing pass: prey on a ladder or vine against a
+        // wall
+        // (which this pass climbs as the wall), or pressed to a wall with no floor. The goal is the hold in the prey's
+        // own
+        // cell, mirroring getOrCreateStartNode; a standing node there cannot exist, so no search could arrive
+        // otherwise.
         if (surfacePass && isSurfaceCell(pos.getX(), pos.getY(), pos.getZ())) {
             return getOrCreateSurfaceNode(pos.getX(), pos.getY(), pos.getZ(), 0.0f);
         }
@@ -4525,9 +4547,12 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             return true; // the usual case, a full block: nothing to measure
         }
 
-        // And wide enough to stand on: a glass pane, fence rail, iron bar, chain or lantern has a box under the middle of its
-        // block but is no floor, and a route ending on one sends the body hopping at a ledge it slides off. A support box must
-        // be at least half a block wide both ways - a slab, a stair's step, a wall's post, a chest. (A wall with nothing wide
+        // And wide enough to stand on: a glass pane, fence rail, iron bar, chain or lantern has a box under the middle
+        // of its
+        // block but is no floor, and a route ending on one sends the body hopping at a ledge it slides off. A support
+        // box must
+        // be at least half a block wide both ways - a slab, a stair's step, a wall's post, a chest. (A wall with
+        // nothing wide
         // enough on top is crossed by surfaceOverAndDown.)
         for (var box : shape.toAabbs()) {
             if (
@@ -4609,8 +4634,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
      * {@return whether this block is a fence or a fence gate}: what a mob that can walk over fences (ThinBarrierPasser)
      * passes straight through.
      * <p>
-     * Not walls: mods build solid wall blocks (concrete, glass and so on) from {@code WallBlock}, and a large mob must not
-     * walk through those.
+     * Not walls: mods build solid wall blocks (concrete, glass and so on) from {@code WallBlock}, and a large mob must
+     * not walk through those.
      * </p>
      */
     private static boolean isFenceOrGate(BlockState state) {
@@ -4644,13 +4669,15 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     private static final double SUPPORT_MIDDLE_MAX = 0.8;
 
     // ---------------------------------------------------------------------------------------------------------------
-    // Climbables (ladders, vines, scaffolding): nodes on them get neighbours one block up and down. PathMovementController
+    // Climbables (ladders, vines, scaffolding): nodes on them get neighbours one block up and down.
+    // PathMovementController
     // jumps the mob to trigger vanilla's climbing lift.
     // ---------------------------------------------------------------------------------------------------------------
 
     /**
-     * {@return whether the ladder or vine in this cell is climbed the vanilla way in this search}: in the climbing pass,
-     * only where there is no wall beside it to hold, since a wall climber climbs the wall behind it more reliably.
+     * {@return whether the ladder or vine in this cell is climbed the vanilla way in this search}: in the climbing
+     * pass, only where there is no wall beside it to hold, since a wall climber climbs the wall behind it more
+     * reliably.
      */
     private boolean usesLadderAt(int x, int y, int z) {
         // Still a ladder where there is no wall to hold: a vine hanging free under leaves, twisting vines, scaffolding.
@@ -4734,7 +4761,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     }
 
     private boolean hasNodeSupport(int x, int y, int z) {
-        // Feet in a climbable count as supported: a body on a ladder or in vines is held up by it. Otherwise every rung is a
+        // Feet in a climbable count as supported: a body on a ladder or in vines is held up by it. Otherwise every rung
+        // is a
         // hole and no route goes up or down a shaft.
         if (isClimbableFeet(x, y, z) && usesLadderAt(x, y, z)) {
             return true;
@@ -4945,7 +4973,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             }
         }
 
-        // Same rule as hasGroundSupport, so wide bodies can walk on half-height floors (slabs, stairs) like narrow ones.
+        // Same rule as hasGroundSupport, so wide bodies can walk on half-height floors (slabs, stairs) like narrow
+        // ones.
         return blockAccessor.isSolid(state);
     }
 

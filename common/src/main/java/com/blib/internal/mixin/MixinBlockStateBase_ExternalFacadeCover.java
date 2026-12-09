@@ -36,9 +36,9 @@ public abstract class MixinBlockStateBase_ExternalFacadeCover implements com.bli
 
     /**
      * For one of our own pipes wearing a disguised cover: the same state with no cover, whose light answers are the
-     * bare pipe's. Null for every other state. The game keeps one light answer per block state, so a
-     * disguised cover is "a wall" whatever its shape; a stair, slab or slope cover - or a glass one - is not, and is
-     * answered here ahead of the kept answer (FacadeCover.blocksLight).
+     * bare pipe's. Null for every other state. The game keeps one light answer per block state, so a disguised cover is
+     * "a wall" whatever its shape; a stair, slab or slope cover - or a glass one - is not, and is answered here ahead
+     * of the kept answer (FacadeCover.blocksLight).
      */
     @Unique
     private BlockState blib$bare;
@@ -54,8 +54,11 @@ public abstract class MixinBlockStateBase_ExternalFacadeCover implements com.bli
         if (known == 0) {
             var state = asState();
 
-            if (com.blib.api.common.block.v1.facade.FacadeCover.state(state)
-                == com.blib.api.common.block.v1.facade.FacadeCover.State.DISGUISED) {
+            if (
+                com.blib.api.common.block.v1.facade.FacadeCover.state(
+                    state
+                ) == com.blib.api.common.block.v1.facade.FacadeCover.State.DISGUISED
+            ) {
                 blib$bare = state.setValue(
                     com.blib.api.common.block.v1.facade.FacadeCover.COVER,
                     com.blib.api.common.block.v1.facade.FacadeCover.State.NONE

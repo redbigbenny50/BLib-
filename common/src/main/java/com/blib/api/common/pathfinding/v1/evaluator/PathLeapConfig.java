@@ -1,8 +1,8 @@
 package com.blib.api.common.pathfinding.v1.evaluator;
 
 /**
- * How far a mob can leap across a gap, for the pathfinder's leap move. {@link #DISABLED} (the default) adds no move.
- * A leap crosses up to {@code standingGap} blocks from a standstill, or {@code runningGap} with a one-block run-up.
+ * How far a mob can leap across a gap, for the pathfinder's leap move. {@link #DISABLED} (the default) adds no move. A
+ * leap crosses up to {@code standingGap} blocks from a standstill, or {@code runningGap} with a one-block run-up.
  *
  * @param standingGap the widest gap, in blocks, leapt from a standstill; 0 or less disables leaping
  * @param runningGap  the widest gap leapt with a run-up; never less than {@code standingGap}

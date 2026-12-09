@@ -11,8 +11,8 @@ import org.lwjgl.opengl.GL30;
 import com.blib.mod.BLib;
 
 /**
- * Owns the six aux colour attachments on the main target (1 mask RG8, 2 lightmap, 3 normal, 4 draw data, 5 specular,
- * 6 material id R8) and the {@code glDrawBuffers} state that keeps them attached. Mixins call
+ * Owns the six aux colour attachments on the main target (1 mask RG8, 2 lightmap, 3 normal, 4 draw data, 5 specular, 6
+ * material id R8) and the {@code glDrawBuffers} state that keeps them attached. Mixins call
  * {@link #attach(int, int, int)}, {@link #destroy()} and {@link #clearAuxiliaryAttachments()}.
  */
 @ApiStatus.Internal
@@ -68,8 +68,8 @@ public final class BLibMainTargetMRT {
 
     /**
      * Whether the six attachments are on the main target rather than the private Iris framebuffer. {@code attached}
-     * alone only says they exist; code that maps draw buffers on the main target must also check this, or it maps
-     * seven draw buffers onto a target with one attachment.
+     * alone only says they exist; code that maps draw buffers on the main target must also check this, or it maps seven
+     * draw buffers onto a target with one attachment.
      */
     private static boolean attachedToMainTarget;
 

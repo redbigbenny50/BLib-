@@ -27,10 +27,19 @@ public abstract class MixinLivingEntity_GOAPUser extends Entity implements GOAPU
         super(entityType, level);
     }
 
-    @Inject(method = "<init>", at = @At("TAIL"))
-    private void onInit(CallbackInfo ci) {
-        var self = LivingEntity.class.cast(this);
-        this.blib$goapAgent = new LivingEntityAgent<>(self, this::blib$applyGOAPAgentProperties);
+    /**
+     * Builds the agent the first time it is needed, and only on the server for an entity that has a graph. Players,
+     * vanilla mobs, armor stands and every client-side copy never use one, so they no longer each allocate a full
+     * just-goap agent when they load.
+     */
+    @Unique
+    private @Nullable LivingEntityAgent<LivingEntity> blib$agentIfNeeded() {
+        if (blib$goapAgent == null && !level().isClientSide && blib$getGOAPGraphOrNull() != null) {
+            var self = LivingEntity.class.cast(this);
+            blib$goapAgent = new LivingEntityAgent<>(self, this::blib$applyGOAPAgentProperties);
+        }
+
+        return blib$goapAgent;
     }
 
     /**
@@ -51,7 +60,7 @@ public abstract class MixinLivingEntity_GOAPUser extends Entity implements GOAPU
 
     @Inject(at = @At("HEAD"), method = "tick")
     public void tick(CallbackInfo callbackInfo) {
-        if (level().isClientSide || blib$goapAgent == null) {
+        if (level().isClientSide) {
             return;
         }
 
@@ -64,7 +73,7 @@ public abstract class MixinLivingEntity_GOAPUser extends Entity implements GOAPU
         var graph = blib$getGOAPGraphOrNull();
 
         // A mob can return a null graph to skip its agent entirely (e.g. an egg that doesn't want to hatch).
-        if (graph == null) {
+        if (graph == null || blib$agentIfNeeded() == null) {
             return;
         }
 
@@ -93,7 +102,7 @@ public abstract class MixinLivingEntity_GOAPUser extends Entity implements GOAPU
 
     @Override
     public @Nullable LivingEntityAgent<LivingEntity> blib$getGOAPAgentOrNull() {
-        return blib$goapAgent;
+        return blib$agentIfNeeded();
     }
 
     @Override
