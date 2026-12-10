@@ -25,10 +25,16 @@ public class DieRollInteger extends Function {
 
     @Override
     public double get() {
-        double i = 0;
+        // Counted and capped like a Molang loop; the counter used never to move, which froze the render thread.
+        var count = (int) Math.min(this.getArg(0), com.blib.internal.common.molang.runtime.MolangLoop.MAX_ITERATIONS);
+        var low = Math.ceil(this.getArg(1));
+        var high = Math.floor(this.getArg(2));
         double total = 0;
-        while (i < this.getArg(0))
-            total += Math.round(this.getArg(1) + Math.random() * (this.getArg(2) - this.getArg(1)));
+
+        for (var i = 0; i < count; i++) {
+            total += Math.floor(low + Math.random() * (high - low + 1));
+        }
+
         return total;
     }
 }

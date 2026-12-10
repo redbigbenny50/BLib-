@@ -18,6 +18,7 @@
     "MixinEntityTypeBuilder_SilenceDataFixerError",
     "MixinGameRulesBooleanValueAccessor",
     "MixinGameRulesAccessor",
+    "MixinGameRules_SerialRegistration",
     "MixinHolder",
     "MixinItem_BLibShieldItem",
     "MixinLevelChunk_TerrainCacheInvalidation",
@@ -117,7 +118,8 @@
     "MixinPistonHeadRenderer_ExternalFacadeCover",
     "MixinMultiPlayerGameMode_FacadeCoverBreak",
     "MixinAbstractContainerScreen_Size",
-    "MixinMinecraft_ScreenFit"
+    "MixinMinecraft_ScreenFit",
+    "ParticleAccessor_StoppedByCollision"
   ],
   "server": [],
   "injectors": {

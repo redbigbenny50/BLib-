@@ -165,7 +165,9 @@ public final class BLibTerrainMaskFixup {
      * unconditionally - it returns immediately unless Sodium is present and the MRT attachments exist.
      */
     public static void run() {
-        if (!isEnabled()) {
+        // Also only while an effect is showing: the mask is read by the post pipeline alone, and this is a full-screen
+        // pass with a dozen state queries each frame.
+        if (!isEnabled() || !BLibPostEffectPipeline.anyEffectActive()) {
             return;
         }
 

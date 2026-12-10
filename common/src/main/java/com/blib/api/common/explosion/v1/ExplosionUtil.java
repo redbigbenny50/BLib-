@@ -19,13 +19,14 @@ public class ExplosionUtil {
 
         var direction = entity.position().subtract(center).normalize();
         var knockbackStrength = maxKnockback * (1.0 - (distance / (radius * radius)));
-        // Prevent excessive knockback (cap velocity)
-        var knockbackVelocity = direction.scale(Math.max(maxKnockback, knockbackStrength));
+        // Falls off with distance, never past the maximum or below zero. Math.max here gave every entity the maximum.
+        var knockbackVelocity = direction.scale(net.minecraft.util.Mth.clamp(knockbackStrength, 0.0, maxKnockback));
 
         entity.setDeltaMovement(knockbackVelocity);
         entity.hurtMarked = true; // Ensure physics applies immediately
     }
 
+    /** {@code distance} is the plain distance in blocks, not squared (unlike {@link #applyKnockback}). */
     public static double computeDamage(double radius, double minimumDamage, double maximumDamage, double distance) {
         var damageFactor = 1.0 - (distance / radius);
         return Math.max(minimumDamage, maximumDamage * damageFactor);

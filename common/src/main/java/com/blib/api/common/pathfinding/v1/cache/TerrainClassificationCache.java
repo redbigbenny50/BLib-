@@ -14,7 +14,7 @@ import com.blib.api.common.pathfinding.v1.terrain.TerrainType;
 /**
  * Caches {@link TerrainType} results in 16x16x16 sections, filled lazily and shared by entities with the same
  * {@link TerrainClassifier}. A block change invalidates its section and the neighbours, since breaking a floor changes
- * the classification of the block above. Thread-safe.
+ * the classification of the block above. Main thread only: the maps are not synchronized.
  */
 public final class TerrainClassificationCache {
 

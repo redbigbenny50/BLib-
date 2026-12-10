@@ -55,6 +55,10 @@ import com.blib.mod.common.network.packet.S2CExternalFacadeCoversPayload;
  */
 public final class ExternalFacadeCovers {
 
+    /** Spots relit by the old-save light fix this session, per level, so each is relit once (see the chunk send). */
+    private static final java.util.Map<Level, it.unimi.dsi.fastutil.longs.LongSet> RELIT_ONCE =
+        java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
     /**
      * Patterns are block ids, {@code *} matching anything; one without a namespace matches every namespace.
      */
@@ -334,16 +338,26 @@ public final class ExternalFacadeCovers {
 
         private final Store store = new Store();
 
+        /**
+         * Saved covers that did not read back (their facade block's mod is not installed), kept as saved and written
+         * back, so they return with the mod. They used to be dropped from the file at the next cover change.
+         */
+        private final ListTag unread = new ListTag();
+
         private static Saved load(CompoundTag tag, HolderLookup.Provider registries) {
             var saved = new Saved();
 
             for (var element : tag.getList("Covers", Tag.TAG_COMPOUND)) {
                 var entry = (CompoundTag) element;
+                var pos = entry.getLong("Pos");
                 var cover = new FacadeCover();
                 cover.load(entry, registries);
 
-                if (cover.isPresent()) {
-                    saved.store.put(entry.getLong("Pos"), cover);
+                if (!cover.isPresent()) {
+                    saved.unread.add(entry.copy());
+                } else if (!saved.store.covers.containsKey(pos)) {
+                    // A kept entry whose spot got a new cover since stays behind the new one.
+                    saved.store.put(pos, cover);
                 }
             }
 
@@ -360,6 +374,12 @@ public final class ExternalFacadeCovers {
                 cover.save(entry, registries);
                 list.add(entry);
             });
+
+            for (var entry : unread) {
+                if (!store.covers.containsKey(((CompoundTag) entry).getLong("Pos"))) {
+                    list.add(entry.copy());
+                }
+            }
 
             tag.put("Covers", list);
             return tag;
@@ -768,8 +788,12 @@ public final class ExternalFacadeCovers {
 
             if (light > 0 && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, blockPos) < light) {
                 level.getChunkSource().getLightEngine().checkBlock(blockPos);
-            } else if (com.blib.internal.facade.FacadeCoverLights.savedAsWall(level, blockPos, cover)) {
-                // A stair, slab or slope cover saved when every disguised cover counted as a wall: dark inside.
+            } else if (
+                com.blib.internal.facade.FacadeCoverLights.savedAsWall(level, blockPos, cover)
+                    && RELIT_ONCE.computeIfAbsent(level, $ -> new it.unimi.dsi.fastutil.longs.LongOpenHashSet()).add(pos)
+            ) {
+                // A stair, slab or slope cover saved when every disguised cover counted as a wall: dark inside. Once
+                // per spot per session: a cover in real darkness reads the same, and would be relit on every send.
                 com.blib.internal.facade.FacadeCoverLights.relight(level, blockPos);
             } else if (
                 cover.getDisguise() != null
@@ -815,6 +839,20 @@ public final class ExternalFacadeCovers {
 
     /** Puts a carried cover on the spot its pipe has landed on; drops its items if no coverable pipe is there. */
     public static void placeAfterMove(Level level, BlockPos pos, FacadeCover cover) {
+        if (cover.isUnreadFacade()) {
+            // Nothing to draw or drop: it goes back on file at its new spot, as a cover loaded from the level would.
+            if (level instanceof ServerLevel serverLevel) {
+                var saved = serverLevel.getDataStorage().computeIfAbsent(FACTORY, SAVE_NAME);
+                var entry = new CompoundTag();
+                entry.putLong("Pos", pos.asLong());
+                cover.save(entry, serverLevel.registryAccess());
+                saved.unread.add(entry);
+                saved.setDirty();
+            }
+
+            return;
+        }
+
         if (!isCoverable(level.getBlockState(pos).getBlock())) {
             if (!level.isClientSide) {
                 drop(level, pos, cover);
@@ -848,6 +886,10 @@ public final class ExternalFacadeCovers {
      * render or collision world). Nothing is saved or sent.
      */
     public static void putVirtual(Level level, BlockPos pos, FacadeCover cover) {
+        if (!cover.isPresent()) {
+            return;
+        }
+
         var store = store(level);
 
         if (store != null) {
@@ -889,7 +931,8 @@ public final class ExternalFacadeCovers {
             var cover = new FacadeCover();
             cover.load(entry, registries);
 
-            if (cover.isPresent()) {
+            // A cover whose facade mod is gone rides along as saved, and is filed back when it lands.
+            if (cover.isPresent() || cover.isUnreadFacade()) {
                 into.put(BlockPos.of(entry.getLong("Pos")), cover);
             }
         }

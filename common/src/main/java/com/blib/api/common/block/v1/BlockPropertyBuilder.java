@@ -293,6 +293,10 @@ public class BlockPropertyBuilder {
         var baseProperties = blockBehaviourOption.map(BlockBehaviour.Properties::ofFullCopy)
             .unwrapOr(BlockBehaviour.Properties.of());
 
+        // Strength first: vanilla's strength(x) also sets the resistance to x, so applied last it overwrote any
+        // resistance
+        // set here (strength(4, 1200) gave 4).
+        strengthOption.ifSome(baseProperties::strength);
         explosionResistanceOption.ifSome(baseProperties::explosionResistance);
         forceSolidOnOption.ifSome($ -> baseProperties.forceSolidOn());
         forceSolidOffOption.ifSome($ -> baseProperties.forceSolidOff());
@@ -311,7 +315,6 @@ public class BlockPropertyBuilder {
         replaceableOption.ifSome($ -> baseProperties.replaceable());
         requiresCorrectToolForDropsOption.ifSome($ -> baseProperties.requiresCorrectToolForDrops());
         soundTypeOption.ifSome(baseProperties::sound);
-        strengthOption.ifSome(baseProperties::strength);
 
         return baseProperties;
     }

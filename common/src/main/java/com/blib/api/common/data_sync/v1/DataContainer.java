@@ -99,6 +99,19 @@ public class DataContainer implements NBTSerializable {
     }
 
     public void syncToClient(Entity entity, SyncType syncType) {
+        syncToClient(entity, syncType, null);
+    }
+
+    /**
+     * Sends the values to the players that can see the entity (and the entity itself, if a player), or only to
+     * {@code onlyTo} when given: a player who just started tracking it. Every send used to go to every player on the
+     * server, empty ones included, on each tracking start and each changed tick.
+     */
+    public void syncToClient(
+        Entity entity,
+        SyncType syncType,
+        @org.jetbrains.annotations.Nullable net.minecraft.server.level.ServerPlayer onlyTo
+    ) {
         if (entity.level().isClientSide) {
             return;
         }
@@ -125,15 +138,28 @@ public class DataContainer implements NBTSerializable {
             })
             .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
 
-        var rawDataSyncMap = new RawDataSyncMap(dataMap);
+        var payload = new S2CEntityDataSyncPayload(entity.getId(), new RawDataSyncMap(dataMap));
 
-        BLib.MOD.networking()
-            .sendToAllClients(
-                entity.level().getServer(),
-                new S2CEntityDataSyncPayload(entity.getId(), rawDataSyncMap)
-            );
+        // One newcomer: the changes still pending stay pending for everyone else watching.
+        if (onlyTo != null) {
+            if (!dataMap.isEmpty()) {
+                BLib.MOD.networking().sendToClient(onlyTo, payload);
+            }
+
+            return;
+        }
 
         dirtyKeys.clear();
+
+        if (dataMap.isEmpty()) {
+            return;
+        }
+
+        BLib.MOD.networking().sendToAllClientsTrackingEntity(entity, payload);
+
+        if (entity instanceof net.minecraft.server.level.ServerPlayer self) {
+            BLib.MOD.networking().sendToClient(self, payload);
+        }
     }
 
     public boolean isDirty() {

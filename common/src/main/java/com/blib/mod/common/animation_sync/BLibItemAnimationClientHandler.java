@@ -63,9 +63,9 @@ public final class BLibItemAnimationClientHandler {
 
         var loop = behavior == AzPlayBehaviors.LOOP;
 
-        // Drop the second copy. BLibItemAnimationSync sends to the holder's trackers and to the holder; on NeoForge the
-        // tracker send already includes self, so the holder gets every clip twice (on Fabric the explicit send is
-        // needed). A duplicate one-shot would replay, so dedupe by stack + track + clip within one game tick.
+        // Drop a second copy, should one arrive (two sends in one tick): a duplicate one-shot would replay, so dedupe
+        // by
+        // stack + track + clip within one game tick.
         var key = new DedupeKey(payload.entityId(), payload.offhand(), payload.trackName(), payload.animationName());
         var now = level.getGameTime();
         var last = RECENT.put(key, now);

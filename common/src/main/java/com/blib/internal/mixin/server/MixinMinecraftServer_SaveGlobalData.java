@@ -11,7 +11,11 @@ import com.blib.internal.common.event.BLibGlobalEvents;
 @Mixin(MinecraftServer.class)
 public abstract class MixinMinecraftServer_SaveGlobalData {
 
-    @Inject(at = @At("TAIL"), method = "saveEverything")
+    // saveAllChunks, not saveEverything: autosave, /save-all and pausing reach it through saveEverything, and the
+    // server stopping (/stop, Ctrl-C, closing a LAN world) calls it directly and never calls saveEverything. Hooked on
+    // saveEverything, nothing global (factions, hive banks, claims, contests) was saved on stop, losing up to five
+    // minutes of it.
+    @Inject(at = @At("TAIL"), method = "saveAllChunks")
     private void blib$onSaveEverything(boolean suppressLog, boolean flush, boolean forced, CallbackInfoReturnable<Boolean> cir) {
         var listeners = BLibGlobalEvents.SERVER_SAVE.listeners();
 

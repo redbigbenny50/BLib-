@@ -46,8 +46,15 @@ public abstract class MixinEntity_Events {
         }
     }
 
+    /**
+     * The entity this thread is removing through {@code remove}, so the {@code setRemoved} hook does not fire twice.
+     */
+    @org.spongepowered.asm.mixin.Unique
+    private static final ThreadLocal<Entity> BLIB$IN_REMOVE = new ThreadLocal<>();
+
     @Inject(at = @At("HEAD"), method = "remove")
     private void blib$onRemove(Entity.RemovalReason removalReason, CallbackInfo ci) {
+        BLIB$IN_REMOVE.set(Entity.class.cast(this));
         var listeners = BLibGlobalEvents.ENTITY_REMOVE.listeners();
 
         if (listeners.isEmpty()) {
@@ -57,6 +64,35 @@ public abstract class MixinEntity_Events {
         var self = Entity.class.cast(this);
 
         for (var listener : listeners) {
+            listener.invoke(self, removalReason);
+        }
+    }
+
+    @Inject(at = @At("RETURN"), method = "remove")
+    private void blib$afterRemove(Entity.RemovalReason removalReason, CallbackInfo ci) {
+        BLIB$IN_REMOVE.remove();
+    }
+
+    /**
+     * Chunk unloads and a mob changing dimension call {@code setRemoved} directly, never {@code remove}, so without
+     * this the remove event never saw them: factions kept counting unloaded members (queens, the empress) as loaded.
+     * Server side only, only the first removal, and not when reached from {@code remove} (already fired above).
+     */
+    @Inject(at = @At("HEAD"), method = "setRemoved")
+    private void blib$onSetRemoved(Entity.RemovalReason removalReason, CallbackInfo ci) {
+        if (
+            removalReason != Entity.RemovalReason.UNLOADED_TO_CHUNK && removalReason != Entity.RemovalReason.CHANGED_DIMENSION
+        ) {
+            return;
+        }
+
+        var self = Entity.class.cast(this);
+
+        if (self.getRemovalReason() != null || self.level().isClientSide() || BLIB$IN_REMOVE.get() == self) {
+            return;
+        }
+
+        for (var listener : BLibGlobalEvents.ENTITY_REMOVE.listeners()) {
             listener.invoke(self, removalReason);
         }
     }

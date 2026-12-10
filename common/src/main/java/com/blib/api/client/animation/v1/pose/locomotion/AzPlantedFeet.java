@@ -1442,7 +1442,7 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
 
         long debugParticleTick = Long.MIN_VALUE;
 
-        long debugLogTick = Long.MIN_VALUE;
+        long debugLogTick = Long.MIN_VALUE / 2;
 
         /** Whether the clip has this limb on the ground this frame (with {@link Builder#clipTimed}). */
         boolean clipStance = true;

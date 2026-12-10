@@ -31,9 +31,7 @@ import com.blib.api.common.mod.v1.BLibMod;
 import com.blib.api.common.pathfinding.v1.cache.TerrainCacheRegistry;
 import com.blib.api.common.reputation.v1.ReputationKey;
 import com.blib.api.common.server.v1.ServerScheduler;
-import com.blib.internal.client.faction.ClientFactionCache;
 import com.blib.internal.client.render.armor.compat.ShoulderSurfingCompat;
-import com.blib.internal.client.territory.ClientTerritoryCache;
 import com.blib.internal.client.territory.compat.XaeroWorldMapCompat;
 import com.blib.internal.common.diagnostics.BLibDiagnosticSwitches;
 import com.blib.internal.common.entityreference.BLibEntityReferenceManager;
@@ -197,6 +195,8 @@ public class BLib {
         BLib.MOD.events().onServerStopped().register(server -> {
             ClaimAwarenessTracker.clear();
             ServerScheduler.clear();
+            com.blib.internal.common.perf.BLibPerfProfiler.onServerStopped();
+            com.blib.internal.common.goap.BLibGoapErrors.clear();
             FACTION_METADATA_SENT.clear();
         });
         // A player logging out leaves their claim HUD state behind; drop it so a relog resends settings and notices.
@@ -211,18 +211,10 @@ public class BLib {
         });
         // Release every world's terrain caches; see TerrainCacheRegistry.clear() for why this is safe.
         BLib.MOD.events().onServerStopped().register(server -> TerrainCacheRegistry.clear());
-        // These two caches are client classes. On a dedicated server touching them throws out of the server-stopped
-        // event and the server hangs on stop, so they are cleared only for a singleplayer or LAN world's own server.
-        BLib.MOD.events().onServerStopped().register(server -> {
-            if (!server.isDedicatedServer()) {
-                ClientTerritoryCache.INSTANCE.clear();
-            }
-        });
-        BLib.MOD.events().onServerStopped().register(server -> {
-            if (!server.isDedicatedServer()) {
-                ClientFactionCache.INSTANCE.clear();
-            }
-        });
+        // The client territory and faction caches are cleared by the claim HUD on disconnect, on the client thread.
+        // They
+        // used to be cleared here too, from the integrated server's thread while the client thread was still reading
+        // them.
 
         BLib.MOD.events()
             .onServerStarted()
@@ -262,7 +254,8 @@ public class BLib {
             var claimants = BLibTerritoryManager.INSTANCE.getClaimants(level, pos);
 
             if (!claimants.isEmpty()) {
-                for (var player : level.getServer().getPlayerList().getPlayers()) {
+                // Players in this dimension only: a claim elsewhere is not on their map.
+                for (var player : ((net.minecraft.server.level.ServerLevel) level).players()) {
                     if (player.connection != null) {
                         var payload = BLibTerritoryManager.INSTANCE.buildSyncPayloadForPlayer(level, pos, player);
 
@@ -285,7 +278,8 @@ public class BLib {
         BLib.MOD.events()
             .onChunkClaimAdded()
             .register((level, pos, claimant) -> {
-                for (var player : level.getServer().getPlayerList().getPlayers()) {
+                // Players in this dimension only: a claim elsewhere is not on their map.
+                for (var player : ((net.minecraft.server.level.ServerLevel) level).players()) {
                     var payload = BLibTerritoryManager.INSTANCE.buildSyncPayloadForPlayer(level, pos, player);
                     BLib.MOD.networking().sendToClient(player, payload);
                 }
@@ -294,7 +288,8 @@ public class BLib {
         BLib.MOD.events()
             .onChunkClaimRemoved()
             .register((level, pos, claimant) -> {
-                for (var player : level.getServer().getPlayerList().getPlayers()) {
+                // Players in this dimension only: a claim elsewhere is not on their map.
+                for (var player : ((net.minecraft.server.level.ServerLevel) level).players()) {
                     var payload = BLibTerritoryManager.INSTANCE.buildSyncPayloadForPlayer(level, pos, player);
                     BLib.MOD.networking().sendToClient(player, payload);
                 }
@@ -349,7 +344,10 @@ public class BLib {
                         new TickTask(
                             player.server.getTickCount() + 20,
                             () -> {
-                                if (player.connection != null) {
+                                // connection is never cleared, so also check the player is still online: one who
+                                // left within the second would otherwise be marked as sent after their logout cleared
+                                // the mark, and never get faction names again until the server restarts.
+                                if (player.connection != null && !player.hasDisconnected()) {
                                     // Every faction's metadata once per login; respawns and portal trips reuse what the
                                     // client already holds, and later changes are pushed to everyone as they happen.
                                     if (FACTION_METADATA_SENT.add(player.getUUID())) {
@@ -400,6 +398,16 @@ public class BLib {
             .register((entity, reason) -> {
                 if (entity.level().isClientSide) {
                     return;
+                }
+
+                // A GOAP actor discarded or changing dimension: its running actions' onFinish cleanup (reservations,
+                // claimed eggs, carried flags) runs now, as it does on death. Not on a chunk unload: the mob is saved
+                // and replans when it loads, and some cleanups set blocks, which must not run while a chunk unloads.
+                if (
+                    (reason == Entity.RemovalReason.DISCARDED || reason == Entity.RemovalReason.CHANGED_DIMENSION)
+                        && entity instanceof com.blib.internal.common.goap.GoapAgentHolder holder
+                ) {
+                    holder.blib$finishPlansOnLeave();
                 }
 
                 switch (reason) {
@@ -570,7 +578,12 @@ public class BLib {
 
     private static void syncDataForTrackedEntity(Entity trackedEntity, Player player) {
         if (trackedEntity instanceof LivingEntity livingEntity) {
-            ((DataUser) livingEntity).getDataContainer().syncToClient(livingEntity, DataContainer.SyncType.ALL);
+            ((DataUser) livingEntity).getDataContainer()
+                .syncToClient(
+                    livingEntity,
+                    DataContainer.SyncType.ALL,
+                    player instanceof net.minecraft.server.level.ServerPlayer serverPlayer ? serverPlayer : null
+                );
         }
 
         // Blood already on its weapon.

@@ -28,7 +28,9 @@ final class PathNavigationPlanningComponent {
     private final PathNavigationStateComponent state;
 
     /** When this navigator last re-planned because it was stuck. */
-    private int lastStuckReplanTick = Integer.MIN_VALUE;
+    // Half of Integer.MIN_VALUE: "never" must stay far in the past when subtracted from a tick count.
+    // Integer.MIN_VALUE itself overflows to a negative number there, so a stuck mob would never re-plan.
+    private int lastStuckReplanTick = Integer.MIN_VALUE / 2;
 
     /**
      * Minimum ticks between stuck-triggered replans: half a second. Long enough that a wedged mob is not charging the

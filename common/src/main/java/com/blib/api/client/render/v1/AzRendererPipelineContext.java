@@ -269,7 +269,19 @@ public abstract class AzRendererPipelineContext<K, T> {
         this.skipFlatCubes = skipFlatCubes;
     }
 
+    /** The model-reload generation the texture sizes were read under. */
+    private static int textureSizesGeneration = Integer.MIN_VALUE;
+
     public IntIntPair computeTextureSize(ResourceLocation texture) {
+        // Re-read after every resource reload (the baked models' generation moves with it): a pack can change a
+        // texture's resolution, and the old size stretched UVs until a restart.
+        var generation = com.blib.internal.client.model.AzBakedModelCache.getInstance().generation();
+
+        if (generation != textureSizesGeneration) {
+            TEXTURE_DIMENSIONS_CACHE.clear();
+            textureSizesGeneration = generation;
+        }
+
         return TEXTURE_DIMENSIONS_CACHE.computeIfAbsent(texture, RenderUtil::getTextureDimensions);
     }
 }

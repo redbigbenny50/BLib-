@@ -326,8 +326,11 @@ public class BLibFabricModContainer {
                 var registry = holder.getBackingRegistry();
 
                 if (object instanceof PoiType poiType) {
-                    // Fabric wants PoiType registrations to go through its PointOfInterestHelper.
+                    // Fabric wants PoiType registrations to go through its PointOfInterestHelper, which registers it
+                    // itself; registering again below put a second entry under the same id. The holder finds the
+                    // helper's entry by its key.
                     registerPoiType(resourceLocation, poiType);
+                    return;
                 }
 
                 Registry.registerForHolder(registry, resourceLocation, object);

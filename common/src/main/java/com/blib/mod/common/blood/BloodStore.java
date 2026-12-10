@@ -54,15 +54,20 @@ public final class BloodStore extends SavedData {
     private static final long RAIN_TICKS = 1400L;
 
     /**
-     * Read back through the game's own "command storage" fixer type, which does nothing to a file written by the same
-     * game version. A null type here is only safe on NeoForge; plain Minecraft (and so Fabric, unless Fabric API steps
-     * in) fails to read the file back at all with one.
+     * No data fixer type (null). Both loaders handle a null type: NeoForge does, and Fabric API's SavedData hook does,
+     * which this mod requires. A vanilla fixer type would be wrong for a mod's own file.
      */
     private static final SavedData.Factory<BloodStore> FACTORY = new SavedData.Factory<>(
         BloodStore::new,
         BloodStore::load,
-        net.minecraft.util.datafix.DataFixTypes.SAVED_DATA_COMMAND_STORAGE
+        null
     );
+
+    /** Which weapon of a holder: its item, and whether it is held in the off hand (a dual-wield dagger). */
+    public record WeaponKey(
+        ResourceLocation item,
+        boolean offHand
+    ) {}
 
     /** Blood on one holder's weapon. */
     public static final class WeaponBlood {
@@ -96,7 +101,7 @@ public final class BloodStore extends SavedData {
 
     private final Long2ObjectOpenHashMap<ArrayList<BloodRecord>> byChunk = new Long2ObjectOpenHashMap<>();
 
-    private final Map<UUID, Map<ResourceLocation, WeaponBlood>> weapons = new HashMap<>();
+    private final Map<UUID, Map<WeaponKey, WeaponBlood>> weapons = new HashMap<>();
 
     final Int2ObjectOpenHashMap<Wound> wounds = new Int2ObjectOpenHashMap<>();
 
@@ -127,6 +132,30 @@ public final class BloodStore extends SavedData {
         return nextId++;
     }
 
+    /** Removes one kept trail drop (not a hit) from any chunk. Only reached when the store is full, so rarely. */
+    private boolean evictOneDrop() {
+        var iterator = byChunk.values().iterator();
+
+        while (iterator.hasNext()) {
+            var records = iterator.next();
+
+            for (int i = 0; i < records.size(); i++) {
+                if (records.get(i).kind() != BloodRecord.KIND_HIT) {
+                    records.remove(i);
+                    total--;
+
+                    if (records.isEmpty()) {
+                        iterator.remove();
+                    }
+
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     public void add(BloodRecord record) {
         var key = ChunkPos.asLong(SectionPos.blockToSectionCoord(record.x()), SectionPos.blockToSectionCoord(record.z()));
         var list = byChunk.get(key);
@@ -140,8 +169,9 @@ public final class BloodStore extends SavedData {
             list.remove(0);
             total--;
         } else if (total >= MAX_TOTAL) {
-            // Full: the trail drops give way first, and a hit takes the place of this chunk's oldest record.
-            if (record.kind() != BloodRecord.KIND_HIT || list.isEmpty()) {
+            // Full: a trail drop is not kept, and a hit takes the place of a trail drop anywhere (or, failing that, of
+            // this chunk's oldest record), so the trail drops give way first.
+            if (record.kind() != BloodRecord.KIND_HIT || (!evictOneDrop() && list.isEmpty())) {
                 if (list.isEmpty()) {
                     byChunk.remove(key);
                 }
@@ -149,8 +179,15 @@ public final class BloodStore extends SavedData {
                 return;
             }
 
-            list.remove(0);
-            total--;
+            if (total >= MAX_TOTAL) {
+                list.remove(0);
+                total--;
+            }
+        }
+
+        // Evicting a drop can empty and unlist this very chunk; list it again.
+        if (byChunk.get(key) != list) {
+            byChunk.put(key, list);
         }
 
         list.add(record);
@@ -286,18 +323,21 @@ public final class BloodStore extends SavedData {
         return !weapons.isEmpty();
     }
 
-    /** The blood on this holder's weapons by item id, or null. Kept in the overworld's store for every dimension. */
-    public @Nullable Map<ResourceLocation, WeaponBlood> weapons(UUID holder) {
+    /**
+     * The blood on this holder's weapons by item and hand, or null. Kept in the overworld's store for every dimension.
+     */
+    public @Nullable Map<WeaponKey, WeaponBlood> weapons(UUID holder) {
         return weapons.get(holder);
     }
 
-    WeaponBlood weapon(UUID holder, ResourceLocation item, ResourceLocation type) {
+    WeaponBlood weapon(UUID holder, ResourceLocation item, boolean offHand, ResourceLocation type) {
         var perItem = weapons.computeIfAbsent(holder, id -> new HashMap<>(2));
-        var blood = perItem.get(item);
+        var key = new WeaponKey(item, offHand);
+        var blood = perItem.get(key);
 
         if (blood == null || !blood.type.equals(type)) {
             blood = new WeaponBlood(type);
-            perItem.put(item, blood);
+            perItem.put(key, blood);
         }
 
         setDirty();
@@ -384,7 +424,8 @@ public final class BloodStore extends SavedData {
                 continue;
             }
 
-            var blood = store.weapon(entry.getUUID("holder"), item, type);
+            // Absent on older saves: main hand.
+            var blood = store.weapon(entry.getUUID("holder"), item, entry.getBoolean("offHand"), type);
             blood.coverage = entry.getFloat("coverage");
             blood.born = entry.getLong("born");
         }
@@ -449,7 +490,8 @@ public final class BloodStore extends SavedData {
             for (var item : holder.getValue().entrySet()) {
                 var entry = new CompoundTag();
                 entry.putUUID("holder", holder.getKey());
-                entry.putString("item", item.getKey().toString());
+                entry.putString("item", item.getKey().item().toString());
+                entry.putBoolean("offHand", item.getKey().offHand());
                 entry.putString("type", item.getValue().type.toString());
                 entry.putFloat("coverage", item.getValue().coverage);
                 entry.putLong("born", item.getValue().born);

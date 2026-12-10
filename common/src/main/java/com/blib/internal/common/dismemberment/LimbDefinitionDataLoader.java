@@ -129,6 +129,14 @@ public final class LimbDefinitionDataLoader extends SimplePreparableReloadListen
             }
         }
         LimbDefinitionRegistry.replaceTier2(next, parents, resolvedTemplates, templateParents);
+        version++;
+    }
+
+    /** Counts reloads, so the players' copies are resent after a data pack reload (LimbHitboxSettingsSync). */
+    private static volatile int version;
+
+    public static int version() {
+        return version;
     }
 
     private static File parseFile(ResourceLocation fileId, ResourceLocation fileLocation, Resource resource) {

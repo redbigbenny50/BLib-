@@ -19,6 +19,17 @@ import com.blib.internal.client.posteffect.BLibHeldItemRenderState;
 @Mixin(ItemInHandLayer.class)
 public abstract class MixinItemInHandLayer_HeldItemFlag {
 
+    /**
+     * One bit per nested render call: whether HEAD flushed and pushed, so RETURN undoes exactly that. Render thread
+     * only. The flushes cost two full batch flushes per mob holding an item, so they only happen while an effect that
+     * reads the flag is showing.
+     */
+    @org.spongepowered.asm.mixin.Unique
+    private static long blib$pushedBits;
+
+    @org.spongepowered.asm.mixin.Unique
+    private static int blib$depth;
+
     @Inject(method = "render", at = @At("HEAD"))
     private void blib$pushHeldItemFlag(
         PoseStack poseStack,
@@ -33,6 +44,15 @@ public abstract class MixinItemInHandLayer_HeldItemFlag {
         float headPitch,
         CallbackInfo ci
     ) {
+        var push = com.blib.internal.client.posteffect.BLibPostEffectPipeline.anyEffectActive();
+        var bit = 1L << Math.min(blib$depth, 63);
+        blib$pushedBits = push ? blib$pushedBits | bit : blib$pushedBits & ~bit;
+        blib$depth++;
+
+        if (!push) {
+            return;
+        }
+
         if (buffer instanceof MultiBufferSource.BufferSource bufferSource) {
             bufferSource.endBatch();
         }
@@ -54,6 +74,16 @@ public abstract class MixinItemInHandLayer_HeldItemFlag {
         float headPitch,
         CallbackInfo ci
     ) {
+        if (blib$depth == 0) {
+            return;
+        }
+
+        blib$depth--;
+
+        if ((blib$pushedBits & 1L << Math.min(blib$depth, 63)) == 0L) {
+            return;
+        }
+
         if (buffer instanceof MultiBufferSource.BufferSource bufferSource) {
             bufferSource.endBatch();
         }

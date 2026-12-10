@@ -1,6 +1,5 @@
 package com.blib.mod.common.animation_sync;
 
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 
@@ -58,10 +57,7 @@ public final class BLibItemAnimationSync {
             behavior.name()
         );
 
+        // Tracking-and-self on both loaders already includes the holder; a second send doubled every packet to them.
         BLib.MOD.networking().sendToAllClientsTrackingEntity(holder, payload);
-
-        if (holder instanceof ServerPlayer serverPlayer) {
-            BLib.MOD.networking().sendToClient(serverPlayer, payload);
-        }
     }
 }

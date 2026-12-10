@@ -1378,12 +1378,6 @@ public final class SurfaceClimbController {
     }
 
     /**
-     * Lets go of the surface (or does nothing if not holding one) - the hook for knockback, capture, or anything else
-     * that should make a climber fall.
-     *
-     * @param mob the climbing mob
-     */
-    /**
      * The no-gravity flag to save for this mob. Climbing turns gravity off while it holds a wall and the hold is not
      * saved, so saving the live flag left a mob that relogged mid-climb floating for good. A held mob saves the flag it
      * had before it took hold.
@@ -1403,6 +1397,12 @@ public final class SurfaceClimbController {
         return mob.isNoGravity();
     }
 
+    /**
+     * Lets go of the surface (or does nothing if not holding one) - the hook for knockback, capture, or anything else
+     * that should make a climber fall.
+     *
+     * @param mob the climbing mob
+     */
     public static void detach(Mob mob) {
         if (mob instanceof PathSurfaceClimber climber) {
             var state = climber.blib$getSurfaceClimbState();

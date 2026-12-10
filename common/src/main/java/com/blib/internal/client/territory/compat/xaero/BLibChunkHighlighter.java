@@ -14,7 +14,6 @@ import xaero.map.highlight.HighlighterRegistry;
 
 import java.awt.Color;
 import java.io.IOException;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,7 +30,7 @@ public class BLibChunkHighlighter extends ChunkHighlighter {
 
     private static final int CONTESTED_COLOR = packColor(0xFF0000);
 
-    private static final Map<ResourceLocation, Optional<int[]>> OVERLAY_TEXTURE_CACHE = new HashMap<>();
+    private static final Map<ResourceLocation, Optional<int[]>> OVERLAY_TEXTURE_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
 
     public BLibChunkHighlighter() {
         super(true);

@@ -131,7 +131,7 @@ public final class WeaponBlood {
      *
      * @param born the game time of the last hit that bloodied it
      */
-    static void onSync(int holder, ResourceLocation itemId, BloodType type, float coverage, long born, long now) {
+    static void onSync(int holder, ResourceLocation itemId, boolean offHand, BloodType type, float coverage, long born, long now) {
         var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(itemId).orElse(null);
         var until = born + BloodConfig.weaponSeconds * 20L;
 
@@ -140,11 +140,12 @@ public final class WeaponBlood {
         }
 
         var perItem = HOLDERS.computeIfAbsent(holder, id -> new HashMap<>());
-        var bloody = perItem.get(item);
+        var key = key(offHand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND, item);
+        var bloody = perItem.get(key);
 
         if (bloody == null || bloody.type != type) {
             bloody = new Bloody(type);
-            perItem.put(item, bloody);
+            perItem.put(key, bloody);
         }
 
         if (coverage >= bloody.coverage) {

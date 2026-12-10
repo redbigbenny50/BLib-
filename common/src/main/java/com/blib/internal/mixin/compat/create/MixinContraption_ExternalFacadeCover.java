@@ -90,6 +90,11 @@ public abstract class MixinContraption_ExternalFacadeCover implements ExternalFa
                 continue;
             }
 
+            if (cover.isUnreadFacade()) {
+                ExternalFacadeCovers.placeAfterMove(level, landed, cover);
+                continue;
+            }
+
             var facade = blib$apply(transform, cover.getFacade());
             ExternalFacadeCovers.placeAfterMove(level, landed, ExternalFacadeCovers.turned(cover, facade));
         }

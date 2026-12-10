@@ -37,27 +37,39 @@ public class BLibInventory {
         public <T> Result<BLibInventory, T> decode(CodecSchema<T> codecSchema, T input) {
             return codecSchema.getList(input).andThen(consumer -> {
                 var listBuilder = new ArrayList<ItemStack>();
+                var unread = new ArrayList<Object>();
 
-                // An item whose mod was removed cannot be read. It is left out and the rest of the inventory is
-                // kept, so one unreadable item never fails the whole inventory.
+                // An item whose mod was removed cannot be read. It is set aside as saved and the rest of the inventory
+                // is kept, so one unreadable item never fails the whole inventory; it is written back unchanged.
                 consumer.accept(element -> {
                     var result = BLibCodecs.ITEM_STACK.decode(codecSchema, element);
                     if (result.isOk()) {
                         listBuilder.add(result.unwrap());
+                    } else {
+                        unread.add(element);
                     }
                 });
 
-                return Result.ok(BLibInventory.fromItemStacks(listBuilder.toArray(ItemStack[]::new)));
+                var inventory = BLibInventory.fromItemStacks(listBuilder.toArray(ItemStack[]::new));
+                inventory.unreadEntries.addAll(unread);
+                inventory.unreadSchema = unread.isEmpty() ? null : codecSchema;
+                return Result.ok(inventory);
             });
         }
 
         @Override
+        @SuppressWarnings("unchecked")
         public <T> T encode(CodecSchema<T> codecSchema, BLibInventory value) {
-            return codecSchema.createList(
-                Arrays.stream(value.getSerializedItemStacks())
-                    .filter(Predicate.not(ItemStack::isEmpty))
-                    .map(stack -> BLibCodecs.ITEM_STACK.encode(codecSchema, stack))
-            );
+            var items = Arrays.stream(value.getSerializedItemStacks())
+                .filter(Predicate.not(ItemStack::isEmpty))
+                .map(stack -> BLibCodecs.ITEM_STACK.encode(codecSchema, stack));
+
+            // Unreadable items are only written back in the format they were read in.
+            if (!value.unreadEntries.isEmpty() && codecSchema.equals(value.unreadSchema)) {
+                items = java.util.stream.Stream.concat(items, value.unreadEntries.stream().map(entry -> (T) entry));
+            }
+
+            return codecSchema.createList(items);
         }
     };
 
@@ -73,6 +85,27 @@ public class BLibInventory {
     }
 
     private final Entry[] entries;
+
+    /**
+     * Saved items that could not be read (their mod was removed), kept as saved so they are written back unchanged and
+     * come back if the mod does. Never shown, counted or dropped. See {@link #keepUnreadFrom}.
+     */
+    private final java.util.List<Object> unreadEntries = new ArrayList<>();
+
+    private @org.jetbrains.annotations.Nullable Object unreadSchema;
+
+    /**
+     * Takes over the unreadable items of an inventory just decoded with {@link #CODEC}. For an owner that copies the
+     * decoded contents into its own inventory instead of keeping the decoded one, so those items are not lost.
+     */
+    public void keepUnreadFrom(BLibInventory loaded) {
+        if (loaded == this) {
+            return;
+        }
+        unreadEntries.clear();
+        unreadEntries.addAll(loaded.unreadEntries);
+        unreadSchema = loaded.unreadSchema;
+    }
 
     private final SequencedSet<Entry> emptyEntries;
 
@@ -152,7 +185,8 @@ public class BLibInventory {
             }
         }
 
-        var emptyEntries = Set.copyOf(this.emptyEntries);
+        // A list in the set's own order: Set.copyOf's order changes from one run to the next, which scattered items.
+        var emptyEntries = java.util.List.copyOf(this.emptyEntries);
 
         // Insert into empty slots
         for (var entry : emptyEntries) {
@@ -351,6 +385,22 @@ public class BLibInventory {
      * The live stack in a slot, not a copy, because container menus edit stacks in place. After changing it, call
      * {@link #setItemStack(int, ItemStack)} for the slot so the item index is rebuilt.
      */
+    /**
+     * Puts a whole stack in the first empty slot by index, never merging it into another: for restoring a saved
+     * inventory, where {@link #addItemStack} would merge split stacks and put items in a different order each load.
+     * {@return false} when there is no empty slot.
+     */
+    public boolean placeInFirstEmptySlot(ItemStack stack) {
+        for (var slot = 0; slot < getSize(); slot++) {
+            if (isSlotEmpty(slot)) {
+                setItemStack(slot, stack);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public ItemStack getItemStack(int slotIndex) {
         return getEntryInSlot(slotIndex).itemStack;
     }

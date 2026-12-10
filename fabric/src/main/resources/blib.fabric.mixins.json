@@ -7,7 +7,9 @@
   "mixins": [
     "MixinEndermanLeaveBlockGoal",
     "MixinEndermanTakeBlockGoal",
-    "MixinFabricDataGenHelper_InjectNeoForgeResourceConditions"
+    "MixinFabricDataGenHelper_InjectNeoForgeResourceConditions",
+    "MixinGameRules_ClaimGriefing",
+    "MixinServerLevel_GriefContext"
   ],
   "client": [
     "MixinHumanoidArmorLayer"

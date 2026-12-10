@@ -153,7 +153,9 @@ public class BLibNeoForgeClientRegistryServiceImpl implements BLibClientRegistry
     /* package-private */ void initialize(BLibClientMod mod, IEventBus eventBus) {
         var modContainer = getModContainer(mod);
 
-        eventBus.<FMLClientSetupEvent>addListener(event -> {
+        // enqueueWork: NeoForge runs client setup for every mod at once on worker threads, and these write shared plain
+        // maps (renderer registries, head data). On the main thread no entry can be lost, as on Fabric.
+        eventBus.<FMLClientSetupEvent>addListener(event -> event.enqueueWork(() -> {
             modContainer
                 .getArmorRendererPairs()
                 .forEach(pair -> registerArmorRendererImmediately(mod, pair.v1(), pair.v2()));
@@ -165,7 +167,7 @@ public class BLibNeoForgeClientRegistryServiceImpl implements BLibClientRegistry
             modContainer
                 .getBlockRenderLayerPairs()
                 .forEach(pair -> ItemBlockRenderTypes.setRenderLayer(pair.v1().get(), pair.v2()));
-        });
+        }));
 
         eventBus.<RegisterColorHandlersEvent.Item>addListener(
             event -> modContainer
@@ -231,9 +233,11 @@ public class BLibNeoForgeClientRegistryServiceImpl implements BLibClientRegistry
         });
 
         eventBus.<FMLClientSetupEvent>addListener(
-            event -> modContainer.onClientSetup()
-                .getListeners()
-                .forEach(BLibClientSetupEvent::invoke)
+            event -> event.enqueueWork(
+                () -> modContainer.onClientSetup()
+                    .getListeners()
+                    .forEach(BLibClientSetupEvent::invoke)
+            )
         );
 
         NeoForge.EVENT_BUS.<ClientTickEvent.Post>addListener(

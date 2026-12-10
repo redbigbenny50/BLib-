@@ -131,8 +131,11 @@ public final class NeoForgeFacadeCoveredBakedModel extends FacadeCoveredBakedMod
             return RenderType.cutout();
         }
 
-        var layers = FacadeBakedModel.disguiseModel(disguise).getRenderTypes(disguise, RandomSource.create(42L), ModelData.EMPTY).asList();
+        // The same per-disguise answer as the facade's own (one cached lookup, see FacadeModels.DISGUISE_LAYERS).
+        return com.blib.internal.client.facade.FacadeModels.DISGUISE_LAYERS.computeIfAbsent(disguise, state -> {
+            var layers = FacadeBakedModel.disguiseModel(state).getRenderTypes(state, RandomSource.create(42L), ModelData.EMPTY).asList();
 
-        return layers.isEmpty() ? RenderType.solid() : layers.get(0);
+            return layers.isEmpty() ? RenderType.solid() : layers.get(0);
+        });
     }
 }

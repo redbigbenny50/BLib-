@@ -145,7 +145,7 @@ public class ExplosionProcessor {
 
                 var pos = cursor.next();
 
-                if (samplerPredicate.test(explosion, pos)) {
+                if (cursor.owns(pos) && samplerPredicate.test(explosion, pos)) {
                     sampledBlocks.add(pos);
                     count++;
                 }

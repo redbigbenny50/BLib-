@@ -73,7 +73,13 @@ public class EntityTransitionUtil {
         }
 
         migrateEntityData(oldEntity, newEntity, blacklistedKeys);
-        level.addFreshEntity(newEntity);
+
+        // The old body only goes once the new one is really in the world. A spawn refused (the new type's mod is not
+        // loaded, an event cancelled it) used to discard the old one anyway and report success, deleting the mob.
+        if (!level.addFreshEntity(newEntity)) {
+            return EntityTransitionResult.EntityCreation.INSTANCE;
+        }
+
         oldEntity.discard();
 
         return new EntityTransitionResult.Success<>(newEntity);
@@ -85,10 +91,13 @@ public class EntityTransitionUtil {
 
     public static void migrateEntityData(Entity oldEntity, Entity newEntity, Set<String> blacklistedKeys) {
         var oldEntityData = new CompoundTag();
-        oldEntity.save(oldEntityData);
+        // saveWithoutId, not save: save writes nothing at all for an entity riding something, so a mob that grew or
+        // changed strain in a boat or on a seat lost its strain, hive, genes and name.
+        oldEntity.saveWithoutId(oldEntityData);
 
-        // Drop the keys that must not carry over.
+        // Drop the keys that must not carry over. Passengers stay with their vehicle, not the new form's data.
         blacklistedKeys.forEach(oldEntityData::remove);
+        oldEntityData.remove("Passengers");
 
         newEntity.load(oldEntityData);
 

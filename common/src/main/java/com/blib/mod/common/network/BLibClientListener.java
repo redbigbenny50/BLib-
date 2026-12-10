@@ -93,10 +93,12 @@ public final class BLibClientListener {
                     .stream()
                     .map(pose -> new LimbPoseOption(pose.id(), pose.weight()))
                     .toList();
+                // The limb's own registered spawn spot, not the default: in single player this registry is the one the
+                // server uses, and the default put every severed limb at mid-body.
                 var def = new LimbDefinition(
                     entry.limbId(),
                     new LimbCategory(entry.categoryId()),
-                    SpawnFunctionRegistry.DEFAULT_PROVIDER,
+                    SpawnFunctionRegistry.get(entry.limbId()),
                     entry.fatal(),
                     poses
                 );
@@ -119,7 +121,7 @@ public final class BLibClientListener {
                 var def = new LimbDefinition(
                     entry.limbId(),
                     new LimbCategory(entry.categoryId()),
-                    SpawnFunctionRegistry.DEFAULT_PROVIDER,
+                    SpawnFunctionRegistry.get(entry.limbId()),
                     entry.fatal(),
                     poses
                 );

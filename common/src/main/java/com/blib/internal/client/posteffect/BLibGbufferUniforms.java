@@ -52,6 +52,16 @@ public final class BLibGbufferUniforms {
             return;
         }
 
+        // Nothing reads the aux attachments while no effect is on (a predator mask off), so writes to them are masked
+        // once and every shader bind skips the blend, mask and uniform calls until an effect turns on.
+        if (!BLibPostEffectPipeline.anyEffectActive()) {
+            if (lastAuxWritesEnabled) {
+                forceAuxWritesOffForFrame();
+            }
+
+            return;
+        }
+
         toggleAuxColorMask(shaderName);
         applyHeldItemUniform(programId);
         applyBackgroundEntityUniform(programId, shaderName);
@@ -173,8 +183,10 @@ public final class BLibGbufferUniforms {
      * mask byte at screen centre. Stalls with {@code glReadPixels} per bind; look for the first value other than
      * 255/223/128/64/16/0.
      */
+    private static final boolean MASK_WRITER_TRACE = Boolean.getBoolean("blib.postEffect.maskWriterTrace");
+
     private static void traceMaskWriter(String shaderName) {
-        if (!Boolean.getBoolean("blib.postEffect.maskWriterTrace")) {
+        if (!MASK_WRITER_TRACE) {
             return;
         }
 
@@ -351,6 +363,38 @@ public final class BLibGbufferUniforms {
         lastAuxWritesEnabled = patched;
     }
 
+    /** Whether the driver has program-addressed uniforms (GL 4.1, or the extension on older GL). */
+    private static Boolean programUniforms;
+
+    /**
+     * Writes an int uniform into a program by id. glProgramUniform is GL 4.1, and Minecraft only needs 3.2: on a driver
+     * without it the call threw on the first entity or terrain draw. There the program is bound for the write and the
+     * previous binding put back.
+     */
+    private static void setProgramInt(int programId, int location, int value) {
+        if (programUniforms == null) {
+            var caps = org.lwjgl.opengl.GL.getCapabilities();
+            programUniforms = caps.OpenGL41 || caps.GL_ARB_separate_shader_objects;
+        }
+
+        if (programUniforms) {
+            GL41.glProgramUniform1i(programId, location, value);
+            return;
+        }
+
+        var previous = org.lwjgl.opengl.GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+
+        if (previous != programId) {
+            GL20.glUseProgram(programId);
+        }
+
+        GL20.glUniform1i(location, value);
+
+        if (previous != programId) {
+            GL20.glUseProgram(previous);
+        }
+    }
+
     private static void applyHeldItemUniform(int programId) {
         var loc = HELD_ITEM_LOC_CACHE.computeIfAbsent(
             programId,
@@ -361,7 +405,7 @@ public final class BLibGbufferUniforms {
             return;
         }
 
-        GL41.glProgramUniform1i(programId, loc, BLibHeldItemRenderState.isActive() ? 1 : 0);
+        setProgramInt(programId, loc, BLibHeldItemRenderState.isActive() ? 1 : 0);
     }
 
     private static void applyBackgroundEntityUniform(int programId, String shaderName) {
@@ -374,7 +418,7 @@ public final class BLibGbufferUniforms {
             return;
         }
 
-        GL41.glProgramUniform1i(programId, loc, isBackgroundEntity() ? 1 : 0);
+        setProgramInt(programId, loc, isBackgroundEntity() ? 1 : 0);
     }
 
     /**
@@ -400,7 +444,7 @@ public final class BLibGbufferUniforms {
             return;
         }
 
-        GL41.glProgramUniform1i(programId, loc, BLibMaterialIdRenderState.current());
+        setProgramInt(programId, loc, BLibMaterialIdRenderState.current());
     }
 
     private static void applyBackgroundEntity2Uniform(int programId, String shaderName) {
@@ -413,6 +457,6 @@ public final class BLibGbufferUniforms {
             return;
         }
 
-        GL41.glProgramUniform1i(programId, loc, BLibBackgroundEntityRenderState.isActiveB() ? 1 : 0);
+        setProgramInt(programId, loc, BLibBackgroundEntityRenderState.isActiveB() ? 1 : 0);
     }
 }

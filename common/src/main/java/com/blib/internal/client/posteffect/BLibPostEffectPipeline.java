@@ -157,6 +157,25 @@ public final class BLibPostEffectPipeline {
         throw new UnsupportedOperationException();
     }
 
+    /**
+     * {@return whether any registered post effect is showing} The gate for per-frame work that only feeds an effect
+     * (the depth copy, the Sodium mask fixup, the held-item flag flushes): without it every BLib install paid for them
+     * every frame, with no effect on screen or none registered at all. The Iris classification pass counts as showing.
+     */
+    public static boolean anyEffectActive() {
+        if (BLibIrisClassificationPass.isInsidePass()) {
+            return true;
+        }
+
+        for (var effect : BLibPostEffectRegistry.ALL) {
+            if (effect.isActive()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static void run(DeltaTracker deltaTracker) {
         // Whatever happens below, the level-pass aux-write window closes here: the rest of the frame is UI rendering
         // and its aux outputs must be discarded. See BLibMainTargetMRT.setLevelPassActive.

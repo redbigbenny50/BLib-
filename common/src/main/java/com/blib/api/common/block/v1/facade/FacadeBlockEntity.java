@@ -36,6 +36,9 @@ public class FacadeBlockEntity extends BlockEntity {
 
     private static final String RETURN_ITEM_KEY = "DisguiseItem";
 
+    /** An unreadable return item kept while a newer look's item sits in {@link #RETURN_ITEM_KEY}. */
+    private static final String UNREAD_RETURN_ITEM_KEY = "UnreadDisguiseItem";
+
     private @Nullable BlockState disguise;
 
     private ItemStack returnItem = ItemStack.EMPTY;
@@ -63,6 +66,10 @@ public class FacadeBlockEntity extends BlockEntity {
         this.disguise = disguise;
         this.returnItem = returnItem.copy();
         this.disguiseFacing = facingOf(getBlockState());
+        // A new look replaces a kept unreadable one. A kept unreadable item stays kept, and comes back once this
+        // look's item has been handed back and the mod is installed again.
+        this.unreadDisguise = null;
+        this.unreadDisguiseFacing = null;
         markUpdated();
     }
 
@@ -118,7 +125,44 @@ public class FacadeBlockEntity extends BlockEntity {
      * copy, so the template's own data is never touched.
      */
     public static CompoundTag turnSaved(CompoundTag tag, Mirror mirror, Rotation rotation) {
-        // A look saved with its facade's facing turns itself as it loads (followFacing); only older saves need this.
+        return turnSaved(tag, mirror, rotation, false);
+    }
+
+    /**
+     * As {@link #turnSaved(CompoundTag, Mirror, Rotation)}, for a facade whose shape is cornered: a mirror gives such a
+     * block a facing one quarter-turn counter-clockwise of the plain mirror ({@link FacadeBlock#mirror}), so the saved
+     * facing gets the same quarter-turn, or followFacing turned the look 90 degrees off.
+     */
+    public static CompoundTag turnSaved(CompoundTag tag, Mirror mirror, Rotation rotation, boolean cornered) {
+        // A look saved with its facade's facing turns itself as it loads (followFacing), but a turn cannot stand in for
+        // a mirror (a one-sided stair would come out the wrong hand), so the mirror is applied here: to the look and to
+        // the facing it was saved for. followFacing then adds only the rotation.
+        if (tag.contains(DISGUISE_FACING_KEY, Tag.TAG_STRING)) {
+            if (mirror == Mirror.NONE || !tag.contains(DISGUISE_KEY, Tag.TAG_COMPOUND)) {
+                return tag;
+            }
+
+            var copy = tag.copy();
+            var mirrored = turnStateTag(tag.getCompound(DISGUISE_KEY), mirror, Rotation.NONE);
+
+            if (mirrored != null) {
+                copy.put(DISGUISE_KEY, mirrored);
+            }
+
+            var savedFacing = Direction.byName(tag.getString(DISGUISE_FACING_KEY));
+
+            if (savedFacing != null && savedFacing.getAxis().isHorizontal()) {
+                var mirroredFacing = mirror.mirror(savedFacing);
+                copy.putString(
+                    DISGUISE_FACING_KEY,
+                    (cornered ? mirroredFacing.getCounterClockWise() : mirroredFacing).getName()
+                );
+            }
+
+            return copy;
+        }
+
+        // Older saves, with no facing: the whole mirror and turn is applied here.
         if (
             (mirror == Mirror.NONE && rotation == Rotation.NONE)
                 || !tag.contains(DISGUISE_KEY, Tag.TAG_COMPOUND)
@@ -158,6 +202,8 @@ public class FacadeBlockEntity extends BlockEntity {
         var item = returnItem;
         disguise = null;
         returnItem = ItemStack.EMPTY;
+        unreadDisguise = null;
+        unreadDisguiseFacing = null;
         markUpdated();
         return item;
     }
@@ -184,8 +230,33 @@ public class FacadeBlockEntity extends BlockEntity {
 
         if (!returnItem.isEmpty()) {
             tag.put(RETURN_ITEM_KEY, returnItem.save(registries));
+
+            // Its own key, so a re-disguise no longer overwrites it.
+            if (unreadReturnItem != null) {
+                tag.put(UNREAD_RETURN_ITEM_KEY, unreadReturnItem.copy());
+            }
+        } else if (unreadReturnItem != null) {
+            tag.put(RETURN_ITEM_KEY, unreadReturnItem.copy());
+        }
+
+        if (disguise == null && unreadDisguise != null) {
+            tag.put(DISGUISE_KEY, unreadDisguise.copy());
+
+            if (unreadDisguiseFacing != null) {
+                tag.putString(DISGUISE_FACING_KEY, unreadDisguiseFacing);
+            }
         }
     }
+
+    /**
+     * A disguise or stored item from a mod that is not installed, kept as saved and written back until the facade is
+     * given a new look, so it returns if the mod does. It used to read as nothing and be gone on the next save.
+     */
+    private @org.jetbrains.annotations.Nullable CompoundTag unreadDisguise;
+
+    private @org.jetbrains.annotations.Nullable String unreadDisguiseFacing;
+
+    private @org.jetbrains.annotations.Nullable Tag unreadReturnItem;
 
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
@@ -196,8 +267,16 @@ public class FacadeBlockEntity extends BlockEntity {
             var read = NbtUtils.readBlockState(registries.lookupOrThrow(Registries.BLOCK), tag.getCompound(DISGUISE_KEY));
             // A block from a removed mod reads back as air: show the plain frame rather than an invisible block.
             disguise = read.isAir() ? null : read;
+            var savedName = tag.getCompound(DISGUISE_KEY).getString("Name");
+            var lost = disguise == null && !savedName.isEmpty() && !"minecraft:air".equals(savedName);
+            unreadDisguise = lost ? tag.getCompound(DISGUISE_KEY).copy() : null;
+            unreadDisguiseFacing = lost && tag.contains(DISGUISE_FACING_KEY, Tag.TAG_STRING)
+                ? tag.getString(DISGUISE_FACING_KEY)
+                : null;
         } else {
             disguise = null;
+            unreadDisguise = null;
+            unreadDisguiseFacing = null;
         }
 
         // The look turns with the facade if the facade was turned since it was saved; an older save with no facing
@@ -216,6 +295,11 @@ public class FacadeBlockEntity extends BlockEntity {
         returnItem = tag.contains(RETURN_ITEM_KEY)
             ? ItemStack.parse(registries, tag.get(RETURN_ITEM_KEY)).orElse(ItemStack.EMPTY)
             : ItemStack.EMPTY;
+        unreadReturnItem = returnItem.isEmpty() && tag.contains(RETURN_ITEM_KEY) ? tag.get(RETURN_ITEM_KEY).copy() : null;
+
+        if (unreadReturnItem == null && tag.contains(UNREAD_RETURN_ITEM_KEY)) {
+            unreadReturnItem = tag.get(UNREAD_RETURN_ITEM_KEY).copy();
+        }
 
         // Client: the look arrived in a block-update packet. Re-mesh this section so it shows (UPDATE_IMMEDIATE).
         if (level != null && level.isClientSide && !Objects.equals(previous, disguise)) {

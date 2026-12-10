@@ -29,6 +29,11 @@ public interface ExplosionBlockSamplerPredicate {
 
         var state = explosion.level().getBlockState(pos);
 
-        return !state.is(Blocks.AIR) && !state.is(Blocks.BEDROCK);
+        // Nothing unbreakable (end portal frames, barriers, command blocks, reinforced deepslate) and nothing tagged as
+        // protected; before, only bedrock was spared.
+        return !state.isAir()
+            && !state.is(Blocks.BEDROCK)
+            && state.getBlock().defaultDestroyTime() >= 0
+            && !state.is(com.blib.api.common.tag.v1.BLibBlockTags.SHOULD_NOT_BE_DESTROYED);
     };
 }

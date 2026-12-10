@@ -38,6 +38,19 @@ public class ExplosionCursor {
 
     private final int maxDepth;
 
+    /** Every face's maximum depth, by {@link Direction#ordinal()}, to decide which face owns a shared edge block. */
+    private final int[] maxDepthByDirection = new int[6];
+
+    /** Owner order for a block several walls share: the first face in this list that reaches that depth takes it. */
+    private static final Direction[] OWNER_ORDER = {
+        Direction.DOWN,
+        Direction.UP,
+        Direction.NORTH,
+        Direction.SOUTH,
+        Direction.WEST,
+        Direction.EAST
+    };
+
     private int x;
 
     private int y;
@@ -63,6 +76,33 @@ public class ExplosionCursor {
         // getOrDefault rather than radius(): a direction the builder never set simply never expands, instead of
         // unboxing a null Integer the first time the wall is asked to move.
         this.maxDepth = explosion.config().directionToRadiusMap().getOrDefault(direction, 0);
+
+        for (var each : Direction.values()) {
+            maxDepthByDirection[each.ordinal()] = explosion.config().directionToRadiusMap().getOrDefault(each, 0);
+        }
+    }
+
+    /**
+     * {@return whether this face is the one that samples this block} The six walls overlap on the cube's edges (shared
+     * by two), corners (three) and the centre (all six), and each visit ran the sample effects again: rim blocks were
+     * converted and rolled for ash twice. Each block now belongs to the first face, in {@link #OWNER_ORDER}, whose wall
+     * passes through it and that expands that far, so a face that stops early leaves its edges to a neighbour.
+     */
+    public boolean owns(BlockPos pos) {
+        var dx = pos.getX() - centerX;
+        var dy = pos.getY() - centerY;
+        var dz = pos.getZ() - centerZ;
+        var depth = Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz)));
+
+        for (var face : OWNER_ORDER) {
+            var along = face.getStepX() * dx + face.getStepY() * dy + face.getStepZ() * dz;
+
+            if (along == depth && depth < maxDepthByDirection[face.ordinal()]) {
+                return face == direction;
+            }
+        }
+
+        return true;
     }
 
     public BlockPos next() {

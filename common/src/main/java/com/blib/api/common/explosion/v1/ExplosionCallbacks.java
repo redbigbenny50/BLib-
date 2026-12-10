@@ -25,6 +25,13 @@ public class ExplosionCallbacks {
     private ExplosionCallbacks() {}
 
     public void onBlockSample(Explosion explosion, BlockPos pos) {
+        // What a container held spills out before the effect replaces it; the effects set blocks directly, which
+        // deleted chest contents.
+        if (onBlockSampleCallback != null && explosion.level().getBlockEntity(pos) instanceof net.minecraft.world.Container container) {
+            net.minecraft.world.Containers.dropContents(explosion.level(), pos, container);
+            container.clearContent();
+        }
+
         if (onBlockSampleCallback != null) {
             onBlockSampleCallback.sample(explosion, pos);
         }

@@ -208,6 +208,10 @@ final class BloodChunkParticle extends Particle {
             if (stoppedZ) {
                 zd = -vz * 0.3;
             }
+
+            // Vanilla's move() stops a particle for good on its first blocked fall; clear that so the bounce and slide
+            // set up above actually happen.
+            ((com.blib.internal.mixin.ParticleAccessor_StoppedByCollision) (Object) this).blib$setStoppedByCollision(false);
         }
 
         if (onGround && Math.abs(yd) < 0.01) {

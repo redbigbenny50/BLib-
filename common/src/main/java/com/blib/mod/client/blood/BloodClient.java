@@ -167,6 +167,8 @@ public final class BloodClient {
             return;
         }
 
+        syncLevel(level);
+
         BloodConfig.ensureLoaded();
 
         var record = hit.record();
@@ -185,8 +187,23 @@ public final class BloodClient {
         }
 
         if (BloodConfig.hidden) {
-            // Kept for when blood is shown again.
+            // Kept for when blood is shown again: the stains through the replay, and the weapon's blood on the weapon
+            // (only drawn while blood shows). Trails and the screen flash are of the moment and are skipped.
             BloodReplay.offer(record);
+
+            var hiddenType = BloodTypeRegistry.CLIENT.byId(record.type());
+
+            if (
+                hiddenType != null
+                    && hiddenType.bleeds()
+                    && hit.attacker() >= 0
+                    && BloodConfig.weaponBlood
+                    && level.getEntity(hit.victim()) instanceof LivingEntity hiddenVictim
+                    && level.getEntity(hit.attacker()) instanceof LivingEntity hiddenAttacker
+            ) {
+                WeaponBlood.onHit(hiddenAttacker, hiddenVictim, hiddenType, record.damage());
+            }
+
             return;
         }
 
@@ -232,6 +249,8 @@ public final class BloodClient {
             return;
         }
 
+        syncLevel(Minecraft.getInstance().level);
+
         BloodConfig.ensureLoaded();
 
         if (deferToOther()) {
@@ -253,11 +272,21 @@ public final class BloodClient {
             return;
         }
 
+        syncLevel(level);
+
         BloodConfig.ensureLoaded();
         var type = BloodTypeRegistry.CLIENT.byId(payload.bloodType());
 
         if (type != null && BloodConfig.weaponBlood && !deferToOther()) {
-            WeaponBlood.onSync(payload.holder(), payload.item(), type, payload.coverage(), payload.born(), level.getGameTime());
+            WeaponBlood.onSync(
+                payload.holder(),
+                payload.item(),
+                payload.offHand(),
+                type,
+                payload.coverage(),
+                payload.born(),
+                level.getGameTime()
+            );
         }
     }
 
@@ -805,15 +834,24 @@ public final class BloodClient {
     // Ticking and drawing
     // ------------------------------------------------------------------------------------------------------------
 
+    /**
+     * Clears everything when the world changed (a portal trip, a relog). Checked when a blood packet arrives as well as
+     * each tick: the server sends the blood near a new arrival straight away, and that can be handled before the first
+     * tick in the new world, which would otherwise clear it again.
+     */
+    private static void syncLevel(Level level) {
+        if (lastLevel.get() != level) {
+            lastLevel = new java.lang.ref.WeakReference<>(level);
+            clearAll();
+        }
+    }
+
     public static void tick(Level level) {
         if (!(level instanceof ClientLevel clientLevel) || Minecraft.getInstance().level != clientLevel) {
             return;
         }
 
-        if (lastLevel.get() != level) {
-            lastLevel = new java.lang.ref.WeakReference<>(level);
-            clearAll();
-        }
+        syncLevel(level);
 
         if (!enabled) {
             return;

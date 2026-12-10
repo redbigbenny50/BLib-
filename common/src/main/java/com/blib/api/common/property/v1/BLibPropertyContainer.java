@@ -48,6 +48,18 @@ public class BLibPropertyContainer implements Dirty {
 
                 var deserialized = castPropertyValue.deserializedOrNull(propertyKey.serializer());
 
+                // A value that does not parse (a typo in the file) falls back to the default, as a missing key does.
+                // It used to read as null: getOrThrow callers crashed, and the save wrote "null" back.
+                if (deserialized == null) {
+                    var property = schema.getPropertyByPathOrNull(path);
+
+                    if (property != null) {
+                        @SuppressWarnings("unchecked")
+                        var castDefaultValue = (T) property.defaultValue();
+                        deserialized = castDefaultValue;
+                    }
+                }
+
                 pathToValueMap.put(path, new BLibPropertyValue.Deserialized<>(deserialized));
 
                 yield deserialized;

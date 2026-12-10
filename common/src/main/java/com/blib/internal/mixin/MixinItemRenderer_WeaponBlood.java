@@ -20,6 +20,28 @@ import com.blib.mod.client.blood.WeaponBlood;
 @Mixin(ItemRenderer.class)
 public abstract class MixinItemRenderer_WeaponBlood {
 
+    /**
+     * Whether this render call already drew its blood. NeoForge calls renderModelLists once per render pass and render
+     * type, so a weapon with a layered model got its blood stacked (darker) on NeoForge only. Render thread only.
+     */
+    @org.spongepowered.asm.mixin.Unique
+    private static boolean blib$bloodDrawn;
+
+    @Inject(method = "render", at = @At("HEAD"))
+    private void blib$resetWeaponBlood(
+        ItemStack stack,
+        ItemDisplayContext context,
+        boolean leftHand,
+        PoseStack poseStack,
+        MultiBufferSource buffers,
+        int light,
+        int overlay,
+        BakedModel model,
+        CallbackInfo ci
+    ) {
+        blib$bloodDrawn = false;
+    }
+
     @Inject(
         method = "render",
         at = @At(
@@ -40,6 +62,11 @@ public abstract class MixinItemRenderer_WeaponBlood {
         BakedModel model,
         CallbackInfo ci
     ) {
+        if (blib$bloodDrawn) {
+            return;
+        }
+
+        blib$bloodDrawn = true;
         WeaponBlood.renderVanilla(stack, context, poseStack, buffers, light, model);
     }
 }

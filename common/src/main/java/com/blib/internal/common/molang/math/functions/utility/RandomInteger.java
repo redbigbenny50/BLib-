@@ -27,6 +27,7 @@ public class RandomInteger extends Function {
     public double get() {
         double min = Math.ceil(this.getArg(0));
         double max = Math.floor(this.getArg(1));
-        return Math.floor(Math.random() * (max - min) + min);
+        // + 1 so the upper bound can come up too (both ends are included, as in Bedrock).
+        return Math.floor(Math.random() * (max - min + 1) + min);
     }
 }

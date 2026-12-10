@@ -82,8 +82,9 @@ public interface AzureTicker {
 
     private static boolean areAdjacentChunksTicking(Level level, BlockPos blockPos) {
         var chunkPos = new ChunkPos(blockPos);
-        for (var i = chunkPos.x - 1; i < chunkPos.x + 1; ++i) {
-            for (var j = chunkPos.z - 1; j < chunkPos.z + 1; ++j) {
+        // <= as in vanilla, so the +X and +Z neighbours are checked too.
+        for (var i = chunkPos.x - 1; i <= chunkPos.x + 1; ++i) {
+            for (var j = chunkPos.z - 1; j <= chunkPos.z + 1; ++j) {
                 var chunkAccess = level.getChunkSource().getChunkNow(i, j);
                 if (chunkAccess != null && level.shouldTickBlocksAt(chunkAccess.getPos().toLong()))
                     continue;

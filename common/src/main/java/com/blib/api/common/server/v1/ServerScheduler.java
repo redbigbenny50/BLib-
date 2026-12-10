@@ -38,8 +38,7 @@ public class ServerScheduler {
      * Queues a task to run on the server thread after the given delay.
      * <p>
      * The delay is rounded down to whole server ticks; anything under one tick runs on the next one. Tasks queued
-     * before the server has ticked once are discarded when the server starts, so this is for gameplay, not for start-up
-     * work.
+     * before the server has ticked once run on its first ticks.
      */
     public static void schedule(Runnable runnable, Duration duration) {
         var delayInTicks = Math.max(0L, duration.toMillis() / MILLISECONDS_PER_TICK);
@@ -71,9 +70,11 @@ public class ServerScheduler {
         var serverTick = (long) server.getTickCount();
 
         if (server != owner) {
+            // The queue is already emptied when a server stops (clear()). It is not emptied again here: a mod that
+            // resumes saved work from its own first-tick listener may have queued it before this one ran, and
+            // clearing dropped it, so a resumed explosion stalled until the next restart.
             owner = server;
             currentTick = serverTick;
-            SCHEDULED_TASKS.clear();
 
             return;
         }
@@ -107,8 +108,13 @@ public class ServerScheduler {
             return;
         }
 
+        // One failing task is logged, not thrown into the level tick, and the rest of this tick's tasks still run.
         for (var runnable : dueTasks) {
-            runnable.run();
+            try {
+                runnable.run();
+            } catch (RuntimeException exception) {
+                com.blib.mod.BLib.LOGGER.error("A scheduled server task failed", exception);
+            }
         }
     }
 

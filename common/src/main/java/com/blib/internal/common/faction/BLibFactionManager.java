@@ -199,9 +199,17 @@ public class BLibFactionManager implements FactionManager, EntityReferenceOwner 
         return factions.containsKey(id);
     }
 
+    /**
+     * Memberships of factions that could not be loaded (no data shard read back), kept and written back unchanged.
+     * Their shard used to be rewritten without them the next time another faction in it changed, which deleted their
+     * members.
+     */
+    private final Map<ResourceLocation, FactionMembership> skippedMemberships = new HashMap<>();
+
     public void load(MinecraftServer server) {
         this.server = server;
         factions.clear();
+        skippedMemberships.clear();
         shardManager.clear();
 
         var relationships = new HashMap<ResourceLocation, FactionMembership>();
@@ -217,7 +225,8 @@ public class BLibFactionManager implements FactionManager, EntityReferenceOwner 
             var typeId = factionIdToTypeId.get(factionId);
 
             if (typeId == null) {
-                LOGGER.warn("Faction '{}' has no type ID, skipping", factionId);
+                LOGGER.warn("Faction '{}' has no type ID, skipping (its members are kept on file)", factionId);
+                skippedMemberships.put(factionId, rel);
                 continue;
             }
 
@@ -253,6 +262,7 @@ public class BLibFactionManager implements FactionManager, EntityReferenceOwner 
 
     public void clear(MinecraftServer minecraftServer) {
         factions.clear();
+        skippedMemberships.clear();
         memberIndex.clear();
         relationshipTable.clear();
         shardManager.clear();
@@ -409,6 +419,14 @@ public class BLibFactionManager implements FactionManager, EntityReferenceOwner 
                 shardManager.markDirty(factionId);
             }
         }
+
+        skippedMemberships.forEach((factionId, membership) -> {
+            if (!factions.containsKey(factionId)) {
+                shardToEntries
+                    .computeIfAbsent(shardManager.getShardIndex(factionId), k -> new ArrayList<>())
+                    .add(membership);
+            }
+        });
 
         var dirtyShards = List.copyOf(shardManager.dirtyShards());
 

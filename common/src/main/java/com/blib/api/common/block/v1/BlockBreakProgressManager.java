@@ -122,7 +122,11 @@ public class BlockBreakProgressManager {
         var currentDestroyProgress = entry == null ? 0 : entry.getValue();
         var defaultDestroyTimeInSeconds = block.defaultDestroyTime();
 
-        if (defaultDestroyTimeInSeconds < 0 || blockState.is(Blocks.FIRE)) {
+        if (
+            defaultDestroyTimeInSeconds < 0
+                || blockState.is(Blocks.FIRE)
+                || blockState.is(com.blib.api.common.tag.v1.BLibBlockTags.SHOULD_NOT_BE_DESTROYED)
+        ) {
             // This block cannot be destroyed, so abort.
             return Result.NOT_DAMAGED;
         }
@@ -134,7 +138,10 @@ public class BlockBreakProgressManager {
 
         if (newDestroyProgress >= 9) {
             resetProgress(level, immutableBlockPos);
-            level.destroyBlock(immutableBlockPos, false);
+            // A block with a block entity (a chest, a machine) drops itself and what it holds: with no drops, a bullet
+            // or
+            // a splash of acid deleted the machine and everything inside it. Plain blocks still break without drops.
+            level.destroyBlock(immutableBlockPos, blockState.hasBlockEntity());
             return Result.DESTROYED;
         }
 

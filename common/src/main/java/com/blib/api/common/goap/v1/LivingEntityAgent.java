@@ -128,6 +128,14 @@ public class LivingEntityAgent<T extends LivingEntity> {
     }
 
     /**
+     * As on death, for an actor leaving the level another way: unloaded with its chunk, changed dimension or discarded.
+     * It stops updating just the same, so without this the onFinish cleanup of its running actions never ran.
+     */
+    public void finishPlansOnLeave() {
+        finishPlansOnDeath(agent.getActor());
+    }
+
+    /**
      * Whether this agent has a plan running. Only a planless agent is safe to throttle: update also drives execution
      * (walking, digging, doors), while a planless update only senses and plans.
      */

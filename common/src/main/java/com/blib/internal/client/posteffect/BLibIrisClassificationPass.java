@@ -233,9 +233,16 @@ public final class BLibIrisClassificationPass {
 
             // Restore global state: colour masks and blend enables on draw buffers 1-6 are shared with Iris's own
             // colortex targets.
+            // Blend goes back to what it was before the pass, as buffer 0 does: always enabling it left the pack's
+            // later passes blending into colortex 1-6 when blend had been off.
             for (var buffer = 1; buffer <= 6; buffer++) {
                 GL30.glColorMaski(buffer, true, true, true, true);
-                GL30.glEnablei(GL30.GL_BLEND, buffer);
+
+                if (blendWasEnabled) {
+                    GL30.glEnablei(GL30.GL_BLEND, buffer);
+                } else {
+                    GL30.glDisablei(GL30.GL_BLEND, buffer);
+                }
             }
 
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);

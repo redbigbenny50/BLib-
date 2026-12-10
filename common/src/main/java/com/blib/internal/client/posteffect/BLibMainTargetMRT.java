@@ -333,6 +333,12 @@ public final class BLibMainTargetMRT {
             return;
         }
 
+        // With no effect on, nothing reads these and their writes are masked (BLibGbufferUniforms.apply), so the six
+        // full-screen clears are skipped. The first frame an effect is on clears them as usual.
+        if (attachedToMainTarget && !BLibPostEffectPipeline.anyEffectActive()) {
+            return;
+        }
+
         var previousDrawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
 
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, attachedFrameBufferId);

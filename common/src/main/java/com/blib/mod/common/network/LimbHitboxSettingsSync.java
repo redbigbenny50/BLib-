@@ -29,7 +29,18 @@ public final class LimbHitboxSettingsSync {
             lastSentVersion = version;
             BLib.MOD.networking().sendToAllClients(server, snapshot());
         }
+
+        // Limb definitions too: they were sent only on join, so players kept old ones after a data pack reload.
+        var limbVersion = com.blib.internal.common.dismemberment.LimbDefinitionDataLoader.version();
+
+        if (limbVersion != lastSentLimbVersion) {
+            lastSentLimbVersion = limbVersion;
+            BLib.MOD.networking()
+                .sendToAllClients(server, com.blib.mod.common.network.packet.S2CLimbDefinitionsSyncPayload.snapshotFromRegistry());
+        }
     }
+
+    private static int lastSentLimbVersion = -1;
 
     public static void onJoin(ServerPlayer player) {
         BLib.MOD.networking().sendToClient(player, snapshot());
@@ -37,6 +48,7 @@ public final class LimbHitboxSettingsSync {
 
     public static void onServerStopped() {
         lastSentVersion = -1;
+        lastSentLimbVersion = -1;
         LimbHitboxColliders.reset();
     }
 

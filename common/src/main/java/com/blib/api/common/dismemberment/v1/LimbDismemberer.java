@@ -20,6 +20,9 @@ import com.blib.mod.common.registry.init.BLibEntityTypes;
  */
 public final class LimbDismemberer {
 
+    /** Saved keys a limb never draws from, dropped from its copy of the mob. */
+    private static final String[] HEAVY_SOURCE_KEYS = { "Brain", "Passengers", "Inventory", "Items", "leash" };
+
     private LimbDismemberer() {}
 
     /**
@@ -262,6 +265,11 @@ public final class LimbDismemberer {
 
         var sourceNbt = new CompoundTag();
         entity.saveWithoutId(sourceNbt);
+        // The limb only needs what draws the mob. These are synced to every watching client and saved with each limb,
+        // and a full inventory or brain made the packets large enough to risk disconnecting clients.
+        for (var heavyKey : HEAVY_SOURCE_KEYS) {
+            sourceNbt.remove(heavyKey);
+        }
 
         var effectivePoseSelection = poseSelection == null ? LimbPoseSelection.random() : poseSelection;
         var resolvedPoseId = effectivePoseSelection.resolve(definition, entity.getRandom());

@@ -44,14 +44,37 @@ public final class SafeNbtIo {
      * is returned.
      */
     public static CompoundTag read(Path path, String what) {
-        try {
-            return NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
-        } catch (IOException | RuntimeException e) {
-            LOGGER.error("Failed to read {} from {}", what, path, e);
-            quarantine(path);
-            return new CompoundTag();
+        // A read that fails for a passing reason (another program holding the file for a moment) is tried again before
+        // the file is set aside; only a file that is really damaged, or keeps failing, is quarantined.
+        for (var attempt = 1;; attempt++) {
+            try {
+                return NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
+            } catch (IOException | RuntimeException e) {
+                var damaged = e instanceof RuntimeException
+                    || e instanceof java.io.EOFException
+                    || e instanceof java.util.zip.ZipException
+                    || e instanceof java.io.UTFDataFormatException;
+
+                if (!damaged && attempt < READ_ATTEMPTS) {
+                    LOGGER.warn("Could not read {} from {} (attempt {}), trying again", what, path, attempt, e);
+
+                    try {
+                        Thread.sleep(50L * attempt);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
+
+                    continue;
+                }
+
+                LOGGER.error("Failed to read {} from {}", what, path, e);
+                quarantine(path);
+                return new CompoundTag();
+            }
         }
     }
+
+    private static final int READ_ATTEMPTS = 3;
 
     /**
      * Writes a compressed tag through a temp file. An empty tag deletes the file instead.

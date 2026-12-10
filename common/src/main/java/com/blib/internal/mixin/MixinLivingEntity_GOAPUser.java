@@ -18,7 +18,7 @@ import com.blib.api.common.goap.v1.LivingEntityAgent;
 import com.blib.internal.common.perf.BLibPerfProfiler;
 
 @Mixin(LivingEntity.class)
-public abstract class MixinLivingEntity_GOAPUser extends Entity implements GOAPUser<LivingEntity> {
+public abstract class MixinLivingEntity_GOAPUser extends Entity implements GOAPUser<LivingEntity>, com.blib.internal.common.goap.GoapAgentHolder {
 
     @Unique
     private LivingEntityAgent<LivingEntity> blib$goapAgent;
@@ -32,6 +32,13 @@ public abstract class MixinLivingEntity_GOAPUser extends Entity implements GOAPU
      * vanilla mobs, armor stands and every client-side copy never use one, so they no longer each allocate a full
      * just-goap agent when they load.
      */
+    @Override
+    public void blib$finishPlansOnLeave() {
+        if (blib$goapAgent != null) {
+            blib$goapAgent.finishPlansOnLeave();
+        }
+    }
+
     @Unique
     private @Nullable LivingEntityAgent<LivingEntity> blib$agentIfNeeded() {
         if (blib$goapAgent == null && !level().isClientSide && blib$getGOAPGraphOrNull() != null) {
@@ -100,8 +107,22 @@ public abstract class MixinLivingEntity_GOAPUser extends Entity implements GOAPU
         blib$goapAgent.update(graph);
     }
 
+    /**
+     * Also builds the agent for a GOAP mob whose graph is null right now (a captured or cocooned state, say), so a call
+     * that disables it - a net, shackles, an incapacitated host - is not lost: an agent built later would start
+     * enabled. Entities with no graph of their own (players, vanilla mobs) still get none.
+     */
     @Override
     public @Nullable LivingEntityAgent<LivingEntity> blib$getGOAPAgentOrNull() {
+        if (
+            blib$goapAgent == null
+                && !level().isClientSide
+                && com.blib.internal.common.goap.GoapUsers.usesGoap(LivingEntity.class.cast(this))
+        ) {
+            var self = LivingEntity.class.cast(this);
+            blib$goapAgent = new LivingEntityAgent<>(self, this::blib$applyGOAPAgentProperties);
+        }
+
         return blib$agentIfNeeded();
     }
 

@@ -79,7 +79,8 @@ public class VanillaIronLikeRecipeProvider {
             .define('W', Blocks.TRIPWIRE_HOOK)
             .pattern("TIT")
             .pattern("SWS")
-            .pattern(" S ")
+            // A stick at the bottom, as vanilla's crossbow.
+            .pattern(" T ")
             .into(1, Items.CROSSBOW);
 
         builder.shaped()

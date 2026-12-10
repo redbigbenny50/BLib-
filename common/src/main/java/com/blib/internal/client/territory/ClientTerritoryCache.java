@@ -5,7 +5,6 @@ import net.minecraft.world.level.ChunkPos;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -22,9 +21,10 @@ public class ClientTerritoryCache {
 
     private final Map<ResourceLocation, Map<ChunkPos, String>> playerOwnerNamesByDimension;
 
+    // Concurrent maps: Xaero's world map reads these from its own thread while the network thread updates them.
     private ClientTerritoryCache() {
-        this.factionsByDimension = new HashMap<>();
-        this.playerOwnerNamesByDimension = new HashMap<>();
+        this.factionsByDimension = new java.util.concurrent.ConcurrentHashMap<>();
+        this.playerOwnerNamesByDimension = new java.util.concurrent.ConcurrentHashMap<>();
     }
 
     public void updateChunk(
@@ -35,8 +35,11 @@ public class ClientTerritoryCache {
         String playerOwnerName
     ) {
         var pos = new ChunkPos(chunkX, chunkZ);
-        var factionsByChunk = factionsByDimension.computeIfAbsent(dimension, $ -> new HashMap<>());
-        var playerOwnerNamesByChunk = playerOwnerNamesByDimension.computeIfAbsent(dimension, $ -> new HashMap<>());
+        var factionsByChunk = factionsByDimension.computeIfAbsent(dimension, $ -> new java.util.concurrent.ConcurrentHashMap<>());
+        var playerOwnerNamesByChunk = playerOwnerNamesByDimension.computeIfAbsent(
+            dimension,
+            $ -> new java.util.concurrent.ConcurrentHashMap<>()
+        );
 
         if (factionIds.isEmpty()) {
             factionsByChunk.remove(pos);
@@ -74,8 +77,11 @@ public class ClientTerritoryCache {
         int maxChunkZ,
         List<S2CChunkClaimsSyncPayload.Entry> entries
     ) {
-        var factionsByChunk = factionsByDimension.computeIfAbsent(dimension, $ -> new HashMap<>());
-        var playerOwnerNamesByChunk = playerOwnerNamesByDimension.computeIfAbsent(dimension, $ -> new HashMap<>());
+        var factionsByChunk = factionsByDimension.computeIfAbsent(dimension, $ -> new java.util.concurrent.ConcurrentHashMap<>());
+        var playerOwnerNamesByChunk = playerOwnerNamesByDimension.computeIfAbsent(
+            dimension,
+            $ -> new java.util.concurrent.ConcurrentHashMap<>()
+        );
         factionsByChunk
             .keySet()
             .removeIf(pos -> pos.x >= minChunkX && pos.x <= maxChunkX && pos.z >= minChunkZ && pos.z <= maxChunkZ);

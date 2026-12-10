@@ -25,9 +25,18 @@ public final class BLibNeoForgePlayerBlockBreakEvents {
         @Override
         public void initialize() {
             NeoForge.EVENT_BUS.<BlockEvent.BreakEvent>addListener(
-                event -> listeners.forEach(
-                    listener -> listener.invoke((Level) event.getLevel(), event.getPlayer(), event.getPos(), event.getState())
-                )
+                event -> {
+                    // A listener answering false refuses the break, as on Fabric. The answer used to be thrown away,
+                    // so claim protection never stopped a block being broken on NeoForge.
+                    for (var listener : listeners) {
+                        if (
+                            !listener.invoke((Level) event.getLevel(), event.getPlayer(), event.getPos(), event.getState())
+                        ) {
+                            event.setCanceled(true);
+                            return;
+                        }
+                    }
+                }
             );
         }
 

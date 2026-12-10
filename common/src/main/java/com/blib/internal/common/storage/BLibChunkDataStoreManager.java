@@ -62,6 +62,13 @@ class BLibChunkDataStoreManager {
     // When the count reaches 0, the region's cached data is released from memory.
     private final Map<ResourceKey<Level>, Map<Long, Integer>> regionRefCounts = new ConcurrentHashMap<>();
 
+    /**
+     * The loaded chunks counted in {@link #regionRefCounts}. Only these are uncounted on unload: a store made while its
+     * chunk was unloaded was never counted, and uncounting it on unload dropped a region other loaded chunks still
+     * used.
+     */
+    private final Map<ResourceKey<Level>, Set<ChunkPos>> countedChunks = new ConcurrentHashMap<>();
+
     // Dirty cached region files: dimension -> namespace -> region key
     private final Map<ResourceKey<Level>, Map<String, Set<Long>>> dirtyRegions = new ConcurrentHashMap<>();
 
@@ -115,12 +122,42 @@ class BLibChunkDataStoreManager {
             return;
         }
 
+        var levelKey = level.dimension();
+        var namespace = id.getNamespace();
+        var before = new HashSet<Long>();
+        var beforeRegions = loadedRegions.getOrDefault(levelKey, Map.of()).get(namespace);
+
+        if (beforeRegions != null) {
+            before.addAll(beforeRegions.keySet());
+        }
+
         try (var paths = Files.list(folder)) {
             paths
                 .filter(Files::isRegularFile)
                 .forEach(path -> loadStoredChunksFromRegion(level, type, consumer, path));
         } catch (IOException e) {
             LOGGER.error("Failed to list chunk data store region files in {}", folder, e);
+        }
+
+        // The scan read every region file into the cache; drop the ones it brought in that no loaded chunk uses and
+        // nothing has changed, or they stayed in memory for the whole session.
+        var levelRegions = loadedRegions.get(levelKey);
+        var namespaceRegions = levelRegions == null ? null : levelRegions.get(namespace);
+
+        if (namespaceRegions == null) {
+            return;
+        }
+
+        var refCounts = regionRefCounts.getOrDefault(levelKey, Map.of());
+
+        for (var regionKey : Set.copyOf(namespaceRegions.keySet())) {
+            if (
+                !before.contains(regionKey)
+                    && refCounts.getOrDefault(regionKey, 0) <= 0
+                    && !isRegionDirty(levelKey, namespace, regionKey)
+            ) {
+                namespaceRegions.remove(regionKey);
+            }
         }
     }
 
@@ -453,7 +490,13 @@ class BLibChunkDataStoreManager {
         var levelKey = level.dimension();
         var levelChunkStores = stores.get(levelKey);
 
-        if (levelChunkStores != null && levelChunkStores.remove(pos) != null) {
+        if (levelChunkStores != null) {
+            levelChunkStores.remove(pos);
+        }
+
+        var counted = countedChunks.get(levelKey);
+
+        if (counted != null && counted.remove(pos)) {
             decrementRegionRefCount(level, pos);
         }
 
@@ -464,6 +507,7 @@ class BLibChunkDataStoreManager {
         stores.clear();
         loadedRegions.clear();
         regionRefCounts.clear();
+        countedChunks.clear();
         dirtyRegions.clear();
     }
 
@@ -471,6 +515,7 @@ class BLibChunkDataStoreManager {
         stores.remove(levelKey);
         loadedRegions.remove(levelKey);
         regionRefCounts.remove(levelKey);
+        countedChunks.remove(levelKey);
         dirtyRegions.remove(levelKey);
     }
 
@@ -570,7 +615,10 @@ class BLibChunkDataStoreManager {
             regionTag = new CompoundTag();
         }
 
-        // Update all chunks in the region
+        // Update all chunks in the region. The region is only rewritten when something in it changed: every autosave
+        // used to rewrite every region a loaded chunk touched, unchanged or not.
+        var changed = false;
+
         for (var chunkEntry : chunksInRegion.entrySet()) {
             var pos = chunkEntry.getKey();
             var chunkStores = chunkEntry.getValue();
@@ -585,16 +633,20 @@ class BLibChunkDataStoreManager {
                 store.save(storeTag);
 
                 if (storeTag.isEmpty()) {
+                    changed |= chunkTag.contains(id.getPath());
                     chunkTag.remove(id.getPath());
-                } else {
+                } else if (!storeTag.equals(chunkTag.get(id.getPath()))) {
                     chunkTag.put(id.getPath(), storeTag);
+                    changed = true;
                 }
             }
 
             if (chunkTag.isEmpty()) {
+                changed |= regionTag.contains(chunkKey);
                 regionTag.remove(chunkKey);
-            } else {
+            } else if (!regionTag.contains(chunkKey)) {
                 regionTag.put(chunkKey, chunkTag);
+                changed = true;
             }
         }
 
@@ -603,7 +655,9 @@ class BLibChunkDataStoreManager {
             .computeIfAbsent(namespace, k -> new ConcurrentHashMap<>())
             .put(regionKey, regionTag);
 
-        markRegionDirty(level.dimension(), namespace, regionKey);
+        if (changed) {
+            markRegionDirty(level.dimension(), namespace, regionKey);
+        }
     }
 
     /**
@@ -771,6 +825,10 @@ class BLibChunkDataStoreManager {
     // ==================== Region Reference Counting ====================
 
     private void incrementRegionRefCount(ResourceKey<Level> levelKey, ChunkPos pos) {
+        if (!countedChunks.computeIfAbsent(levelKey, k -> ConcurrentHashMap.newKeySet()).add(pos)) {
+            return;
+        }
+
         var regionKey = getRegionKey(pos);
 
         regionRefCounts

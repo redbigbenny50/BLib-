@@ -112,6 +112,15 @@ public final class BLibPerfProfiler {
         finish();
     }
 
+    /**
+     * The server stopped: a running session finishes now and writes its report, with no chat reply (the player who
+     * asked is gone). It used to run on, holding the old server's command source and entity stats.
+     */
+    public static void onServerStopped() {
+        requester = null;
+        stop();
+    }
+
     /** One line describing the running session, or null if none is. */
     public static @Nullable String status() {
         if (!active) {

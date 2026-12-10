@@ -89,6 +89,12 @@ public final class BLibDepthSnapshot {
      * binding is restored afterwards.
      */
     public static void capture() {
+        // Only while an effect is showing: its only reader is the post pipeline, which runs only then, and the copy is
+        // a full-screen depth blit plus driver syncs every frame on every install otherwise.
+        if (!BLibPostEffectPipeline.anyEffectActive()) {
+            return;
+        }
+
         // Runs under shader packs too: the post pipeline runs under a pack and this is its only usable scene depth.
         // At the end of the level pass the world's depth is complete and the hand isn't drawn yet, with or without
         // Iris.

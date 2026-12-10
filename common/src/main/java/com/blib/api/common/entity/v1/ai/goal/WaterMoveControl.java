@@ -45,6 +45,13 @@ public class WaterMoveControl extends MoveControl {
             var e = wantedY - pathfinderMob.getY();
             var f = wantedZ - pathfinderMob.getZ();
             var g = Math.sqrt(d * d + e * e + f * f);
+
+            // Already there: dividing by zero would put NaN into the motion.
+            if (g < 1.0E-7) {
+                pathfinderMob.setSpeed(0.0F);
+                return;
+            }
+
             e /= g;
             var h = (float) (Mth.atan2(f, d) * 180.0F / (float) Math.PI) - 90.0F;
             pathfinderMob.setYRot(rotlerp(pathfinderMob.getYRot(), h, 90.0F));

@@ -191,9 +191,14 @@ public final class BloodServer {
 
     // ------------------------------------------------------------------------------------------------ weapons
 
-    /** The same sum each player's game does for a hit it sees, so the kept amount matches what was on screen. */
+    /**
+     * The same sum each player's game does for a hit it sees, so the kept amount matches what was on screen: the hand
+     * that swung (an off-hand strike with the dual-wield dagger bloodies the off-hand weapon), else the main hand.
+     */
     private static void bloodyWeapon(ServerLevel level, LivingEntity attacker, LivingEntity victim, BloodType type, float damage) {
-        var stack = attacker.getMainHandItem();
+        var hand = attacker.swinging ? attacker.swingingArm : net.minecraft.world.InteractionHand.MAIN_HAND;
+        var offHand = hand == net.minecraft.world.InteractionHand.OFF_HAND;
+        var stack = attacker.getItemInHand(hand);
 
         if (stack.isEmpty()) {
             return;
@@ -210,7 +215,7 @@ public final class BloodServer {
             ? 1.0F
             : (float) (1.0 - 0.75 * (distance - HitResolver.FULL_BLOOD_RANGE) / (range - HitResolver.FULL_BLOOD_RANGE));
         var blood = BloodStore.of(level.getServer().overworld())
-            .weapon(attacker.getUUID(), BuiltInRegistries.ITEM.getKey(stack.getItem()), type.id());
+            .weapon(attacker.getUUID(), BuiltInRegistries.ITEM.getKey(stack.getItem()), offHand, type.id());
         blood.coverage = Math.min(1.0F, blood.coverage + (0.2F + damage * 0.03F) * share);
         blood.born = level.getGameTime();
     }
@@ -249,7 +254,17 @@ public final class BloodServer {
 
             if (now - blood.born < WEAPON_TICKS && now >= blood.born) {
                 BLib.MOD.networking()
-                    .sendToClient(to, new S2CBloodWeaponPayload(holder.getId(), entry.getKey(), blood.type, blood.coverage, blood.born));
+                    .sendToClient(
+                        to,
+                        new S2CBloodWeaponPayload(
+                            holder.getId(),
+                            entry.getKey().item(),
+                            entry.getKey().offHand(),
+                            blood.type,
+                            blood.coverage,
+                            blood.born
+                        )
+                    );
             }
         }
     }

@@ -30,7 +30,9 @@ public abstract class MixinPistonHeadRenderer_ExternalFacadeCover {
         int overlay,
         CallbackInfo ci
     ) {
-        ExternalFacadeCovers.setDrawingMoved(((ExternalFacadeCoverCarrier) entity).blib$carriedCovers().get(BlockPos.ZERO));
+        var carried = ((ExternalFacadeCoverCarrier) entity).blib$carriedCovers().get(BlockPos.ZERO);
+        // A cover kept only as saved (its facade's mod is gone) has nothing to draw.
+        ExternalFacadeCovers.setDrawingMoved(carried != null && carried.isPresent() ? carried : null);
     }
 
     @Inject(

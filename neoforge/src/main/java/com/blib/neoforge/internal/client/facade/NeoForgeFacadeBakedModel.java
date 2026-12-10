@@ -89,8 +89,10 @@ public final class NeoForgeFacadeBakedModel extends FacadeBakedModel {
 
     /** The disguise's own chunk layer; a block that draws in several layers uses its first, once (never duplicated). */
     private static RenderType primaryLayer(BlockState disguise) {
-        var layers = disguiseModel(disguise).getRenderTypes(disguise, RandomSource.create(42L), ModelData.EMPTY).asList();
+        return com.blib.internal.client.facade.FacadeModels.DISGUISE_LAYERS.computeIfAbsent(disguise, state -> {
+            var layers = disguiseModel(state).getRenderTypes(state, RandomSource.create(42L), ModelData.EMPTY).asList();
 
-        return layers.isEmpty() ? RenderType.solid() : layers.get(0);
+            return layers.isEmpty() ? RenderType.solid() : layers.get(0);
+        });
     }
 }

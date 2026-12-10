@@ -16,9 +16,29 @@ public class PickUpItemAction {
             return Action.Signal.ABORT;
         }
 
-        livingEntityWithInventory.getInventory().addItemStack(itemEntity.getItem());
-        livingEntityWithInventory.take(itemEntity, itemEntity.getItem().getCount());
-        itemEntity.discard();
+        var stack = itemEntity.getItem();
+        var before = stack.getCount();
+        var result = livingEntityWithInventory.getInventory().addItemStack(stack.copy());
+        // Only what went in leaves the ground; the rest stays as an item entity instead of being deleted.
+        var taken = switch (result) {
+            case com.blib.api.common.inventory.v1.BLibInventory.AddResult.Success ignored -> before;
+            case com.blib.api.common.inventory.v1.BLibInventory.AddResult.Partial partial -> partial.count();
+            default -> 0;
+        };
+
+        if (taken <= 0) {
+            return Action.Signal.ABORT;
+        }
+
+        livingEntityWithInventory.take(itemEntity, taken);
+
+        if (taken >= before) {
+            itemEntity.discard();
+        } else {
+            var remaining = stack.copy();
+            remaining.shrink(taken);
+            itemEntity.setItem(remaining);
+        }
 
         return Action.Signal.CONTINUE;
     }

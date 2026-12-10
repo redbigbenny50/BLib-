@@ -81,7 +81,9 @@ final class PathNavigationFailureBackoff {
         state.lastFailureEntityStart = entityStart;
         state.lastFailureTick = cooldownClock();
         var shift = Math.min(state.consecutiveFailures - 1, 30);
-        state.failureCooldownTicks = Math.min(BASE_FAILURE_COOLDOWN * (1 << shift), MAX_FAILURE_COOLDOWN);
+        // In long arithmetic: as int, 28 or more failures overflowed to a negative cooldown, and a mob stuck that long
+        // lost its backoff and ran a full failed search on every request.
+        state.failureCooldownTicks = (int) Math.min(BASE_FAILURE_COOLDOWN * (1L << shift), MAX_FAILURE_COOLDOWN);
     }
 
     void resetFailureCooldown(PathNavigationStateComponent state) {

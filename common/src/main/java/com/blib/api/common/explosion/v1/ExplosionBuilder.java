@@ -120,7 +120,10 @@ public class ExplosionBuilder {
 
     public Explosion build() {
         var callbacks = callbacksBuilder.build();
-        var centerBlockPosition = new BlockPos((int) center.x, (int) center.y, (int) center.z);
+        // Floored, as BlockPos.containing does and as the fallout and cloud use: a cast rounds toward zero, which put
+        // the
+        // crater one block off at negative coordinates.
+        var centerBlockPosition = BlockPos.containing(center);
         var config = new ExplosionConfig(
             blockSampleCountPerCycle,
             center,

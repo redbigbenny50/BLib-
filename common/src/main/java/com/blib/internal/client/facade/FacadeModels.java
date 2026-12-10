@@ -62,8 +62,18 @@ public final class FacadeModels {
         coveredFactory = modelFactory;
     }
 
+    /**
+     * Each disguise's own first chunk layer, worked out once: it was asked for every quad request of every disguised
+     * facade or cover while chunks are built, making a new random source each time. Many threads build chunks, hence
+     * the concurrent map. Cleared before every model bake, since a resource pack can change a block's layer.
+     */
+    public static final java.util.Map<net.minecraft.world.level.block.state.BlockState, net.minecraft.client.renderer.RenderType> DISGUISE_LAYERS =
+        new java.util.concurrent.ConcurrentHashMap<>();
+
     /** Call before a bake pass so the table reflects the current registry. */
     public static void beginBake() {
+        DISGUISE_LAYERS.clear();
+
         var table = new HashMap<ModelResourceLocation, FacadeShape>();
         var covered = new HashSet<ModelResourceLocation>();
 

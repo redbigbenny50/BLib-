@@ -10,11 +10,19 @@ import java.util.Map;
 
 public class BLibDataFixerRegistry {
 
-    private static final Map<Integer, Entry> DATA_FIXER_KEY_TO_ENTRY = new HashMap<>();
+    /**
+     * Keyed by the (registry, id) pair itself. It used to be keyed by a 32-bit hash of the two, so a missing id with
+     * the same hash as a registered one was silently turned into that fix's target.
+     */
+    private static final Map<Key, Entry> DATA_FIXER_KEY_TO_ENTRY = new HashMap<>();
+
+    private record Key(
+        ResourceLocation registry,
+        ResourceLocation from
+    ) {}
 
     public static void register(Entry entry) {
-        var hash = computeHash(entry.registryResourceLocation(), entry.from());
-        DATA_FIXER_KEY_TO_ENTRY.put(hash, entry);
+        DATA_FIXER_KEY_TO_ENTRY.put(new Key(entry.registryResourceLocation(), entry.from()), entry);
     }
 
     public static @Nullable ResourceLocation getFixedValueInRegistry(
@@ -25,14 +33,9 @@ public class BLibDataFixerRegistry {
             return null;
         }
 
-        var hash = computeHash(registryResourceLocation, resourceLocation);
-        var entry = DATA_FIXER_KEY_TO_ENTRY.get(hash);
+        var entry = DATA_FIXER_KEY_TO_ENTRY.get(new Key(registryResourceLocation, resourceLocation));
 
         return entry == null ? null : entry.to();
-    }
-
-    private static int computeHash(ResourceLocation registryResourceLocation, ResourceLocation resourceLocation) {
-        return 31 * registryResourceLocation.hashCode() + resourceLocation.hashCode();
     }
 
     public sealed interface Entry {

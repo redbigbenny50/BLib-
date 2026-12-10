@@ -43,9 +43,12 @@ public abstract class MixinBlockStateBase_ExternalFacadeCover implements com.bli
     @Unique
     private BlockState blib$bare;
 
-    /** 0 = not worked out yet, 1 = our own disguised cover, 2 = anything else. */
+    /**
+     * 0 = not worked out yet, 1 = our own disguised cover, 2 = anything else. Volatile: the light, mesh and main
+     * threads all ask, and one that reads 1 must also see blib$bare, which is written first.
+     */
     @Unique
-    private byte blib$ownCover;
+    private volatile byte blib$ownCover;
 
     @Unique
     private boolean blib$isOwnOpenCover(BlockGetter level, BlockPos pos) {

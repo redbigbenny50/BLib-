@@ -42,7 +42,10 @@ public abstract class MixinStructureTemplate_FacadeTurn {
         var rotation = settings.getRotation();
 
         if (blockEntity instanceof FacadeBlockEntity) {
-            tag = FacadeBlockEntity.turnSaved(tag, mirror, rotation);
+            var state = blockEntity.getBlockState();
+            var cornered = state.getBlock() instanceof com.blib.api.common.block.v1.facade.FacadeBlock facadeBlock
+                && facadeBlock.geometryShape(state).isCornered();
+            tag = FacadeBlockEntity.turnSaved(tag, mirror, rotation, cornered);
         }
 
         if (blockEntity instanceof FacadeCoverHolder) {

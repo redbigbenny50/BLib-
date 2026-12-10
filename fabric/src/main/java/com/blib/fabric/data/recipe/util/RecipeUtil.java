@@ -11,12 +11,28 @@ import com.blib.fabric.data.recipe.builder.RecipeBuilder;
 
 public class RecipeUtil {
 
+    /**
+     * Which (block, shape) pairs already have a crafting recipe, per builder. One block can feed several slabs (its own
+     * and a polished or brick one): each gets a stonecutter recipe, but only the first gets the crafting-table one. The
+     * crafting grids were identical, so the table only ever gave the first result and the others could never be made by
+     * hand, while the recipe viewers listed them as craftable.
+     */
+    private static final java.util.Map<RecipeBuilder, java.util.Set<String>> SHAPED_SOURCES = new java.util.WeakHashMap<>();
+
+    private static synchronized boolean firstShapedFrom(RecipeBuilder builder, Block block, String shape) {
+        return SHAPED_SOURCES
+            .computeIfAbsent(builder, $ -> new java.util.HashSet<>())
+            .add(BuiltInRegistries.BLOCK.getKey(block) + "/" + shape);
+    }
+
     public static void createSlabBlockManualAndStonecutterRecipes(RecipeBuilder builder, Block block, Block slabBlock) {
-        builder.shaped()
-            .withCategory(RecipeCategory.BUILDING_BLOCKS)
-            .apply(RecipeTemplates.SLAB_BLOCK.apply(block))
-            .withCustomName(outputItem -> outputItem + "_from_" + BuiltInRegistries.BLOCK.getKey(block).getPath())
-            .into(6, slabBlock);
+        if (firstShapedFrom(builder, block, "slab")) {
+            builder.shaped()
+                .withCategory(RecipeCategory.BUILDING_BLOCKS)
+                .apply(RecipeTemplates.SLAB_BLOCK.apply(block))
+                .withCustomName(outputItem -> outputItem + "_from_" + BuiltInRegistries.BLOCK.getKey(block).getPath())
+                .into(6, slabBlock);
+        }
 
         builder.stonecut(block)
             .withCategory(RecipeCategory.BUILDING_BLOCKS)
@@ -24,11 +40,13 @@ public class RecipeUtil {
     }
 
     public static void createStairBlockManualAndStonecutterRecipes(RecipeBuilder builder, Block block, Block stairBlock) {
-        builder.shaped()
-            .withCategory(RecipeCategory.BUILDING_BLOCKS)
-            .apply(RecipeTemplates.STAIR_BLOCK.apply(block))
-            .withCustomName(outputItem -> outputItem + "_from_" + BuiltInRegistries.BLOCK.getKey(block).getPath())
-            .into(4, stairBlock);
+        if (firstShapedFrom(builder, block, "stair")) {
+            builder.shaped()
+                .withCategory(RecipeCategory.BUILDING_BLOCKS)
+                .apply(RecipeTemplates.STAIR_BLOCK.apply(block))
+                .withCustomName(outputItem -> outputItem + "_from_" + BuiltInRegistries.BLOCK.getKey(block).getPath())
+                .into(4, stairBlock);
+        }
 
         builder.stonecut(block)
             .withCategory(RecipeCategory.BUILDING_BLOCKS)
@@ -36,11 +54,13 @@ public class RecipeUtil {
     }
 
     public static void createWallBlockManualAndStonecutterRecipes(RecipeBuilder builder, Block block, Block wallBlock) {
-        builder.shaped()
-            .withCategory(RecipeCategory.BUILDING_BLOCKS)
-            .apply(RecipeTemplates.WALL_BLOCK.apply(block))
-            .withCustomName(outputItem -> outputItem + "_from_" + BuiltInRegistries.BLOCK.getKey(block).getPath())
-            .into(6, wallBlock);
+        if (firstShapedFrom(builder, block, "wall")) {
+            builder.shaped()
+                .withCategory(RecipeCategory.BUILDING_BLOCKS)
+                .apply(RecipeTemplates.WALL_BLOCK.apply(block))
+                .withCustomName(outputItem -> outputItem + "_from_" + BuiltInRegistries.BLOCK.getKey(block).getPath())
+                .into(6, wallBlock);
+        }
 
         builder.stonecut(block)
             .withCategory(RecipeCategory.BUILDING_BLOCKS)
