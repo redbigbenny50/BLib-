@@ -89,7 +89,10 @@ public final class BloodServer {
 
         boolean valid;
 
-        /** Nothing is sent before this: a joining player gets the blood types first (one second after joining). */
+        /**
+         * Nothing is sent before this (two seconds after the first scan), so a joining player has the blood types
+         * first.
+         */
         long readyAt;
 
         boolean sentOwnWeapons;
@@ -102,6 +105,52 @@ public final class BloodServer {
     private static int lastSentVersion = -1;
 
     private BloodServer() {}
+
+    /**
+     * The entity whose strike is running inside {@link #strikeWith}, and the hand it struck with. Server thread only.
+     */
+    private static @Nullable LivingEntity striker;
+
+    private static net.minecraft.world.InteractionHand strikerHand = net.minecraft.world.InteractionHand.MAIN_HAND;
+
+    /**
+     * Runs a strike with a hand vanilla would not assume. The swing animation can only start after the hurt, and a
+     * player's main-hand swing packet arrives after the attack, so the swing state cannot tell which hand hit.
+     */
+    public static boolean strikeWith(
+        LivingEntity attacker,
+        net.minecraft.world.InteractionHand hand,
+        java.util.function.BooleanSupplier strike
+    ) {
+        var outerStriker = striker;
+        var outerHand = strikerHand;
+        striker = attacker;
+        strikerHand = hand;
+
+        try {
+            return strike.getAsBoolean();
+        } finally {
+            striker = outerStriker;
+            strikerHand = outerHand;
+        }
+    }
+
+    /**
+     * The hand that struck: the one named through {@link #strikeWith}; otherwise the main hand for a player (a vanilla
+     * player attack is always the main hand, and its swing state may still be from an earlier swing); otherwise the
+     * hand the mob is swinging.
+     */
+    private static net.minecraft.world.InteractionHand strikingHand(LivingEntity attacker) {
+        if (attacker == striker) {
+            return strikerHand;
+        }
+
+        if (attacker instanceof net.minecraft.world.entity.player.Player) {
+            return net.minecraft.world.InteractionHand.MAIN_HAND;
+        }
+
+        return attacker.swinging ? attacker.swingingArm : net.minecraft.world.InteractionHand.MAIN_HAND;
+    }
 
     public static boolean isEnabled(MinecraftServer server) {
         return server.getGameRules().getBoolean(BLibGameRules.ADVANCED_BLOOD);
@@ -140,6 +189,7 @@ public final class BloodServer {
 
         var hit = HitResolver.resolve(victim, source);
         var attacker = dry ? null : HitResolver.melee(source, victim);
+        var hand = attacker == null ? net.minecraft.world.InteractionHand.MAIN_HAND : strikingHand(attacker);
         var store = dry ? null : BloodStore.of(level);
         var record = new BloodRecord(
             store == null ? 0L : store.nextId(),
@@ -178,25 +228,37 @@ public final class BloodServer {
             }
 
             if (attacker != null) {
-                bloodyWeapon(level, attacker, victim, type, taken);
+                bloodyWeapon(level, attacker, hand, victim, type, taken);
             }
         }
 
         BLib.MOD.networking()
             .sendToAllClientsTrackingEntity(
                 victim,
-                new S2CBloodHitPayload(victim.getId(), attacker == null ? -1 : attacker.getId(), record)
+                new S2CBloodHitPayload(
+                    victim.getId(),
+                    attacker == null ? -1 : attacker.getId(),
+                    record,
+                    hand == net.minecraft.world.InteractionHand.OFF_HAND
+                )
             );
     }
 
     // ------------------------------------------------------------------------------------------------ weapons
 
     /**
-     * The same sum each player's game does for a hit it sees, so the kept amount matches what was on screen: the hand
-     * that swung (an off-hand strike with the dual-wield dagger bloodies the off-hand weapon), else the main hand.
+     * The same sum each player's game does for a hit it sees, so the kept amount matches what was on screen. The hand
+     * is decided once here and sent with the hit (an off-hand strike with the dual-wield dagger bloodies the off-hand
+     * weapon).
      */
-    private static void bloodyWeapon(ServerLevel level, LivingEntity attacker, LivingEntity victim, BloodType type, float damage) {
-        var hand = attacker.swinging ? attacker.swingingArm : net.minecraft.world.InteractionHand.MAIN_HAND;
+    private static void bloodyWeapon(
+        ServerLevel level,
+        LivingEntity attacker,
+        net.minecraft.world.InteractionHand hand,
+        LivingEntity victim,
+        BloodType type,
+        float damage
+    ) {
         var offHand = hand == net.minecraft.world.InteractionHand.OFF_HAND;
         var stack = attacker.getItemInHand(hand);
 
@@ -403,8 +465,9 @@ public final class BloodServer {
             return;
         }
 
-        if (!scan.sentOwnWeapons) {
-            // Nobody is "tracking" themselves, so a player's own weapon is told to them here.
+        // Nobody is "tracking" themselves, so a player's own weapon is told to them here. Again after a portal: the
+        // client clears all blood on a new level, and the same player object comes through, so once was not enough.
+        if (!scan.sentOwnWeapons || scan.dimension != null && scan.dimension != level.dimension()) {
             scan.sentOwnWeapons = true;
             sendWeapons(player, player);
         }

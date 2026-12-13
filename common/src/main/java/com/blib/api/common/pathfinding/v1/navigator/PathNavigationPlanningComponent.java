@@ -471,7 +471,8 @@ final class PathNavigationPlanningComponent {
         if (
             !activePathfindingFeatures().pathPrefixReuse()
                 || path == null
-                || !path.isReached()
+                // A route cut for length found its goal too; the reused part ends on the new target either way.
+                || !path.foundGoal()
         ) {
             return false;
         }
@@ -550,8 +551,9 @@ final class PathNavigationPlanningComponent {
 
             failureBackoff.resetFailureCooldown(state);
 
-            // A path that does not reach feeds the partial-path stall; one that reaches clears it.
-            if (path.isReached()) {
+            // A path that does not reach feeds the partial-path stall; one that reaches clears it. So does one cut
+            // for length: its search found the goal, it is not stuck.
+            if (path.foundGoal()) {
                 failureBackoff.resetPartialStall();
             } else if (path.getNodeCount() > 0) {
                 var end = path.getNode(path.getNodeCount() - 1);
@@ -718,9 +720,14 @@ final class PathNavigationPlanningComponent {
      * @param ticks for how many navigator ticks
      */
     void avoidCell(net.minecraft.core.BlockPos pos, int ticks) {
-        // A handful at most: the oldest goes first if a mob somehow collects more.
+        // A handful at most: the one expiring soonest goes first if a mob somehow collects more. Clearing them all
+        // forgot every stall cell at once and let the climber push straight back into them.
         if (avoidedUntil.size() >= MAX_AVOIDED_CELLS) {
-            avoidedUntil.clear();
+            avoidedUntil.entrySet()
+                .stream()
+                .min(java.util.Map.Entry.comparingByValue())
+                .map(java.util.Map.Entry::getKey)
+                .ifPresent(avoidedUntil::remove);
         }
 
         avoidedUntil.put(pos.asLong(), state.tickCount + ticks);

@@ -83,15 +83,6 @@ public final class FacadeCover {
 
     private ItemStack disguiseItem = ItemStack.EMPTY;
 
-    /**
-     * The saved cover as read, when part of it could not be read (its mod was removed), with the keys of those parts.
-     * They are written back unchanged until the cover is set or cleared, so the facade, disguise and items return if
-     * the mod does.
-     */
-    private @Nullable CompoundTag unreadCover;
-
-    private final java.util.Set<String> unreadKeys = new java.util.HashSet<>(2);
-
     public @Nullable BlockState getFacade() {
         return facade;
     }
@@ -104,23 +95,12 @@ public final class FacadeCover {
         return facade != null;
     }
 
-    /** {@return whether this is a saved cover whose facade could not be read} (its mod was removed); kept as saved. */
-    public boolean isUnreadFacade() {
-        return facade == null && unreadCover != null && unreadKeys.contains(FACADE_KEY);
-    }
-
     public void set(BlockState facadeState, ItemStack facadeItem, @Nullable BlockState disguise, ItemStack disguiseItem) {
         this.facade = facadeState.hasProperty(FacadeBlock.DISGUISED) ? facadeState.setValue(FacadeBlock.DISGUISED, false) : facadeState;
         this.facadeItem = facadeItem.copy();
         this.disguise = disguise;
         this.disguiseItem = disguiseItem.copy();
-        forgetUnread();
         forgetShapes();
-    }
-
-    private void forgetUnread() {
-        unreadCover = null;
-        unreadKeys.clear();
     }
 
     /** Our own pipes change their cover in place (turned, replaced), so the cached shapes go with it. */
@@ -201,7 +181,6 @@ public final class FacadeCover {
     public void clear() {
         facade = null;
         disguise = null;
-        forgetUnread();
         forgetShapes();
         facadeItem = ItemStack.EMPTY;
         disguiseItem = ItemStack.EMPTY;
@@ -213,21 +192,10 @@ public final class FacadeCover {
 
     public void save(CompoundTag tag, HolderLookup.Provider registries) {
         if (facade == null) {
-            // A facade whose mod is gone: the whole cover as it was saved.
-            if (unreadCover != null && unreadKeys.contains(FACADE_KEY)) {
-                tag.put(TAG, unreadCover.copy());
-            }
-
             return;
         }
 
         var cover = writeLook();
-
-        for (var key : unreadKeys) {
-            if (unreadCover != null && unreadCover.contains(key)) {
-                cover.put(key, unreadCover.get(key).copy());
-            }
-        }
 
         if (!facadeItem.isEmpty()) {
             cover.put(FACADE_ITEM_KEY, facadeItem.save(registries));
@@ -279,30 +247,18 @@ public final class FacadeCover {
             var readFacade = NbtUtils.readBlockState(blocks, cover.getCompound(FACADE_KEY));
             facade = readFacade.getBlock() instanceof FacadeBlock ? readFacade : null;
 
+            // A facade, disguise or item whose mod was removed reads as nothing and is simply lost.
             if (facade == null) {
-                if (namesSomething(cover.getCompound(FACADE_KEY))) {
-                    unreadKeys.add(FACADE_KEY);
-                    unreadCover = cover.copy();
-                }
-
                 return;
             }
 
             if (cover.contains(DISGUISE_KEY)) {
                 var readDisguise = NbtUtils.readBlockState(blocks, cover.getCompound(DISGUISE_KEY));
                 disguise = readDisguise.isAir() ? null : readDisguise;
-
-                if (disguise == null && namesSomething(cover.getCompound(DISGUISE_KEY))) {
-                    unreadKeys.add(DISGUISE_KEY);
-                }
             }
 
             facadeItem = readItem(cover, FACADE_ITEM_KEY, registries);
             disguiseItem = readItem(cover, DISGUISE_ITEM_KEY, registries);
-
-            if (!unreadKeys.isEmpty()) {
-                unreadCover = cover.copy();
-            }
         }
     }
 
@@ -311,19 +267,7 @@ public final class FacadeCover {
             return ItemStack.EMPTY;
         }
 
-        var stack = ItemStack.parse(registries, cover.get(key)).orElse(ItemStack.EMPTY);
-
-        if (stack.isEmpty()) {
-            unreadKeys.add(key);
-        }
-
-        return stack;
-    }
-
-    /** {@return whether a saved block state names a block other than air} (one that read as air had its mod removed) */
-    private static boolean namesSomething(CompoundTag state) {
-        var name = state.getString("Name");
-        return !name.isEmpty() && !name.equals("minecraft:air");
+        return ItemStack.parse(registries, cover.get(key)).orElse(ItemStack.EMPTY);
     }
 
     /** The facade item given back when the cover comes off (empty when it went on in creative). */
@@ -549,8 +493,14 @@ public final class FacadeCover {
         var creative = player.getAbilities().instabuild;
 
         if (blockItem.getBlock() instanceof FacadeBlock facadeBlock && current == State.NONE) {
+            var facadeState = facadeBlock.placementState(level, player.getDirection(), hit.getDirection(), pos, hit.getLocation());
+
+            // Never box a player or mob in: like placing any block, refuse when someone stands in the cover's space.
+            if (!level.isUnobstructed(facadeState, pos, net.minecraft.world.phys.shapes.CollisionContext.of(player))) {
+                return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+            }
+
             if (!level.isClientSide) {
-                var facadeState = facadeBlock.placementState(level, player.getDirection(), hit.getDirection(), pos, hit.getLocation());
                 level.setBlock(pos, state.setValue(COVER, State.FRAME), Block.UPDATE_ALL);
                 var cover = of(level, pos);
 
@@ -702,7 +652,15 @@ public final class FacadeCover {
 
     /** The covered block itself is gone (exploded, replaced): drop the facade and its disguise block. */
     public static void dropContents(Level level, BlockPos pos, BlockState state, BlockState newState) {
-        if (state.is(newState.getBlock())) {
+        dropContents(level, pos, state, newState, false);
+    }
+
+    /**
+     * As above, for an onRemove that knows whether the block is being moved: a move (Sable ships carry the block
+     * entity's data across whole) keeps the cover, so nothing drops. Vanilla pistons never move block entities.
+     */
+    public static void dropContents(Level level, BlockPos pos, BlockState state, BlockState newState, boolean moving) {
+        if (moving || state.is(newState.getBlock())) {
             return;
         }
 

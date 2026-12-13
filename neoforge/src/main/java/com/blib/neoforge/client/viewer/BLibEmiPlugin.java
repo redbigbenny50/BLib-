@@ -105,15 +105,9 @@ public final class BLibEmiPlugin implements EmiPlugin {
         public void addWidgets(WidgetHolder widgets) {
             var font = Minecraft.getInstance().font;
             var y = 0;
-            for (var note : page.notes()) {
-                if (y > 10) {
-                    break;
-                }
-                var lines = font.split(note, ViewerLayout.WIDTH);
-                if (!lines.isEmpty()) {
-                    widgets.addText(lines.get(0), 0, y, 0x404040, false);
-                }
-                y += 10;
+            for (var line : ViewerLayout.noteLines(font, page.notes())) {
+                widgets.addText(line, 0, y, 0x404040, false);
+                y += ViewerLayout.NOTE_LINE_HEIGHT;
             }
 
             var pageInputs = page.inputs();

@@ -19,7 +19,16 @@ public interface AzEasingType {
 
     StreamCodec<FriendlyByteBuf, AzEasingType> STREAM_CODEC = StreamCodec.of(
         (buf, val) -> buf.writeUtf(val.name()),
-        buf -> Objects.requireNonNull(AzEasingTypeRegistry.getOrNull(buf.readUtf()))
+        buf -> {
+            // name() is the display name ("Catmull-Rom", "Bezier After") for two types, not their registry key
+            // ("catmullrom", "bezier_after"): read both forms.
+            var name = buf.readUtf();
+            var type = AzEasingTypeRegistry.getOrNull(name);
+            if (type == null) {
+                type = AzEasingTypeRegistry.getOrNull(name.toLowerCase(java.util.Locale.ROOT).replace("-", "").replace(' ', '_'));
+            }
+            return Objects.requireNonNull(type, name);
+        }
     );
 
     default double apply(AzAnimationPoint animationPoint) {

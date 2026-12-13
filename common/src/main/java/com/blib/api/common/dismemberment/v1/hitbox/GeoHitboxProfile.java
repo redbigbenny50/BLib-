@@ -557,6 +557,16 @@ public final class GeoHitboxProfile {
             placement = placement.add(climbPose.offset());
         }
         var scale = entity.getScale();
+        // A data file may give a negative padding to tighten a limb; a cube thinner than twice that shrinks to nothing
+        // and is skipped, as a zero-sized cube is above, rather than failing every hit on the mob.
+        var halfExtents = new Vec3(size.x * scale * 0.5D, size.y * scale * 0.5D, size.z * scale * 0.5D).add(
+            rule.padding() * scale,
+            rule.padding() * scale,
+            rule.padding() * scale
+        );
+        if (!(halfExtents.x > 0.0D) || !(halfExtents.y > 0.0D) || !(halfExtents.z > 0.0D)) {
+            return null;
+        }
 
         return new LimbHitboxVolume(
             rule.limbId(),
@@ -567,11 +577,7 @@ public final class GeoHitboxProfile {
             mapAxis(localX, worldX, worldY, worldZ),
             mapAxis(localY, worldX, worldY, worldZ),
             mapAxis(localZ, worldX, worldY, worldZ),
-            new Vec3(size.x * scale * 0.5D, size.y * scale * 0.5D, size.z * scale * 0.5D).add(
-                rule.padding() * scale,
-                rule.padding() * scale,
-                rule.padding() * scale
-            ),
+            halfExtents,
             rule.healthDamageMultiplier(),
             rule.limbDamageMultiplier(),
             rule.limbDamageThreshold(),
@@ -707,7 +713,8 @@ public final class GeoHitboxProfile {
      * @param healthDamageMultiplier multiplies normal health damage on a hit (2.0 is a headshot)
      * @param limbDamageMultiplier   how much of a hit counts towards severing
      * @param limbDamageThreshold    damage the limb absorbs before detaching; 0 means never
-     * @param padding                extra size around every visible cube, in blocks (not applied to hitbox groups)
+     * @param padding                extra size around every visible cube, in blocks (not applied to hitbox groups);
+     *                               negative shrinks, and a cube shrunk to nothing is left out
      * @param includeDescendants     whether child bones belong to the limb too
      * @param tags                   free labels, see {@link LimbHitboxVolume#tags()}
      */

@@ -22,8 +22,11 @@ public class BLibNeoForge {
         NeoForge.EVENT_BUS.addListener(
             net.neoforged.bus.api.EventPriority.LOWEST,
             (net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) -> {
+                // A real player breaking it, not a machine's fake player asking permission (quarries, miners, AE2
+                // planes): cancelling for them popped covers off every pipe in a machine's area and told it "no".
                 if (
                     !event.isCanceled()
+                        && !(event.getPlayer() instanceof net.neoforged.neoforge.common.util.FakePlayer)
                         && event.getLevel() instanceof net.minecraft.world.level.Level level
                         && com.blib.api.common.block.v1.facade.FacadeCover.tryBreakCover(
                             level,

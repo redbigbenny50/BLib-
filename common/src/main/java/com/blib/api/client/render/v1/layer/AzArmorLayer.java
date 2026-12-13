@@ -102,6 +102,13 @@ public class AzArmorLayer<T extends LivingEntity> implements AzRenderLayer<UUID,
         ItemStack armorStack
     ) {
         var slot = getEquipmentSlotForBone(context, bone, armorStack);
+
+        // Sleeve bones may report a hand slot, but sleeves are the chestplate's. Armour renderers from other mods
+        // (GeckoLib) hide every bone for a slot they don't know, which drew chestplates without sleeves.
+        if (slot.getType() == EquipmentSlot.Type.HAND) {
+            slot = EquipmentSlot.CHEST;
+        }
+
         var model = getModelForItem(slot);
         var modelPart = getModelPartForBone(context, bone, model);
         var renderer = AzArmorRendererRegistry.getOrNull(armorStack);
@@ -309,6 +316,8 @@ public class AzArmorLayer<T extends LivingEntity> implements AzRenderLayer<UUID,
         return (HumanoidModel<T>) (slot == EquipmentSlot.LEGS ? INNER_ARMOR_MODEL : OUTER_ARMOR_MODEL);
     }
 
+    private java.util.@org.jetbrains.annotations.Nullable Map<net.minecraft.world.level.block.SkullBlock.Type, net.minecraft.client.model.SkullModelBase> skullModels;
+
     protected void renderSkullAsArmor(
         AzRendererPipelineContext<UUID, T> context,
         AzBone bone,
@@ -316,8 +325,15 @@ public class AzArmorLayer<T extends LivingEntity> implements AzRenderLayer<UUID,
         AbstractSkullBlock skullBlock
     ) {
         var type = skullBlock.getType();
-        var model = SkullBlockRenderer.createSkullRenderers(Minecraft.getInstance().getEntityModels())
-            .get(type);
+
+        // Built once per layer, as vanilla's CustomHeadLayer does: every call bakes every skull model afresh (and on
+        // NeoForge posts an event to all mods), which ran every frame for each mob wearing a head. Layers are made
+        // again on a resource reload, so this never outlives the models it was built from.
+        if (skullModels == null) {
+            skullModels = SkullBlockRenderer.createSkullRenderers(Minecraft.getInstance().getEntityModels());
+        }
+
+        var model = skullModels.get(type);
         var renderType = SkullBlockRenderer.getRenderType(type, stack.get(DataComponents.PROFILE));
 
         context.poseStack().pushPose();

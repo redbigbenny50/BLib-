@@ -45,7 +45,7 @@ public final class FactionMembershipIO {
         try (var stream = Files.list(membershipDir)) {
             stream
                 .filter(p -> SHARD_FILE_PATTERN.matcher(p.getFileName().toString()).matches())
-                .forEach(shardFile -> loadShard(shardFile, memberships, shardManager));
+                .forEach(shardFile -> loadShard(server, shardFile, memberships, shardManager));
         } catch (IOException e) {
             LOGGER.error("Failed to list faction membership shard files in {}", membershipDir, e);
         }
@@ -69,6 +69,7 @@ public final class FactionMembershipIO {
     }
 
     private static void loadShard(
+        MinecraftServer server,
         Path shardFile,
         Map<ResourceLocation, FactionMembership> memberships,
         ShardManager<ResourceLocation> shardManager
@@ -80,7 +81,15 @@ public final class FactionMembershipIO {
             return;
         }
 
-        var tag = FactionIO.readCompressed(shardFile);
+        var tag = FactionIO.readCompressedOrNull(shardFile);
+
+        if (tag == null) {
+            // The membership file was damaged and set aside. Its factions cannot load, and the next new faction would
+            // reuse this shard and rewrite the matching data files without them, so set those aside with it.
+            FactionDataIO.setAsideShard(server, shardIndex);
+            return;
+        }
+
         var membershipsTag = tag.getCompound(KEY_MEMBERSHIPS);
 
         for (var key : membershipsTag.getAllKeys()) {

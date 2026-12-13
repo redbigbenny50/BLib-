@@ -50,6 +50,14 @@ public abstract class MixinLivingEntity_BLibShieldBlocking {
             return;
         if (source.is(DamageTypeTags.BYPASSES_SHIELD))
             return;
+        // Vanilla refuses these before it ever asks the shield; this runs at HEAD, so it must too, or a hit the mob
+        // could not take (invulnerable, already dying, fire under Fire Resistance) still wore the shield and could
+        // disable it.
+        if (
+            self.isInvulnerableTo(source) || self.isDeadOrDying()
+                || source.is(DamageTypeTags.IS_FIRE) && self.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE)
+        )
+            return;
         if (!self.isBlocking())
             return;
 

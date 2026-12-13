@@ -31,8 +31,9 @@ import com.blib.mod.BLib;
 
 /**
  * Per-mob health, damage, armor, toughness and speed, set on the settings screen and saved to
- * {@code config/<module>-mobstats.json} (only values that differ). Applied as attribute modifiers, never base values,
- * scaling non-zero stats and adding to zero ones; live mobs update at once and keep their health fraction.
+ * {@code config/<module>-mobstats.json} (only values that differ). Applied as one modifier that adds the difference
+ * from the mob's base value, never by changing the base, so other flat bonuses (a strain's share, genes, worn armor)
+ * are added on top and not scaled with it; live mobs update at once and keep their health fraction.
  */
 public final class MobStats {
 
@@ -403,9 +404,10 @@ public final class MobStats {
                 continue;
             }
 
-            AttributeModifier modifier = base > 0.0
-                ? new AttributeModifier(MODIFIER, wanted / base - 1.0, AttributeModifier.Operation.ADD_MULTIPLIED_BASE)
-                : new AttributeModifier(MODIFIER, wanted - base, AttributeModifier.Operation.ADD_VALUE);
+            // A flat difference, not a multiplier: vanilla's ADD_MULTIPLIED_BASE also multiplies every other flat
+            // modifier, which would scale strain, gene and armor bonuses a second time. Mobs saved with the old
+            // multiplier get it swapped here, as the operation differs.
+            var modifier = new AttributeModifier(MODIFIER, wanted - base, AttributeModifier.Operation.ADD_VALUE);
 
             if (
                 existing != null && existing.operation() == modifier.operation() && Math.abs(existing.amount() - modifier.amount()) < 1.0E-9
@@ -425,7 +427,8 @@ public final class MobStats {
 
     /**
      * {@return an attribute's base value with this screen's change counted in} - for a mod that works out its own
-     * bonuses from the base value (a strain's +20%), so the bonus follows the stat set here.
+     * bonuses from the base value (a strain's +20%), so the bonus is a share of the stat set here. Old saves may still
+     * hold the earlier multiplier form until the mob loads, so both forms are read.
      */
     public static double effectiveBase(LivingEntity living, Holder<Attribute> attribute) {
         var instance = living.getAttribute(attribute);

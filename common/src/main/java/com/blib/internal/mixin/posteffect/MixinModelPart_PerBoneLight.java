@@ -11,11 +11,15 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 import com.blib.api.client.posteffect.v1.BLibPerBoneLightContext;
+import com.blib.internal.client.posteffect.BLibIrisClassificationPass;
+import com.blib.internal.client.posteffect.BLibLevelRenderState;
 
 /**
  * In thermal vision, replaces the entity's {@code packedLight} with light sampled at each bone's world position, so
- * heat varies per bone. The entity PoseStack holds no camera rotation, so its origin is the bone's camera-relative
- * position; adding the camera position gives world coordinates. No-op outside thermal mode.
+ * heat varies per bone. Vanilla's entity PoseStack holds no camera rotation (the camera rotation is on the model-view
+ * stack), so its origin is the bone's camera-relative position; adding the camera position gives world coordinates.
+ * BLib's shader-pack classification pass draws with the camera rotation in the PoseStack, so there the offset is turned
+ * back by the inverse view rotation first. No-op outside thermal mode.
  */
 @Mixin(ModelPart.class)
 public abstract class MixinModelPart_PerBoneLight {
@@ -28,11 +32,25 @@ public abstract class MixinModelPart_PerBoneLight {
             return packedLight;
         }
 
-        // No camera rotation in this matrix (see the class doc), so the transformed origin is the bone's position
-        // relative to the camera. The origin transformed by the matrix is just its translation column.
+        // The origin transformed by the matrix is just its translation column: the bone's position relative to the
+        // camera, rotated by the camera only inside the classification pass (see the class doc).
         var matrix = pose.pose();
         var cam = ctx.cameraPos();
-        var bonePos = BlockPos.containing(cam.x + matrix.m30(), cam.y + matrix.m31(), cam.z + matrix.m32());
+        double x = matrix.m30();
+        double y = matrix.m31();
+        double z = matrix.m32();
+
+        if (BLibIrisClassificationPass.isInsidePass()) {
+            var inv = BLibLevelRenderState.viewMatrixInverse();
+            double rx = inv.m00() * x + inv.m10() * y + inv.m20() * z;
+            double ry = inv.m01() * x + inv.m11() * y + inv.m21() * z;
+            double rz = inv.m02() * x + inv.m12() * y + inv.m22() * z;
+            x = rx;
+            y = ry;
+            z = rz;
+        }
+
+        var bonePos = BlockPos.containing(cam.x + x, cam.y + y, cam.z + z);
 
         var level = ctx.level();
         int blockLight = Math.max(level.getBrightness(LightLayer.BLOCK, bonePos), ctx.blockLightFloor());

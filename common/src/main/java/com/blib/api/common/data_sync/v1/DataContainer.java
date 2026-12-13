@@ -155,11 +155,8 @@ public class DataContainer implements NBTSerializable {
             return;
         }
 
+        // Both loaders' tracking send already includes the entity itself when it is a player.
         BLib.MOD.networking().sendToAllClientsTrackingEntity(entity, payload);
-
-        if (entity instanceof net.minecraft.server.level.ServerPlayer self) {
-            BLib.MOD.networking().sendToClient(self, payload);
-        }
     }
 
     public boolean isDirty() {

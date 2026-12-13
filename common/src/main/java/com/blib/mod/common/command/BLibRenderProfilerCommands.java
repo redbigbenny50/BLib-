@@ -16,8 +16,8 @@ import com.blib.internal.client.profiling.profile.ReportWriter;
 import com.blib.mod.BLib;
 
 /**
- * The {@code /blib_render_profiler} client command: {@code start [jfr]}, {@code stop [label]} (reports go to
- * {@code <game dir>/azurelibprofiler/}), {@code reset} and {@code status}.
+ * The {@code /blibclient renderprofiler} client command: {@code start [jfr]}, {@code stop [label]} (reports go to
+ * {@code <game dir>/blib/}), {@code reset} and {@code status}.
  */
 @ApiStatus.Internal
 public final class BLibRenderProfilerCommands {

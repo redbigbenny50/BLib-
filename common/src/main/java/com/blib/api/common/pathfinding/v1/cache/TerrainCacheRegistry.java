@@ -53,12 +53,40 @@ public final class TerrainCacheRegistry {
     }
 
     /**
+     * Called on the server thread when a chunk unloads. Drops that chunk's sections from every cache of the level, so
+     * the caches only hold loaded areas instead of every area searched since the server started. One spare section
+     * above and below the build height covers searches that probed just outside it.
+     */
+    public static void onChunkUnload(Level level, int chunkX, int chunkZ) {
+        var levelCaches = mapFor(level).get(level);
+
+        if (levelCaches == null) {
+            return;
+        }
+
+        var minSectionY = level.getMinSection() - 1;
+        var maxSectionY = level.getMaxSection();
+
+        for (var cache : levelCaches.values()) {
+            cache.invalidateColumn(chunkX, chunkZ, minSectionY, maxSectionY);
+        }
+    }
+
+    /**
      * Removes all caches for a level (call on level unload).
      * <p>
-     * Nothing calls this yet; {@link #clear()} at server stop is what releases worlds.
+     * BLib has no level-unload event; {@link #pruneUnloaded} and {@link #clear()} at server stop release worlds.
      */
     public static void onLevelUnload(Level level) {
         mapFor(level).remove(level);
+    }
+
+    /**
+     * Drops the caches of server levels the server no longer holds, so a dimension a mod unloads while the server runs
+     * is not kept in memory until the server stops. Called every few seconds from the server tick.
+     */
+    public static void pruneUnloaded(net.minecraft.server.MinecraftServer server) {
+        CACHES.keySet().removeIf(level -> server.getLevel(level.dimension()) != level);
     }
 
     /**

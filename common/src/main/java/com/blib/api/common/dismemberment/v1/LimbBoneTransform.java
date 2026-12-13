@@ -8,7 +8,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Optional per-bone static transform applied while rendering a detached limb.
+ * Optional per-bone static transform applied while rendering a detached limb. Like an animation keyframe, the rotation
+ * (degrees) is added to the bone's rest rotation from the geo; position and scale replace the bone's values.
  */
 public record LimbBoneTransform(
     Optional<Vec3> position,

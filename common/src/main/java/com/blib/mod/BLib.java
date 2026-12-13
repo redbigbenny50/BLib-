@@ -5,7 +5,6 @@ import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -151,6 +150,7 @@ public class BLib {
         });
         BLib.MOD.events().onServerStopped().register(server -> com.blib.mod.common.blood.BloodServer.onServerStopped());
         BLib.MOD.events().onServerStopped().register(server -> com.blib.mod.common.network.LimbHitboxSettingsSync.onServerStopped());
+        BLib.MOD.events().onServerStopped().register(server -> com.blib.api.common.threat.v1.ThreatBeacons.clear());
         BLib.MOD.events().onTagsUpdated().register((registryAccess, fromClientPacket) -> {
             if (fromClientPacket) {
                 com.blib.api.common.blood.v1.BloodTypeRegistry.CLIENT.clearCache();
@@ -169,6 +169,10 @@ public class BLib {
             if (!level.isClientSide && level.dimension() == Level.OVERWORLD) {
                 BLibEntityReferenceManager.INSTANCE.tick(level.getServer());
                 BLibTerritoryManager.INSTANCE.flushPendingClaimStoreSaves(level.getServer());
+                // Forget terrain caches of dimensions a mod unloaded while the server runs.
+                if (level.getServer().getTickCount() % 200 == 0) {
+                    TerrainCacheRegistry.pruneUnloaded(level.getServer());
+                }
             }
         });
 
@@ -191,6 +195,7 @@ public class BLib {
         BLib.MOD.events().onServerStopped().register(BLibTerritoryManager.INSTANCE::flushPendingClaimStoreSaves);
         BLib.MOD.events().onServerStopped().register(BLibDataStoreManager.INSTANCE::onServerStopped);
         BLib.MOD.events().onServerStopped().register(BLibPlayerClaimContestNotifier.INSTANCE::clear);
+        BLib.MOD.events().onServerStopped().register(server -> com.blib.api.common.pathfinding.v1.movement.SurfaceClimbDebug.clear());
         BLib.MOD.events().onServerStopped().register(GOAPDebugTracker.INSTANCE::clear);
         BLib.MOD.events().onServerStopped().register(server -> {
             ClaimAwarenessTracker.clear();
@@ -199,7 +204,8 @@ public class BLib {
             com.blib.internal.common.goap.BLibGoapErrors.clear();
             FACTION_METADATA_SENT.clear();
         });
-        // A player logging out leaves their claim HUD state behind; drop it so a relog resends settings and notices.
+        // A player logging out leaves their claim HUD state and climb debug watch behind; drop them so a relog resends
+        // settings and notices.
         BLib.MOD.events().onEntityRemove().register((entity, reason) -> {
             if (
                 entity instanceof net.minecraft.server.level.ServerPlayer player
@@ -207,6 +213,8 @@ public class BLib {
             ) {
                 ClaimAwarenessTracker.onPlayerDisconnect(player.getUUID());
                 FACTION_METADATA_SENT.remove(player.getUUID());
+                // Climb logging is per watcher; left on for a player who has gone, it kept every climbing mob logging.
+                com.blib.api.common.pathfinding.v1.movement.SurfaceClimbDebug.setWatching(player.getUUID(), false);
             }
         });
         // Release every world's terrain caches; see TerrainCacheRegistry.clear() for why this is safe.
@@ -247,25 +255,22 @@ public class BLib {
         BLib.MOD.events().onServerStopped().register(BLibTerritoryManager.INSTANCE::onServerStopped);
         BLib.MOD.events().onChunkLoad().register(BLibTerritoryManager.INSTANCE::onChunkLoaded);
         BLib.MOD.events().onChunkLoad().register(BLibEntityReferenceManager.INSTANCE::onChunkLoaded);
+        BLib.MOD.events()
+            .onChunkLoad()
+            .register(
+                (level, chunk) -> com.blib.api.common.pathfinding.v1.cache.BlockChangeLog.recordChunkLoaded(level, chunk.getPos())
+            );
         BLib.MOD.events().onChunkUnload().register(BLibTerritoryManager.INSTANCE::onChunkUnloaded);
+        // Terrain classification is kept only for loaded chunks; see TerrainCacheRegistry.onChunkUnload.
+        BLib.MOD.events()
+            .onChunkUnload()
+            .register(
+                (level, chunk) -> TerrainCacheRegistry.onChunkUnload(level, chunk.getPos().x, chunk.getPos().z)
+            );
 
-        BLib.MOD.events().onChunkLoad().register((level, chunk) -> {
-            var pos = chunk.getPos();
-            var claimants = BLibTerritoryManager.INSTANCE.getClaimants(level, pos);
-
-            if (!claimants.isEmpty()) {
-                // Players in this dimension only: a claim elsewhere is not on their map.
-                for (var player : ((net.minecraft.server.level.ServerLevel) level).players()) {
-                    if (player.connection != null) {
-                        var payload = BLibTerritoryManager.INSTANCE.buildSyncPayloadForPlayer(level, pos, player);
-
-                        if (!payload.entries().isEmpty()) {
-                            BLib.MOD.networking().sendToClient(player, payload);
-                        }
-                    }
-                }
-            }
-        });
+        // A chunk's claims are sent to each player when vanilla sends them the chunk (MixinPlayerChunkSender), not on
+        // the server's chunk load: a chunk kept loaded by someone else never loads again for a player who arrives
+        // later.
 
         BLib.MOD.events()
             .onChunkClaimAdded()
@@ -278,8 +283,9 @@ public class BLib {
         BLib.MOD.events()
             .onChunkClaimAdded()
             .register((level, pos, claimant) -> {
-                // Players in this dimension only: a claim elsewhere is not on their map.
-                for (var player : ((net.minecraft.server.level.ServerLevel) level).players()) {
+                // Every player, not just this dimension's: the client keeps claims for every dimension (the payload
+                // names it), and a player elsewhere would otherwise keep a stale claim on their map until they relog.
+                for (var player : level.getServer().getPlayerList().getPlayers()) {
                     var payload = BLibTerritoryManager.INSTANCE.buildSyncPayloadForPlayer(level, pos, player);
                     BLib.MOD.networking().sendToClient(player, payload);
                 }
@@ -288,8 +294,9 @@ public class BLib {
         BLib.MOD.events()
             .onChunkClaimRemoved()
             .register((level, pos, claimant) -> {
-                // Players in this dimension only: a claim elsewhere is not on their map.
-                for (var player : ((net.minecraft.server.level.ServerLevel) level).players()) {
+                // Every player, not just this dimension's: the client keeps claims for every dimension (the payload
+                // names it), and a player elsewhere would otherwise keep a stale claim on their map until they relog.
+                for (var player : level.getServer().getPlayerList().getPlayers()) {
                     var payload = BLibTerritoryManager.INSTANCE.buildSyncPayloadForPlayer(level, pos, player);
                     BLib.MOD.networking().sendToClient(player, payload);
                 }
@@ -340,12 +347,14 @@ public class BLib {
             .onEntityLoad()
             .register(entity -> {
                 if (entity instanceof ServerPlayer player) {
+                    // A TickTask is not a delay: the server runs it at its next idle moment, normally within this tick.
+                    // Nothing here needs to wait; the login packets are already out.
                     player.server.tell(
                         new TickTask(
                             player.server.getTickCount() + 20,
                             () -> {
                                 // connection is never cleared, so also check the player is still online: one who
-                                // left within the second would otherwise be marked as sent after their logout cleared
+                                // left before this ran would otherwise be marked as sent after their logout cleared
                                 // the mark, and never get faction names again until the server restarts.
                                 if (player.connection != null && !player.hasDisconnected()) {
                                     // Every faction's metadata once per login; respawns and portal trips reuse what the
@@ -365,6 +374,11 @@ public class BLib {
                                         );
                                     com.blib.mod.common.blood.BloodServer.onJoin(player);
                                     com.blib.mod.common.network.LimbHitboxSettingsSync.onJoin(player);
+                                    // A player never tracks itself, and the client builds a new player with default
+                                    // values on every login, respawn and portal trip, so send all of its own synced
+                                    // values here (genes such as climbing are read from them on its own client).
+                                    ((DataUser) player).getDataContainer()
+                                        .syncToClient(player, DataContainer.SyncType.ALL, player);
                                 }
                             }
                         )
@@ -401,8 +415,10 @@ public class BLib {
                 }
 
                 // A GOAP actor discarded or changing dimension: its running actions' onFinish cleanup (reservations,
-                // claimed eggs, carried flags) runs now, as it does on death. Not on a chunk unload: the mob is saved
-                // and replans when it loads, and some cleanups set blocks, which must not run while a chunk unloads.
+                // claimed eggs, carried flags) runs now, as it does on death. Not for an unload reason: the mob is
+                // saved and replans when it loads. A mob discarded while its chunk unloads (avp_alien banks members
+                // that way) does run them, which is wanted since it never comes back to release its claims, so a
+                // cleanup that touches blocks must check the chunk is loaded first (see NeoMoveToPosAction).
                 if (
                     (reason == Entity.RemovalReason.DISCARDED || reason == Entity.RemovalReason.CHANGED_DIMENSION)
                         && entity instanceof com.blib.internal.common.goap.GoapAgentHolder holder
@@ -577,13 +593,11 @@ public class BLib {
     }
 
     private static void syncDataForTrackedEntity(Entity trackedEntity, Player player) {
-        if (trackedEntity instanceof LivingEntity livingEntity) {
-            ((DataUser) livingEntity).getDataContainer()
-                .syncToClient(
-                    livingEntity,
-                    DataContainer.SyncType.ALL,
-                    player instanceof net.minecraft.server.level.ServerPlayer serverPlayer ? serverPlayer : null
-                );
+        // Every entity can carry synced values (acid pools do), so a new watcher gets them all, living or not.
+        // Nothing is sent when the entity has no network-synced values.
+        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            ((DataUser) trackedEntity).getDataContainer()
+                .syncToClient(trackedEntity, DataContainer.SyncType.ALL, serverPlayer);
         }
 
         // Blood already on its weapon.

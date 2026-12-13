@@ -26,8 +26,7 @@ import com.blib.internal.client.render.item.config.BLibItemRendererConfigs;
  *                           {@code idleTransforms}.
  * @param isBlocking         Per-frame blocking check; the default reads the local player, so it suits first person
  *                           only.
- * @param assetConfigId      Asset id when built with {@link #fromAsset} (used by the modeler inspector); null
- *                           otherwise.
+ * @param assetConfigId      Asset id when built with {@link #fromAsset}; null otherwise.
  */
 public record BLibGeoBoneItemRendererConfig(
     ResourceLocation geoModel,

@@ -61,9 +61,14 @@ public class ChunkClaimDataStore implements DataStore {
             return false;
         }
 
-        claimants.add(to);
+        // When the target already claimed this chunk, only the removal is news; firing "added" too made every listener
+        // send a sync packet for a change that did not happen.
+        var added = claimants.add(to);
         fireClaimRemoved(from);
-        fireClaimAdded(to);
+
+        if (added) {
+            fireClaimAdded(to);
+        }
 
         return true;
     }

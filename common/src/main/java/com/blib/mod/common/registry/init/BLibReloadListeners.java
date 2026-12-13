@@ -33,6 +33,13 @@ public class BLibReloadListeners {
         if (BLibAPI.getDistributionType() == DistributionEnvironmentType.CLIENT) {
             REGISTRY.register("blib_limb_visuals", new LimbVisualsLoader(), PackType.CLIENT_RESOURCES);
             REGISTRY.register("blib_item_renderers", new BLibItemRendererConfigLoader(), PackType.CLIENT_RESOURCES);
+            // Blood stain layout and weapon blood masks are read from the resource packs; reload them with the packs.
+            REGISTRY.register(
+                "blib_blood_sprites",
+                (net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> com.blib.mod.client.blood.BloodSprites
+                    .reloaded(),
+                PackType.CLIENT_RESOURCES
+            );
         }
     }
 

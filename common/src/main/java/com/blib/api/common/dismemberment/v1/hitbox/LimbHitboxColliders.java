@@ -91,7 +91,10 @@ public final class LimbHitboxColliders {
 
     private LimbHitboxColliders() {}
 
-    /** True once any tagged mob with a solid or platform limb has been seen. Every hook returns at once until then. */
+    /**
+     * True once any tagged mob with a solid or platform limb has been seen. The collision hooks return at once until
+     * then; {@link #tickPlatform} is what finds the first one, so it runs its own cheap type check instead.
+     */
     public static boolean present() {
         return present;
     }

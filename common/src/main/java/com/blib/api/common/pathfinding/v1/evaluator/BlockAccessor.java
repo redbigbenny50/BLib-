@@ -59,6 +59,15 @@ public final class BlockAccessor {
 
     private boolean @Nullable [] propertyComputed;
 
+    /** Whether each block state is another mod's pipe that can carry a facade cover. */
+    private boolean @Nullable [] coverableCache;
+
+    /**
+     * Facade covers on other mods' pipes, taken on the server thread before the search. Covers live beside the block
+     * state, so a state alone never shows them; the store is concurrent, so an async search may read it.
+     */
+    private com.blib.api.common.block.v1.facade.ExternalFacadeCovers.@Nullable Store facadeCovers;
+
     private @Nullable LevelReader level;
 
     /**
@@ -67,6 +76,17 @@ public final class BlockAccessor {
     public void prepare(LevelReader level) {
         this.level = level;
         resetChunkCache();
+        captureFacadeCovers(level);
+    }
+
+    /**
+     * Takes the level's facade covers for this search. Call on the server thread (after {@link #prepareAsync()} for an
+     * async search).
+     */
+    public void captureFacadeCovers(@Nullable LevelReader level) {
+        facadeCovers = level instanceof net.minecraft.world.level.Level fullLevel
+            ? com.blib.api.common.block.v1.facade.ExternalFacadeCovers.store(fullLevel)
+            : null;
     }
 
     /**
@@ -75,6 +95,7 @@ public final class BlockAccessor {
      */
     public void prepareAsync() {
         this.level = null;
+        this.facadeCovers = null;
         resetChunkCache();
     }
 
@@ -227,7 +248,44 @@ public final class BlockAccessor {
     }
 
     public VoxelShape getCollisionShape(BlockState state, int x, int y, int z) {
-        return state.getCollisionShape(blockGetter(), new BlockPos(x, y, z), CollisionContext.empty());
+        var pos = new BlockPos(x, y, z);
+        var shape = state.getCollisionShape(blockGetter(), pos, CollisionContext.empty());
+
+        // With a level the cover is added by the block-state mixin; an async search has none, so add it here.
+        if (level == null && facadeCovers != null && isCoverable(state)) {
+            shape = com.blib.api.common.block.v1.facade.ExternalFacadeCovers.withStoredCover(shape, facadeCovers, pos);
+        }
+
+        return shape;
+    }
+
+    /**
+     * {@link #isSolid} for a position: a facade cover on another mod's pipe counts as its facade would (a full cover is
+     * a wall, a slab cover is not), since the pipe's own state cannot show it.
+     */
+    public boolean isSolidAt(BlockState state, int x, int y, int z) {
+        if (isSolid(state)) {
+            return true;
+        }
+
+        var facade = coverFacade(state, x, y, z);
+        return facade != null && isSolid(facade);
+    }
+
+    /** The facade of a cover on another mod's pipe at this position, or null. */
+    public @Nullable BlockState coverFacade(BlockState state, int x, int y, int z) {
+        if (facadeCovers == null || !isCoverable(state)) {
+            return null;
+        }
+
+        var cover = facadeCovers.get(BlockPos.asLong(x, y, z));
+        return cover == null ? null : cover.getFacade();
+    }
+
+    private boolean isCoverable(BlockState state) {
+        var id = Block.BLOCK_STATE_REGISTRY.getId(state);
+        ensurePropertyCached(state, id);
+        return coverableCache[id];
     }
 
     public boolean isCollisionShapeFullBlock(BlockState state, int x, int y, int z) {
@@ -252,6 +310,7 @@ public final class BlockAccessor {
             climbableCache = new boolean[stateCount];
             liquidCache = new boolean[stateCount];
             passableCache = new boolean[stateCount];
+            coverableCache = new boolean[stateCount];
             propertyComputed = new boolean[stateCount];
         }
     }
@@ -266,6 +325,7 @@ public final class BlockAccessor {
             climbableCache[id] = climbable;
             // A ladder is "solid" (thin collision) but a body passes into it: passable, not blocked.
             passableCache[id] = (!solid || climbable) && !liquid;
+            coverableCache[id] = com.blib.api.common.block.v1.facade.ExternalFacadeCovers.isCoverable(state.getBlock());
             propertyComputed[id] = true;
         }
     }

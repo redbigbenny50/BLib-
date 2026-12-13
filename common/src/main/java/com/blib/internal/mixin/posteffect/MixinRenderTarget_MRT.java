@@ -12,8 +12,8 @@ import com.blib.internal.client.posteffect.BLibMainTargetMRT;
 
 /**
  * Re-allocates the MRT auxiliary attachments when a {@link MainTarget} resizes, and frees them in
- * {@code destroyBuffers} so resizing doesn't leak textures. The {@code instanceof MainTarget} check skips every other
- * render target.
+ * {@code destroyBuffers} (when they are on the main target) so resizing doesn't leak textures. The
+ * {@code instanceof MainTarget} check skips every other render target.
  */
 @Mixin(RenderTarget.class)
 public abstract class MixinRenderTarget_MRT {
@@ -35,7 +35,9 @@ public abstract class MixinRenderTarget_MRT {
     private void blib$destroyAuxOnDestroy(CallbackInfo ci) {
         var self = (RenderTarget) (Object) this;
 
-        if (self instanceof MainTarget) {
+        // Only free them when they live on the main target. Under a shader pack they belong to the private Iris
+        // framebuffer, and a same-size resize (GUI scale change) would otherwise leave it on deleted textures.
+        if (self instanceof MainTarget && BLibMainTargetMRT.isAttachedToMainTarget()) {
             BLibMainTargetMRT.destroy();
         }
     }

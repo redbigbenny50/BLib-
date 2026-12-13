@@ -14,8 +14,8 @@ import com.blib.api.client.render.v1.BLibTransform;
 
 /**
  * In-memory transform overrides by item id, mode and {@link ItemDisplayContext}, read every frame by
- * {@link BLibTunableItemTransforms#get}. Used by {@code /blib transform-tune} to tweak poses live; not saved across
- * launches, so dump the final values and paste them into code.
+ * {@link BLibTunableItemTransforms#get}. Nothing in BLib sets them; a mod or debug tool may, to tweak poses live. Not
+ * saved across launches, so copy the final values into code or the item renderer asset.
  */
 public final class BLibItemTransformOverrides {
 
@@ -43,14 +43,6 @@ public final class BLibItemTransformOverrides {
         new HashMap<>();
 
     /**
-     * When true, the geo-bone item renderer treats every render as if the holder were actively using the item (e.g.,
-     * raising the shield), so the {@link BLibItemTransformMode#BLOCKING} transforms are picked regardless of the
-     * holder's actual use state. Lets users tune the blocking pose with gizmos without needing to physically hold RMB
-     * the whole time.
-     */
-    private static volatile boolean FORCE_BLOCKING_ENABLED = false;
-
-    /**
      * Set around an item render (clear it in a finally) to draw the item as a wall-mounted block: the geo-bone renderer
      * then uses the {@code fixedWall} transform instead of {@link ItemDisplayContext#FIXED}.
      */
@@ -65,14 +57,6 @@ public final class BLibItemTransformOverrides {
 
     private BLibItemTransformOverrides() {
         throw new UnsupportedOperationException();
-    }
-
-    public static boolean isForceBlockingEnabled() {
-        return FORCE_BLOCKING_ENABLED;
-    }
-
-    public static void setForceBlockingEnabled(boolean enabled) {
-        FORCE_BLOCKING_ENABLED = enabled;
     }
 
     public static boolean isRenderAsWallBlock() {
@@ -92,9 +76,9 @@ public final class BLibItemTransformOverrides {
     }
 
     /**
-     * Records the base transforms a {@link BLibTunableItemTransforms} wraps so the tuner command can read the current
-     * effective value (override or base) for {@code nudge} operations. Called automatically by
-     * {@link BLibTunableItemTransforms#wrap} (snapshot) and {@code wrapDynamic} (asset-backed supplier).
+     * Records the base transforms a {@link BLibTunableItemTransforms} wraps, so the current effective value (override
+     * or base) can be read back. Called automatically by {@link BLibTunableItemTransforms#wrap} (snapshot) and
+     * {@code wrapDynamic} (asset-backed supplier).
      */
     public static void registerBase(ResourceLocation itemId, BLibItemTransformMode mode, Supplier<BLibItemTransforms> base) {
         BASES.computeIfAbsent(itemId, $ -> new EnumMap<>(BLibItemTransformMode.class)).put(mode, base);
@@ -102,8 +86,7 @@ public final class BLibItemTransformOverrides {
 
     /**
      * Returns the current effective transform — override if set, else base if registered. Returns null when neither is
-     * set for this exact mode/context (without cascading through other modes). Used by {@link #getEffective} and by the
-     * tuner command's {@code dump} so it can emit only what was explicitly set per mode.
+     * set for this exact mode/context (without cascading through other modes). Used by {@link #getEffective}.
      */
     public static @Nullable BLibTransform getModeValueOrNull(
         ResourceLocation itemId,
@@ -142,8 +125,6 @@ public final class BLibItemTransformOverrides {
      * {@link BLibItemTransformMode#BLOCKING} when blocking has nothing for the requested context, matching the
      * renderer's per-context override semantics. Falls through to {@link BLibTransform#IDENTITY} when neither mode has
      * anything to say.
-     * <p>
-     * Used by the tuner's {@code nudge} subcommand so deltas apply on top of what the player sees.
      */
     public static BLibTransform getEffective(ResourceLocation itemId, BLibItemTransformMode mode, ItemDisplayContext context) {
         var primary = getModeValueOrNull(itemId, mode, context);
@@ -163,7 +144,7 @@ public final class BLibItemTransformOverrides {
         return BLibTransform.IDENTITY;
     }
 
-    /** Items registered as tunable via {@link BLibTunableItemTransforms#wrap}. Used by command autocomplete. */
+    /** Items registered as tunable via {@link BLibTunableItemTransforms#wrap}. */
     public static Set<ResourceLocation> tunableItemIds() {
         return Set.copyOf(BASES.keySet());
     }
@@ -196,9 +177,8 @@ public final class BLibItemTransformOverrides {
 
     /**
      * Effective wall-fixed transform — override if set, else base's wall slot, else {@code null}. Mirrors
-     * {@link #getModeValueOrNull} but for the wall slot. Used by the inspector's serializer so a write back to the
-     * project pack only emits a {@code fixed_wall} entry when one was actually authored (not whenever the cascading
-     * fallback would synthesize identity).
+     * {@link #getModeValueOrNull} but for the wall slot: {@code null} means no wall transform was actually set, rather
+     * than the identity the cascading fallback would give.
      */
     public static @Nullable BLibTransform getWallEffectiveOrNull(ResourceLocation itemId, BLibItemTransformMode mode) {
         var override = getWallFixed(itemId, mode);
@@ -300,8 +280,7 @@ public final class BLibItemTransformOverrides {
 
     /**
      * Effective wall-fixed transform — override if set, then base from the wrapped tunable transforms, then
-     * {@link BLibTransform#IDENTITY} as a final fallback. Used by gizmo drag-start to read the "current" value before
-     * the user starts dragging.
+     * {@link BLibTransform#IDENTITY} as a final fallback.
      */
     public static BLibTransform getEffectiveWallFixed(ResourceLocation itemId, BLibItemTransformMode mode) {
         var override = getWallFixed(itemId, mode);
@@ -406,7 +385,7 @@ public final class BLibItemTransformOverrides {
         GROUND_FIXED_OVERRIDES.remove(itemId);
     }
 
-    /** Items with at least one override in any mode. Used by command autocomplete. */
+    /** Items with at least one override in any mode. */
     public static Set<ResourceLocation> registeredItemIds() {
         return Set.copyOf(OVERRIDES.keySet());
     }

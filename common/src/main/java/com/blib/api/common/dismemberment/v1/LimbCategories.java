@@ -12,6 +12,9 @@ public final class LimbCategories {
 
     public static final LimbCategory LEG = of("blib", "leg");
 
+    /** A torso. Not a head, so losing one never counts as a beheading or drops a head. */
+    public static final LimbCategory BODY = of("blib", "body");
+
     public static LimbCategory of(String namespace, String path) {
         return new LimbCategory(ResourceLocation.fromNamespaceAndPath(namespace, path));
     }

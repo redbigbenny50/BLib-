@@ -16,13 +16,16 @@ import org.joml.Matrix4f;
 
 /**
  * Resolves and applies the framework's standard uniforms to an effect's shader before its draw. Each uniform is looked
- * up by name; missing uniforms (i.e. ones the effect's GLSL doesn't declare) are silently skipped. The effect's GLSL
- * declares whatever subset it actually wants via {@code #include "/blib_post/std.glsl"}.
+ * up by name; missing uniforms (ones the effect's shader doesn't declare) are silently skipped. The effect declares
+ * whatever subset it actually wants in its shader JSON and fragment shader; there is no shared include file.
  */
 @ApiStatus.Internal
 public final class BLibPostEffectStdUniforms {
 
     private static final long SESSION_START_MS = Util.getMillis();
+
+    /** Reused for the fallback inverse projection, so it isn't a new matrix every frame. Render thread only. */
+    private static final Matrix4f INV_PROJ_SCRATCH = new Matrix4f();
 
     private BLibPostEffectStdUniforms() {
         throw new UnsupportedOperationException();
@@ -76,8 +79,7 @@ public final class BLibPostEffectStdUniforms {
         } else {
             var proj = RenderSystem.getProjectionMatrix();
             if (proj != null) {
-                var inv = new Matrix4f(proj).invert();
-                setMatrix4(shader, "invProjMat", inv);
+                setMatrix4(shader, "invProjMat", INV_PROJ_SCRATCH.set(proj).invert());
             }
         }
         setInt(shader, "frameCounter", BLibLevelRenderState.frameCounter());

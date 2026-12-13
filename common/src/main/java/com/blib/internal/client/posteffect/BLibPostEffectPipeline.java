@@ -167,14 +167,27 @@ public final class BLibPostEffectPipeline {
             return true;
         }
 
-        for (var effect : BLibPostEffectRegistry.ALL) {
-            if (effect.isActive()) {
+        // Indexed: this runs at every shader bind, so no iterator per call.
+        var registry = BLibPostEffectRegistry.ALL;
+
+        for (var i = 0; i < registry.size(); i++) {
+            if (registry.get(i).isActive()) {
                 return true;
             }
         }
 
         return false;
     }
+
+    /** This frame's active effects, reused every frame so picking them allocates nothing. Render thread only. */
+    private static final java.util.ArrayList<BLibPostEffectImpl> ACTIVE = new java.util.ArrayList<>();
+
+    private static final Comparator<BLibPostEffectImpl> BY_PRIORITY = Comparator.comparingInt(e -> e.spec().priority());
+
+    /** Upload scratch for an array uniform whose supplier hands back more than the shader holds; grown when needed. */
+    private static java.nio.FloatBuffer arrayScratch = BufferUtils.createFloatBuffer(256);
+
+    private static final float[] ZERO_VEC4 = new float[4];
 
     public static void run(DeltaTracker deltaTracker) {
         // Whatever happens below, the level-pass aux-write window closes here: the rest of the frame is UI rendering
@@ -196,11 +209,19 @@ public final class BLibPostEffectPipeline {
             return;
         }
 
-        var active = registry.stream()
-            .filter(BLibPostEffectImpl::isActive)
-            .filter(e -> e.shaderInstance() != null)
-            .sorted(Comparator.comparingInt(e -> e.spec().priority()))
-            .toList();
+        var active = ACTIVE;
+        active.clear();
+
+        for (var i = 0; i < registry.size(); i++) {
+            var effect = registry.get(i);
+
+            if (effect.isActive() && effect.shaderInstance() != null) {
+                active.add(effect);
+            }
+        }
+
+        // A short list: the sort does not allocate.
+        active.sort(BY_PRIORITY);
 
         if (active.isEmpty()) {
             return;
@@ -242,8 +263,8 @@ public final class BLibPostEffectPipeline {
         var source = targetA;
         var dest = targetB;
 
-        for (var effect : active) {
-            applyEffect(effect, source, dest, mainTarget, deltaTracker);
+        for (var i = 0; i < active.size(); i++) {
+            applyEffect(active.get(i), source, dest, mainTarget, deltaTracker);
             var swap = source;
             source = dest;
             dest = swap;
@@ -400,14 +421,30 @@ public final class BLibPostEffectPipeline {
             var values = array.value().get();
 
             if (values == null || values.length < 4) {
-                GL20.glUniform4fv(location, new float[4]);
+                GL20.glUniform4fv(location, ZERO_VEC4);
 
                 continue;
             }
 
             var count = Math.min(values.length / 4, array.maxCount());
 
-            GL20.glUniform4fv(location, java.util.Arrays.copyOf(values, count * 4));
+            // The usual case is an exact fit, sent as is. Otherwise only the first count vec4s go, through a kept
+            // buffer,
+            // so nothing is allocated per frame.
+            if (values.length == count * 4) {
+                GL20.glUniform4fv(location, values);
+
+                continue;
+            }
+
+            if (arrayScratch.capacity() < count * 4) {
+                arrayScratch = BufferUtils.createFloatBuffer(count * 4);
+            }
+
+            arrayScratch.clear();
+            arrayScratch.put(values, 0, count * 4);
+            arrayScratch.flip();
+            GL20.glUniform4fv(location, arrayScratch);
         }
     }
 

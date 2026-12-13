@@ -160,6 +160,10 @@ public final class BloodClient {
         }
     }
 
+    private static net.minecraft.world.InteractionHand handOf(S2CBloodHitPayload hit) {
+        return hit.offHand() ? net.minecraft.world.InteractionHand.OFF_HAND : net.minecraft.world.InteractionHand.MAIN_HAND;
+    }
+
     public static void onHit(S2CBloodHitPayload hit) {
         var level = Minecraft.getInstance().level;
 
@@ -201,7 +205,7 @@ public final class BloodClient {
                     && level.getEntity(hit.victim()) instanceof LivingEntity hiddenVictim
                     && level.getEntity(hit.attacker()) instanceof LivingEntity hiddenAttacker
             ) {
-                WeaponBlood.onHit(hiddenAttacker, hiddenVictim, hiddenType, record.damage());
+                WeaponBlood.onHit(hiddenAttacker, handOf(hit), hiddenVictim, hiddenType, record.damage());
             }
 
             return;
@@ -235,7 +239,7 @@ public final class BloodClient {
                 && BloodConfig.weaponBlood
                 && level.getEntity(hit.attacker()) instanceof LivingEntity attacker
         ) {
-            WeaponBlood.onHit(attacker, victim, type, record.damage());
+            WeaponBlood.onHit(attacker, handOf(hit), victim, type, record.damage());
         }
 
         if (victim != null && victim == Minecraft.getInstance().player) {
@@ -312,6 +316,10 @@ public final class BloodClient {
             : (origin, velocity, texels, drip) -> BloodTrace.land(level, origin, velocity, type, texels, drip, time);
 
         if (record.kind() == BloodRecord.KIND_DRIP) {
+            // A trail drop from a badly wounded mob; Bleeding Trails off hides them, stored ones included.
+            if (!BloodConfig.bleeding) {
+                return;
+            }
             sink.drop(new Vec3(record.x(), record.y(), record.z()), new Vec3(0, -0.02, 0), 1.0F + random.nextFloat() * 1.5F, true);
             return;
         }
@@ -445,7 +453,9 @@ public final class BloodClient {
     }
 
     static void emit(ClientLevel level, Vec3 at, Vec3 velocity, BloodType type, float texels, boolean drip) {
-        if (BloodDropParticle.live >= BloodConfig.maxDroplets) {
+        // Hide Blood: stains keep ageing while hidden, but no drop falls from them (it would splat and leave a new
+        // stain).
+        if (BloodConfig.hidden || BloodDropParticle.live >= BloodConfig.maxDroplets) {
             return;
         }
 
@@ -843,6 +853,10 @@ public final class BloodClient {
         if (lastLevel.get() != level) {
             lastLevel = new java.lang.ref.WeakReference<>(level);
             clearAll();
+            // The GOAP and pathfinding debug overlays have no level hook of their own; this runs every client tick
+            // and notices the new level first, so they are cleared here too or they showed the last world's data.
+            com.blib.mod.client.render.debug.PathfindingDebugState.INSTANCE.clear();
+            com.blib.mod.client.render.goap.GOAPDebugState.INSTANCE.clear();
         }
     }
 

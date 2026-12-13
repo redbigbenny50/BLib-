@@ -49,7 +49,41 @@ final class BloodReplay {
     /** Notes already shown, with when they happened (to forget them once they are too old to come again). */
     private static final Long2LongOpenHashMap SEEN = new Long2LongOpenHashMap();
 
+    /** Trail marks are grouped into spans of this many ticks. */
+    private static final long TRAIL_SPAN = 100L;
+
+    /**
+     * Chunks where this player watched a mob bleed live, by 5 second span. The server's stored trail notes for those
+     * chunks and times are skipped when they come back, or each trail would be drawn twice.
+     */
+    private static final Long2LongOpenHashMap LIVE_TRAILS = new Long2LongOpenHashMap();
+
     private BloodReplay() {}
+
+    private static long trailKey(int chunkX, int chunkZ, long span) {
+        return ChunkPos.asLong(chunkX, chunkZ) ^ span * 0x9E3779B97F4A7C15L;
+    }
+
+    /** A mob is bleeding live in front of this player here and now. */
+    static void markLiveTrail(double x, double z, long time) {
+        LIVE_TRAILS.put(trailKey(SectionPos.blockToSectionCoord(x), SectionPos.blockToSectionCoord(z), time / TRAIL_SPAN), time);
+    }
+
+    /** {@return whether this is a stored trail note for a trail this player already watched being laid} */
+    private static boolean trailSeenLive(BloodRecord record) {
+        if (record.kind() != BloodRecord.KIND_DRIP || LIVE_TRAILS.isEmpty()) {
+            return false;
+        }
+
+        var chunkX = SectionPos.blockToSectionCoord(record.x());
+        var chunkZ = SectionPos.blockToSectionCoord(record.z());
+        var span = record.time() / TRAIL_SPAN;
+
+        // The span either side too: client and server clocks can be a tick or two apart.
+        return LIVE_TRAILS.containsKey(trailKey(chunkX, chunkZ, span))
+            || LIVE_TRAILS.containsKey(trailKey(chunkX, chunkZ, span - 1))
+            || LIVE_TRAILS.containsKey(trailKey(chunkX, chunkZ, span + 1));
+    }
 
     /** {@return whether this note is new} Remembers it, so it is only ever shown once. */
     static boolean firstSight(BloodRecord record) {
@@ -72,7 +106,7 @@ final class BloodReplay {
     }
 
     static void offer(BloodRecord record) {
-        if (!firstSight(record)) {
+        if (!firstSight(record) || trailSeenLive(record)) {
             return;
         }
 
@@ -91,6 +125,10 @@ final class BloodReplay {
             SEEN.long2LongEntrySet().removeIf(entry -> now - entry.getLongValue() > BloodStore.KEEP_TICKS + 1200L);
         }
 
+        if (now % 600 == 0 && !LIVE_TRAILS.isEmpty()) {
+            LIVE_TRAILS.long2LongEntrySet().removeIf(entry -> now - entry.getLongValue() > BloodStore.KEEP_TICKS + 1200L);
+        }
+
         // Once a second: chunks that have arrived hand their notes back; ones too old by now are dropped.
         if (waiting > 0 && now % 20 == 0) {
             var iterator = WAITING.long2ObjectEntrySet().fastIterator();
@@ -98,10 +136,12 @@ final class BloodReplay {
             while (iterator.hasNext()) {
                 var entry = iterator.next();
                 var list = entry.getValue();
-                var newest = list.get(list.size() - 1);
+                // Notes are not in time order (they arrive sorted by distance), so drop the old ones one by one.
+                var before = list.size();
+                list.removeIf(record -> now - record.time() >= lifeTicks);
+                waiting -= before - list.size();
 
-                if (now - newest.time() >= lifeTicks) {
-                    waiting -= list.size();
+                if (list.isEmpty()) {
                     iterator.remove();
                 } else if (level.hasChunk(ChunkPos.getX(entry.getLongKey()), ChunkPos.getZ(entry.getLongKey()))) {
                     waiting -= list.size();
@@ -150,5 +190,6 @@ final class BloodReplay {
         WAITING.clear();
         waiting = 0;
         SEEN.clear();
+        LIVE_TRAILS.clear();
     }
 }

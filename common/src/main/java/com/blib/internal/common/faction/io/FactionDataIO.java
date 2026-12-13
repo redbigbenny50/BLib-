@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
 import com.blib.api.common.registry.v1.BLibBuiltInRegistries;
 import com.blib.internal.common.faction.BLibFactionData;
 import com.blib.internal.common.faction.serializer.FactionDataSerializer;
+import com.blib.internal.common.storage.SafeNbtIo;
 
 @ApiStatus.Internal
 public final class FactionDataIO {
@@ -62,6 +63,33 @@ public final class FactionDataIO {
                             .forEach(shardFile -> loadShard(shardFile, knownFactionIds, internalDataMap, factionIdToTypeId));
                     } catch (IOException e) {
                         LOGGER.error("Failed to list faction data shard files in {}", dataDir, e);
+                    }
+                });
+        } catch (IOException e) {
+            LOGGER.error("Failed to list namespace directories in {}", baseDir, e);
+        }
+    }
+
+    /**
+     * Moves every namespace's data file for one shard aside (kept for recovery), used when the shard's membership file
+     * could not be read.
+     */
+    public static void setAsideShard(MinecraftServer server, int shardIndex) {
+        var baseDir = FactionIO.getBlibDataPath(server);
+
+        if (!Files.isDirectory(baseDir)) {
+            return;
+        }
+
+        try (var namespaceDirs = Files.list(baseDir)) {
+            namespaceDirs
+                .filter(Files::isDirectory)
+                .forEach(namespaceDir -> {
+                    var path = FactionIO.getDataShardPath(server, namespaceDir.getFileName().toString(), shardIndex);
+
+                    if (Files.exists(path)) {
+                        LOGGER.error("Setting aside {} because its membership file could not be read", path);
+                        SafeNbtIo.quarantine(path);
                     }
                 });
         } catch (IOException e) {

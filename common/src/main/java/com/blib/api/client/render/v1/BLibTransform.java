@@ -15,10 +15,10 @@ import com.blib.api.client.render.v1.item.BLibItemTransforms;
 /**
  * A translation, rotation and scale for a {@link PoseStack}, with an optional pivot. Used by {@link BLibItemTransforms}
  * to place a {@link BLibGeoBoneItemRenderer}'s bone per {@link net.minecraft.world.item.ItemDisplayContext}. Applied as
- * translate, translate(pivot), rotate (Z-Y-X, matching the modeler), scale, translate(-pivot).
+ * translate, translate(pivot), rotate (Z-Y-X), scale, translate(-pivot).
  *
  * @param translation Translation in blocks (1.0 = 16 pixels).
- * @param rotation    Rotation in degrees, composed Z-Y-X like the modeler's bone math.
+ * @param rotation    Rotation in degrees, composed Z-Y-X (Rz·Ry·Rx).
  * @param scale       Per-axis scale.
  * @param pivot       Offset from {@code translation} that rotation and scale are applied around.
  */
@@ -46,8 +46,10 @@ public record BLibTransform(
         );
 
     /**
-     * JSON shape matches the vanilla item-model {@code display} entry (so Blockbench exports drop in), with
-     * {@code pivot} added as a BLib extension. All four sub-fields are optional and default to the components of
+     * Uses the same key names as the vanilla item-model {@code display} entry, with {@code pivot} added as a BLib
+     * extension. The values are not the same: translation is in blocks (vanilla and Blockbench use pixels, so divide by
+     * 16) and is not clamped, and rotation is applied Z-Y-X (vanilla applies X-Y-Z), so a Blockbench display export
+     * must be converted before use. All four sub-fields are optional and default to the components of
      * {@link #IDENTITY}.
      */
     public static final Codec<BLibTransform> CODEC = RecordCodecBuilder.create(
@@ -101,9 +103,8 @@ public record BLibTransform(
             poseStack.translate(pivot.x, pivot.y, pivot.z);
         }
 
-        // Z-Y-X intrinsic — matches ModelerTransforms.applyBone exactly so the modeler gizmos (which build their
-        // drag-math rotation matrices as Rz·Ry·Rx) compose identically with what's rendered. One convention across
-        // entity-model editing and item-config editing, no per-frame conversion.
+        // Z-Y-X intrinsic (Rz·Ry·Rx): the same order model bones are rotated in (RenderUtil.rotateMatrixAroundBone), so
+        // a rotation copied from a bone composes the same way here.
         if (rotation.z != 0) {
             poseStack.mulPose(Axis.ZP.rotationDegrees(rotation.z));
         }

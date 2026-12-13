@@ -97,7 +97,9 @@ public class ExplosionCursor {
         for (var face : OWNER_ORDER) {
             var along = face.getStepX() * dx + face.getStepY() * dy + face.getStepZ() * dz;
 
-            if (along == depth && depth < maxDepthByDirection[face.ordinal()]) {
+            var faceDepth = maxDepthByDirection[face.ordinal()];
+
+            if (along == depth && faceDepth > 0 && depth <= faceDepth) {
                 return face == direction;
             }
         }
@@ -154,8 +156,12 @@ public class ExplosionCursor {
         this.depth = state[2];
     }
 
+    /**
+     * The radius is inclusive: the sampler keeps blocks exactly {@code radius} out along an axis, so the last wall is
+     * at depth {@code radius}. A face with no radius never moves.
+     */
     public boolean canExpandFurther() {
-        return depth < maxDepth;
+        return maxDepth > 0 && depth <= maxDepth;
     }
 
     private Direction getPerpendicularDirection1() {

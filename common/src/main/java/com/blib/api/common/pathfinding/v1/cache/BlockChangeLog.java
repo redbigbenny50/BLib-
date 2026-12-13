@@ -51,6 +51,32 @@ public final class BlockChangeLog {
     }
 
     /**
+     * Records a whole chunk as changed when it loads. While it was unloaded a path search read its cells as solid wall,
+     * and those answers sat in the evaluator's caches; a chunk loading is not a block change, so they were reused for
+     * up to 30 s and routes into it were planned as if it were a wall.
+     */
+    public static void recordChunkLoaded(Level level, net.minecraft.world.level.ChunkPos chunk) {
+        // Server levels only: the client has no path searches.
+        if (level.isClientSide()) {
+            return;
+        }
+
+        var log = LOGS.get(level);
+
+        if (log == null) {
+            log = LOGS.computeIfAbsent(level, $ -> new BlockChangeLog());
+        }
+
+        var now = level.getGameTime();
+        var minSection = level.getMinSection();
+        var maxSection = level.getMaxSection();
+
+        for (var y = minSection; y < maxSection; y++) {
+            log.append(net.minecraft.core.SectionPos.asLong(chunk.x, y, chunk.z), now);
+        }
+    }
+
+    /**
      * {@return the stamp a caller keeps with its caches: the level's current game tick} Pass it back to
      * {@link #changedSince} at the next search.
      */

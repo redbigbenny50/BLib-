@@ -132,6 +132,20 @@ public final class TerrainClassificationCache {
     }
 
     /**
+     * Drops every section of one chunk column, from section Y {@code minSectionY} to {@code maxSectionY} inclusive.
+     * Called when the chunk unloads, so areas a mob once searched through do not stay in memory for the whole session.
+     */
+    public void invalidateColumn(int chunkX, int chunkZ, int minSectionY, int maxSectionY) {
+        if (sections.isEmpty()) {
+            return;
+        }
+
+        for (int sectionY = minSectionY; sectionY <= maxSectionY; sectionY++) {
+            sections.remove(packSectionKey(chunkX, sectionY, chunkZ));
+        }
+    }
+
+    /**
      * Clears all cached data.
      */
     public void invalidateAll() {

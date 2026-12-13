@@ -30,6 +30,20 @@ public class AzAnimationTrackTimer<T> {
         double tickStartOffset = animationTrack.animationProperties().startTickOffset();
         double freezeTick = animationTrack.effectiveFreezeTickOffset();
 
+        if (stateMachine.isPaused()) {
+            // Hold the current frame. The offset follows the clock so a resume carries on from here, not from where
+            // the clock has got to meanwhile.
+            if (freezeTick > 0 && adjustedTick >= freezeTick) {
+                adjustedTick = freezeTick;
+            }
+
+            if (animationSpeed != 0) {
+                tickOffset = tick + tickStartOffset - adjustedTick / animationSpeed;
+            }
+
+            return;
+        }
+
         if (freezeTick > 0 && adjustedTick >= freezeTick) {
             adjustedTick = freezeTick;
             return;

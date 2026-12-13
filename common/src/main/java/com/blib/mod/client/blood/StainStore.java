@@ -119,8 +119,18 @@ final class StainStore {
 
     private final Long2ObjectOpenHashMap<Section> sections = new Long2ObjectOpenHashMap<>();
 
-    /** Every stain, oldest first, for the cap. */
+    /**
+     * Every stain, oldest first, for the cap. Only ever added to at the back and taken from the front, so it stays in
+     * age order; a stain removed elsewhere is just marked dead and skipped here. (The ageing pass used to rotate this
+     * same queue, so the cap evicted whatever the rotation had reached, not the oldest.)
+     */
     private final ArrayDeque<Stain> order = new ArrayDeque<>();
+
+    /** The ageing pass's own rotation, a slice a tick. Dead stains drop out as it reaches them. */
+    private final ArrayDeque<Stain> ageing = new ArrayDeque<>();
+
+    /** Stains not yet removed; the two queues may still hold dead ones. */
+    private int liveCount;
 
     /** Ceiling stains that may still drip, and fresh stains that give off a particle. */
     private final List<Stain> active = new ArrayList<>();
@@ -130,7 +140,7 @@ final class StainStore {
     private final RandomSource random = RandomSource.create();
 
     int size() {
-        return order.size();
+        return liveCount;
     }
 
     void add(Stain stain) {
@@ -138,6 +148,8 @@ final class StainStore {
         section.stains.add(stain);
         section.dirty = true;
         order.addLast(stain);
+        ageing.addLast(stain);
+        liveCount++;
 
         while (section.stains.size() > MAX_PER_SECTION) {
             remove(section.stains.get(0));
@@ -147,8 +159,15 @@ final class StainStore {
             active.add(stain);
         }
 
-        while (order.size() > BloodConfig.maxStains) {
-            remove(order.peekFirst());
+        // Oldest first.
+        while (liveCount > BloodConfig.maxStains && !order.isEmpty()) {
+            detach(order.pollFirst());
+        }
+
+        // Dead entries left in the middle of the age order (section cap, lost surfaces) are swept out now and then,
+        // in one pass, instead of a walk of the whole queue per removal.
+        if (order.size() > liveCount * 2 + 256) {
+            order.removeIf(dead -> dead.dead);
         }
     }
 
@@ -157,7 +176,6 @@ final class StainStore {
             return;
         }
 
-        order.remove(stain);
         detach(stain);
     }
 
@@ -168,6 +186,7 @@ final class StainStore {
         }
 
         stain.dead = true;
+        liveCount--;
         var section = sections.get(stain.section);
 
         if (section != null) {
@@ -191,6 +210,8 @@ final class StainStore {
 
         sections.clear();
         order.clear();
+        ageing.clear();
+        liveCount = 0;
         active.clear();
 
         if (bytes != null) {
@@ -289,12 +310,12 @@ final class StainStore {
         var raining = level.isRaining();
 
         // Ageing: a stain past its time starts fading, and once faded it goes. Checked a slice at a time.
-        var checks = Math.min(order.size(), 64);
+        var checks = Math.min(ageing.size(), 64);
 
         for (var i = 0; i < checks; i++) {
             // Taken off the front and put back on the end only if it stays, so a stain that goes costs nothing to
             // drop from the order (removing it from the middle would walk the whole queue).
-            var stain = order.pollFirst();
+            var stain = ageing.pollFirst();
 
             if (stain == null || stain.dead) {
                 continue;
@@ -305,13 +326,13 @@ final class StainStore {
                 continue;
             }
 
-            order.addLast(stain);
+            ageing.addLast(stain);
 
             var age = now - stain.born;
 
             if (age > lifeTicks) {
                 stain.fade(now, FADE_TICKS * 4);
-            } else if (raining && stain.face == Direction.UP && age > 200) {
+            } else if (raining && BloodConfig.water && stain.face == Direction.UP && age > 200) {
                 var above = BlockPos.containing(stain.x, stain.y + 0.1, stain.z);
 
                 if (level.isRainingAt(above)) {
@@ -353,7 +374,7 @@ final class StainStore {
 
             var wet = 1.0F - stain.dryness(now, dryTicks);
 
-            if (stain.face == Direction.DOWN && stain.type.flows() && BloodConfig.drips && wet > 0.35F) {
+            if (stain.face == Direction.DOWN && stain.type.flows() && BloodConfig.drips && !BloodConfig.hidden && wet > 0.35F) {
                 if (stain.nextDrip == 0) {
                     stain.nextDrip = now + 10 + random.nextInt(30);
                 } else if (now >= stain.nextDrip) {
@@ -370,14 +391,22 @@ final class StainStore {
         }
     }
 
-    /** Acid hisses where it lies, and a type with its own particle gives it off while fresh. */
+    /**
+     * Acid hisses where it lies, and a type with its own particle gives it off while fresh. With Hide Blood on only a
+     * stain that is still drawn (one with an owner, e.g. acid under its acid) smokes; hidden splatter gives off
+     * nothing.
+     */
     private void emitFizz(ClientLevel level, Stain stain) {
+        if (BloodConfig.hidden && stain.owner < 0) {
+            return;
+        }
+
         var normal = stain.face.getNormal();
         var px = stain.x + normal.getX() * 0.05 + (random.nextFloat() - 0.5F) * stain.halfU;
         var py = stain.y + normal.getY() * 0.05;
         var pz = stain.z + normal.getZ() * 0.05 + (random.nextFloat() - 0.5F) * stain.halfV;
 
-        if (stain.type.particle() != null) {
+        if (stain.type.particle() != null && !BloodConfig.hidden) {
             var type = BuiltInRegistries.PARTICLE_TYPE.get(stain.type.particle());
 
             if (type instanceof ParticleOptions options) {
@@ -697,10 +726,10 @@ final class StainStore {
             stain.z + stain.face.getStepZ() * 0.01
         );
 
-        // Under water the blood has washed off into it.
+        // Under water the blood has washed off into it (Water Washes); lava always burns it away.
         var fluid = level.getFluidState(front);
 
-        if (fluid.is(FluidTags.WATER) || fluid.is(FluidTags.LAVA)) {
+        if (fluid.is(FluidTags.LAVA) || BloodConfig.water && fluid.is(FluidTags.WATER)) {
             return false;
         }
 

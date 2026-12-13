@@ -18,9 +18,10 @@ public record Color(int argbInt) {
         ).apply(instance, Color::ofRGBA);
     });
 
+    // Written as #AARRGGBB hex so it reads back through tryHexString unchanged.
     public static Codec<Color> STRING_CODEC = Codec.STRING.comapFlatMap(
         Color::tryHexString,
-        Color::toString
+        color -> String.format("#%08X", color.argbInt)
     );
 
     public static final Codec<Color> INT_CODEC = Codec.INT.xmap(
@@ -230,7 +231,8 @@ public record Color(int argbInt) {
             }
             hexColor = expanded.toString();
         }
-        return new Color(Integer.parseInt(hexColor, 16));
+        // Unsigned: an opaque #FFRRGGBB is above Integer.MAX_VALUE and would not parse as a signed int.
+        return new Color(Integer.parseUnsignedInt(hexColor, 16));
     }
 
     public static DataResult<Color> tryHexString(String hexColor) {
@@ -321,7 +323,7 @@ public record Color(int argbInt) {
         if (this == other)
             return true;
 
-        if (getClass() != other.getClass())
+        if (other == null || getClass() != other.getClass())
             return false;
 
         return hashCode() == other.hashCode();

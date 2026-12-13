@@ -176,13 +176,26 @@ public final class JsonFileSettings {
 
     // ------------------------------------------------------------------------------------------------ file
 
+    /**
+     * The file as last read. When the file changed on disk since the last read (someone edited it by hand while the
+     * game runs), the mod's loader reruns first, so the game uses the same numbers the screen shows.
+     */
     private synchronized JsonObject root() {
         var file = path.get();
+        var stamp = Long.MIN_VALUE;
 
         try {
-            var stamp = Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : -1L;
+            stamp = stamp(file);
 
             if (cached == null || stamp != cachedStamp) {
+                // cached is null on the first read and right after our own write (which already reran the loader).
+                if (cached != null) {
+                    BLib.LOGGER.info("[BLib] Settings: {} was edited outside the game; loading it again", file.getFileName());
+                    reload.run();
+                    // Some loaders write the file back; take the new time so that write is not seen as another edit.
+                    stamp = stamp(file);
+                }
+
                 cached = stamp < 0
                     ? new JsonObject()
                     : JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -191,10 +204,15 @@ public final class JsonFileSettings {
         } catch (Exception exception) {
             BLib.LOGGER.warn("[BLib] Settings: could not read {}: {}", file, exception.toString());
             cached = new JsonObject();
-            cachedStamp = Long.MIN_VALUE;
+            // Keep the broken file's time, so it is not read and reloaded again on every row until it changes.
+            cachedStamp = stamp;
         }
 
         return cached;
+    }
+
+    private static long stamp(Path file) throws java.io.IOException {
+        return Files.exists(file) ? Files.getLastModifiedTime(file).toMillis() : -1L;
     }
 
     private JsonElement read(String jsonPath) {

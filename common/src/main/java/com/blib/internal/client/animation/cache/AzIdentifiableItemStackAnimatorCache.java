@@ -248,6 +248,17 @@ public class AzIdentifiableItemStackAnimatorCache {
         return entry.animator;
     }
 
+    /**
+     * Drops every animator, keeping queued commands. Called when the client's world changes: each animator keeps the
+     * last stack it drew, and a stack shown in an item frame keeps its frame's whole world. Animators are rebuilt on
+     * the next draw.
+     */
+    public synchronized void clearAnimators() {
+        for (var animators : animatorsByView.values()) {
+            animators.clear();
+        }
+    }
+
     /** How many item animators are held right now. */
     public synchronized int size() {
         var total = 0;

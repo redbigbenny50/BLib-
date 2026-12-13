@@ -16,6 +16,12 @@ import com.blib.fabric.internal.FabricGriefContext;
 @Mixin(ServerLevel.class)
 public abstract class MixinServerLevel_GriefContext {
 
+    // No entity is ticking when a level starts its tick, so anything left on the stack is from a tick that threw.
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void blib$resetGriefContext(java.util.function.BooleanSupplier hasTimeLeft, CallbackInfo ci) {
+        FabricGriefContext.reset();
+    }
+
     @Inject(method = "tickNonPassenger", at = @At("HEAD"))
     private void blib$enterNonPassenger(Entity entity, CallbackInfo ci) {
         FabricGriefContext.enter(entity);

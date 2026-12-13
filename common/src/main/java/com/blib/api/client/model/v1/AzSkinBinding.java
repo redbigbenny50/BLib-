@@ -6,8 +6,8 @@ import com.blib.internal.client.model.GeoSkinnedMesh;
  * A {@link GeoSkinnedMesh} resolved against the bones of one {@link AzBakedModel} instance.
  * <p>
  * Each chain runs from a top-level bone down to (and including) the bone it is for, so a bone's current model-space
- * transform is the product of its chain's local transforms. Chains are built from the model's own hierarchy rather than
- * {@link AzBone#getParent()}, which still points into the original model on deep copies.
+ * transform is the product of its chain's local transforms. Chains are built from the model's own hierarchy (children
+ * lists) of this instance.
  * </p>
  */
 public final class AzSkinBinding {

@@ -21,7 +21,6 @@ import com.blib.api.client.render.v1.armor.model.AzArmorModel;
 import com.blib.api.client.render.v1.armor.model.bone.AzArmorBoneContext;
 import com.blib.api.client.texture.v1.AnimatableTexture;
 import com.blib.internal.client.animation.AzAnimatorAccessor;
-import com.blib.internal.client.render.armor.compat.ShoulderSurfingCompat;
 
 public class AzArmorRendererPipeline extends AzRendererPipeline<UUID, ItemStack> {
 
@@ -100,16 +99,13 @@ public class AzArmorRendererPipeline extends AzRendererPipeline<UUID, ItemStack>
         )
             boneContext.applyBoneVisibilityBySlot(currentSlot);
 
-        var alphaValue = config.alpha(context.animatable());
-        if (ShoulderSurfingCompat.isLoaded() && ShoulderSurfingCompat.getAlpha(armorContext.currentEntity()) < 1) {
-            alphaValue = ShoulderSurfingCompat.getAlpha(armorContext.currentEntity());
-        }
+        // The same alpha the context used to pick this render's render type (translucent below 1).
+        var alphaValue = armorContext.effectiveAlpha(config.alpha(context.animatable()));
 
         if (alphaValue < 1.0F) {
             var alpha = (int) (alphaValue * 0xFF) << 24;
             var color = (armorContext.renderColor() & 0xFFFFFF) | alpha;
             armorContext.setRenderColor(color);
-            armorContext.setTranslucent(true);
         }
         config.preRenderEntry(context);
     }
@@ -138,7 +134,7 @@ public class AzArmorRendererPipeline extends AzRendererPipeline<UUID, ItemStack>
                     setBoneScale(boneContext.head, baseModel.head);
             }
             case CHEST -> {
-                if (boneContext.head != null)
+                if (boneContext.leftArm != null)
                     setBoneScale(boneContext.leftArm, baseModel.leftArm);
                 if (boneContext.rightArm != null)
                     setBoneScale(boneContext.rightArm, baseModel.rightArm);

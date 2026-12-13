@@ -74,14 +74,17 @@ public abstract class MixinEntity_Events {
     }
 
     /**
-     * Chunk unloads and a mob changing dimension call {@code setRemoved} directly, never {@code remove}, so without
-     * this the remove event never saw them: factions kept counting unloaded members (queens, the empress) as loaded.
-     * Server side only, only the first removal, and not when reached from {@code remove} (already fired above).
+     * Chunk unloads, a mob changing dimension and the mount a logging-out player rides (saved with the player) call
+     * {@code setRemoved} directly, never {@code remove}, so without this the remove event never saw them: factions kept
+     * counting unloaded members (queens, the empress) as loaded. Server side only, only the first removal, and not when
+     * reached from {@code remove} (already fired above; the logging-out player itself goes through {@code remove}).
      */
     @Inject(at = @At("HEAD"), method = "setRemoved")
     private void blib$onSetRemoved(Entity.RemovalReason removalReason, CallbackInfo ci) {
         if (
-            removalReason != Entity.RemovalReason.UNLOADED_TO_CHUNK && removalReason != Entity.RemovalReason.CHANGED_DIMENSION
+            removalReason != Entity.RemovalReason.UNLOADED_TO_CHUNK
+                && removalReason != Entity.RemovalReason.CHANGED_DIMENSION
+                && removalReason != Entity.RemovalReason.UNLOADED_WITH_PLAYER
         ) {
             return;
         }

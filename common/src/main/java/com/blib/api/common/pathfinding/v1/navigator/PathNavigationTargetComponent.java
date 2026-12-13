@@ -28,6 +28,9 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
 
     private static final int TARGET_PROJECTION_MAX_VERTICAL_SCAN = 128;
 
+    /** How long a failed projection is remembered, so a target over a void isn't rescanned on every re-plan. */
+    private static final long FAILED_PROJECTION_MEMORY_TICKS = 30L;
+
     private final LevelReader level;
 
     private final PathNavigatorConfig config;
@@ -47,6 +50,10 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
     private @Nullable BlockPos lastProjectionRawTargetPos;
 
     private @Nullable BlockPos lastProjectionTargetPos;
+
+    private @Nullable BlockPos failedProjectionRawTargetPos;
+
+    private long failedProjectionTick;
 
     PathNavigationTargetComponent(
         LevelReader level,
@@ -95,6 +102,7 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
         lastComputedRawTargetPos = null;
         lastProjectionRawTargetPos = null;
         lastProjectionTargetPos = null;
+        failedProjectionRawTargetPos = null;
     }
 
     boolean hasTargetMovedForRecalculation() {
@@ -196,13 +204,33 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
             return reusedProjection;
         }
 
+        // A recent scan near here found no ground: use the raw target for a while instead of scanning again.
+        var now = level instanceof net.minecraft.world.level.Level full ? full.getGameTime() : -1L;
+
+        if (
+            now >= 0L
+                && failedProjectionRawTargetPos != null
+                && rawTarget.getY() == failedProjectionRawTargetPos.getY()
+                && horizontalDistanceSquared(rawTarget, failedProjectionRawTargetPos) < TARGET_PROJECTION_REUSE_DISTANCE_SQUARED
+                && now - failedProjectionTick >= 0L
+                && now - failedProjectionTick < FAILED_PROJECTION_MEMORY_TICKS
+        ) {
+            lastProjectionRawTargetPos = rawTarget;
+            lastProjectionTargetPos = rawTarget;
+            return rawTarget;
+        }
+
         var projectedTarget = findGroundedTargetProjection(entityPos, rawTarget);
 
         if (projectedTarget == null) {
             lastProjectionRawTargetPos = rawTarget;
             lastProjectionTargetPos = rawTarget;
+            failedProjectionRawTargetPos = rawTarget;
+            failedProjectionTick = now;
             return rawTarget;
         }
+
+        failedProjectionRawTargetPos = null;
 
         var stabilizedTarget = stabilizeProjectedTarget(rawTarget, projectedTarget);
 
@@ -452,7 +480,9 @@ final class PathNavigationTargetComponent implements PathNavigationAnchorResolve
             return false;
         }
 
-        var threshold = usesGroundedTargetProjection() && shouldProjectRawTarget(rawTarget)
+        // A target in an unloaded chunk is never projected (see resolveSearchTarget), and reading its blocks here would
+        // load or generate that chunk on every recalculation check.
+        var threshold = usesGroundedTargetProjection() && level.hasChunkAt(rawTarget) && shouldProjectRawTarget(rawTarget)
             ? TARGET_PROJECTION_REUSE_DISTANCE_SQUARED
             : MIN_TARGET_MOVE_DISTANCE_SQUARED;
 

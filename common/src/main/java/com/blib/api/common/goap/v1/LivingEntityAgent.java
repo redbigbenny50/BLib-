@@ -128,8 +128,9 @@ public class LivingEntityAgent<T extends LivingEntity> {
     }
 
     /**
-     * As on death, for an actor leaving the level another way: unloaded with its chunk, changed dimension or discarded.
-     * It stops updating just the same, so without this the onFinish cleanup of its running actions never ran.
+     * As on death, for an actor leaving the level another way: discarded or changed dimension. It stops updating just
+     * the same, so without this the onFinish cleanup of its running actions never ran. Not called on a chunk unload
+     * (see BLib's entity remove listener): an unloaded mob is saved and replans when it loads.
      */
     public void finishPlansOnLeave() {
         finishPlansOnDeath(agent.getActor());

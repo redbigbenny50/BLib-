@@ -88,8 +88,8 @@ public class BLibClientRegistryAccess {
     /**
      * Bind an item to a {@link BLibGeoBoneItemRenderer} whose config is loaded from
      * {@code assets/<ns>/blib/item_renderers/<configId>.json}. The asset's model id, texture, bone name, and idle /
-     * blocking transforms drive rendering; resource-pack reloads (and inspector-driven edits saved into the per-project
-     * resource pack) propagate without restarting the game.
+     * blocking transforms drive rendering. The transforms are re-read after a resource-pack reload; the model id,
+     * texture and bone name are fixed when the renderer is first built, so changing those needs a restart.
      *
      * @param itemSupplier Deferred item lookup — invoked once on first render.
      * @param configId     Id of the JSON entry under {@code assets/<ns>/blib/item_renderers/}.

@@ -69,6 +69,16 @@ public class AzArmorRenderer {
         reusedAzItemAnimator = (AzItemAnimator) provider.provideAnimator(entity, stack);
     }
 
+    /**
+     * Forgets the last wearer. Renderers live for the whole session, so a kept wearer would keep its old world in
+     * memory after the player leaves it. Called when the client's world changes.
+     */
+    public void releaseFrameRefs() {
+        this.entity = null;
+        this.reusedAzItemAnimator = null;
+        rendererPipeline.context().releaseFrameRefs();
+    }
+
     public @Nullable AzItemAnimator animator() {
         return reusedAzItemAnimator;
     }

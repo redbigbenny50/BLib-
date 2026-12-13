@@ -14,7 +14,8 @@ public interface ExplosionBlockSamplerPredicate {
      * The cursors sweep cubic walls, but an explosion's shape is an ellipsoid, so a large blast offers several times
      * more positions than it will ever destroy (for a 128-block radius, roughly 11.5 million considered against 3
      * million kept). The distance test is pure integer arithmetic, so running it first means the chunk lookup for the
-     * block state only happens for positions inside the blast.
+     * block state only happens for positions inside the blast. That lookup never loads a chunk on the spot:
+     * {@link ExplosionProcessor} holds the blast's chunks loaded and samples nothing until they all are.
      */
     ExplosionBlockSamplerPredicate DEFAULT = (explosion, pos) -> {
         var centerPos = explosion.config().centerBlockPosition();

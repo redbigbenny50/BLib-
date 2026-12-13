@@ -81,7 +81,10 @@ public class BLibFactionManager implements FactionManager, EntityReferenceOwner 
         var typeId = type.getResourceLocation();
         var factionDataType = type.value();
 
-        var relationships = new FactionMembership(id);
+        // A membership kept from a faction that failed to load is reused: a fresh one replaced it and its members were
+        // dropped at the next save.
+        var kept = skippedMemberships.remove(id);
+        var relationships = kept != null ? kept : new FactionMembership(id);
         shardManager.assignShardIndex(id);
         relationships.markDirty();
 
@@ -111,7 +114,10 @@ public class BLibFactionManager implements FactionManager, EntityReferenceOwner 
             return null;
         }
 
-        var relationships = new FactionMembership(id);
+        // A membership kept from a faction that failed to load is reused: a fresh one replaced it and its members were
+        // dropped at the next save.
+        var kept = skippedMemberships.remove(id);
+        var relationships = kept != null ? kept : new FactionMembership(id);
         shardManager.assignShardIndex(id);
         relationships.markDirty();
 

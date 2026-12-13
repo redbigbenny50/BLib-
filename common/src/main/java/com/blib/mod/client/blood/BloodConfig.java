@@ -27,7 +27,7 @@ public final class BloodConfig {
     /** Scales how many droplets every hit throws. */
     public static float amount = 1.0F;
 
-    /** Droplets in the air at once; the oldest land early once reached. */
+    /** Droplets in the air at once; past it new drops are skipped (and, after lowering it, the extra ones vanish). */
     public static int maxDroplets = 512;
 
     /** Stains kept at once; the oldest go first. */

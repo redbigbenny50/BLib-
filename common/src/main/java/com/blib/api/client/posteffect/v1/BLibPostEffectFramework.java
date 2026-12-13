@@ -6,8 +6,10 @@ import com.blib.internal.client.posteffect.BLibIrisCompat;
 import com.blib.internal.client.posteffect.BLibMaterialIdRenderState;
 
 /**
- * Entry point for outside code that works with BLib's post-effect framework. BLib disables the pipeline when
- * Iris/Oculus is loaded, and external mixins on the post-effect data path should follow the same gate.
+ * Entry point for outside code that works with BLib's post-effect framework. While a shader pack is in use, BLib skips
+ * the pack's own passes and draws the classification in a pass of its own, which the post effects then read. External
+ * mixins on the post-effect data path should follow the same gate: bail when {@link #isShaderModActive()} is true and
+ * {@link #isClassificationPassActive()} is false.
  */
 public final class BLibPostEffectFramework {
 
@@ -16,8 +18,10 @@ public final class BLibPostEffectFramework {
     }
 
     /**
-     * @return {@code true} if a third-party shader-pack mod (Iris on Fabric, Oculus on NeoForge) is loaded. The result
-     *         is cached after the first call.
+     * @return {@code true} while a shader pack (Iris on Fabric, Oculus on NeoForge) is in use right now. Not cached,
+     *         because packs are switched on and off mid-session; having the mod installed with no pack picked is
+     *         {@code false}. Also {@code true} under Veil when {@code -Dblib.veil.native=false} tells BLib to stand
+     *         down.
      */
     public static boolean isShaderModActive() {
         return BLibIrisCompat.isShaderPackActive();

@@ -64,6 +64,18 @@ public class BLibFabricClient implements ClientModInitializer {
                             FabricClientCommandSource::sendFeedback
                         )
                     )
+                    .then(
+                        com.blib.mod.common.command.BLibGoapDebugCommands.build(
+                            FabricClientCommandSource::sendFeedback
+                        )
+                    )
+            )
+        );
+        // The GOAP debug viewer's path and target, through terrain; camera-relative like the other world overlays.
+        net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents.AFTER_TRANSLUCENT.register(
+            context -> com.blib.mod.client.render.goap.GOAPDebugClient.renderWorld(
+                context.matrixStack(),
+                context.camera().getPosition()
             )
         );
     }

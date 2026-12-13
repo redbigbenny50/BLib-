@@ -17,8 +17,9 @@ import com.blib.api.common.dismemberment.v1.hitbox.LimbHitboxColliders;
 
 /**
  * Solid and platform limb hitboxes (AzureLib 3.2.10's bone-hitbox colliders, on BLib's limb hitboxes). See
- * {@link LimbHitboxColliders}. Every hook is a single boolean read until a mob with such a limb exists, and
- * {@code require = 0} throughout: if another mod rewrites these methods the feature is lost, never the game.
+ * {@link LimbHitboxColliders}. The two collision hooks are a single boolean read until a mob with such a limb exists.
+ * The tick hook is an instanceof and a tag check per entity: it is what finds the first such mob, so it can't wait on
+ * that flag. {@code require = 0} throughout: if another mod rewrites these methods the feature is lost, never the game.
  */
 @Mixin(Entity.class)
 public abstract class MixinEntity_LimbHitboxColliders {
@@ -51,7 +52,7 @@ public abstract class MixinEntity_LimbHitboxColliders {
         return LimbHitboxColliders.resolveStanding((Entity) (Object) this, movement, result);
     }
 
-    /** A mob with such limbs carries whoever stands on them. */
+    /** A mob with such limbs carries whoever stands on them. Not gated on present(): this is what sets it. */
     @Inject(method = "tick", at = @At("TAIL"), require = 0)
     private void blib$carryLimbRiders(CallbackInfo callback) {
         LimbHitboxColliders.tickPlatform((Entity) (Object) this);

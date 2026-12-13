@@ -57,6 +57,16 @@ public final class SurfaceClimbDebug {
         return WATCHERS.size();
     }
 
+    /**
+     * Switches everyone off. On server stop: a closed singleplayer world kept logging on (and its cost) into the next
+     * one, in the same game session.
+     */
+    public static void clear() {
+        WATCHERS.clear();
+        RATE.clear();
+        enabled = false;
+    }
+
     /** {@return whether anyone has climb logging on} A plain read; the hooks check this first. */
     public static boolean isEnabled() {
         return enabled;

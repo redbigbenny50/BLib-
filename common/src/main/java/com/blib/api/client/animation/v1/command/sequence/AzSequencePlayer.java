@@ -120,7 +120,7 @@ public final class AzSequencePlayer<T> {
         Objects.requireNonNull(sequence, "sequence");
 
         var target = AzTarget.track(trackName);
-        dispatcher.accept(AzCommand.<T>builder().cancel(target).playSequence(target, sequence).build());
+        dispatcher.accept(AzCommand.<T>replay().cancel(target).playSequence(target, sequence).build());
 
         this.current = sequence;
         this.schedule = sequence.hasEvents() ? timelineFor(sequence).events() : List.of();

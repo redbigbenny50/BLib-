@@ -69,6 +69,13 @@ public final class FactionIO {
         return SafeNbtIo.read(path, "faction data");
     }
 
+    /**
+     * Returns null when the file was damaged and has been set aside.
+     */
+    public static CompoundTag readCompressedOrNull(Path path) {
+        return SafeNbtIo.readOrNull(path, "faction data");
+    }
+
     public static boolean writeCompressed(Path path, CompoundTag tag) {
         return SafeNbtIo.write(path, tag, "faction data");
     }

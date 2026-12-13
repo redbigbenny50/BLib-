@@ -17,6 +17,7 @@ import com.blib.api.client.render.v1.AzRendererPipeline;
 import com.blib.api.client.render.v1.AzRendererPipelineContext;
 import com.blib.api.client.render.v1.armor.model.bone.AzArmorBoneContext;
 import com.blib.api.common.color.v1.Color;
+import com.blib.internal.client.render.armor.compat.ShoulderSurfingCompat;
 
 public class AzArmorRendererPipelineContext extends AzRendererPipelineContext<UUID, ItemStack> {
 
@@ -27,8 +28,6 @@ public class AzArmorRendererPipelineContext extends AzRendererPipelineContext<UU
     private EquipmentSlot currentSlot;
 
     private ItemStack currentStack;
-
-    private boolean translucent = false;
 
     public AzArmorRendererPipelineContext(AzRendererPipeline<UUID, ItemStack> rendererPipeline) {
         super(rendererPipeline);
@@ -48,9 +47,24 @@ public class AzArmorRendererPipelineContext extends AzRendererPipelineContext<UU
         RenderType defaultRenderType,
         float alpha
     ) {
-        return translucent
+        // Worked out here from this render's own wearer, not from a flag set in preRender: the render type is picked
+        // before preRender runs, and one renderer is shared by every wearer of the item.
+        return effectiveAlpha(alpha) < 1.0F
             ? RenderType.itemEntityTranslucentCull(texture)
             : defaultRenderType;
+    }
+
+    /** The configured alpha, lowered while ShoulderSurfing fades the camera entity wearing this piece. */
+    public float effectiveAlpha(float configAlpha) {
+        if (currentEntity != null && ShoulderSurfingCompat.isLoaded()) {
+            var cameraAlpha = ShoulderSurfingCompat.getAlpha(currentEntity);
+
+            if (cameraAlpha < 1.0F) {
+                return cameraAlpha;
+            }
+        }
+
+        return configAlpha;
     }
 
     public void prepare(
@@ -66,8 +80,12 @@ public class AzArmorRendererPipelineContext extends AzRendererPipelineContext<UU
         this.currentSlot = slot;
     }
 
-    public void setTranslucent(boolean translucent) {
-        this.translucent = translucent;
+    @Override
+    public void releaseFrameRefs() {
+        super.releaseFrameRefs();
+        this.baseModel = null;
+        this.currentStack = null;
+        this.currentSlot = null;
     }
 
     @Override

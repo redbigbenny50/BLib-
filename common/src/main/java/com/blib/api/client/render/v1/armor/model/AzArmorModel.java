@@ -55,7 +55,7 @@ public class AzArmorModel<E extends LivingEntity> extends HumanoidModel<E> {
 
         var config = rendererPipeline.config();
         var animatable = context.animatable();
-        var partialTick = mc.getTimer().getGameTimeDeltaTicks();
+        var partialTick = mc.getTimer().getGameTimeDeltaPartialTick(false);
         var textureLocation = config.textureLocation(currentEntity, animatable);
         var renderType = context.getDefaultRenderType(
             animatable,

@@ -135,6 +135,22 @@ public class SettingsScreen extends Screen {
 
     private List<Row> rows = List.of();
 
+    /** What the current rows were built from; render only rebuilds them when this changes. */
+    @Nullable
+    private RowsKey rowsKey;
+
+    /** Parsed MAP values by their JSON text, so drawing a list doesn't re-parse it every frame. */
+    private final Map<String, Map<String, Integer>> parsedMaps = new HashMap<>();
+
+    private record RowsKey(
+        String moduleId,
+        int tab,
+        int section,
+        @Nullable Row page,
+        String query,
+        @Nullable String pageJson
+    ) {}
+
     /** One row on screen. {@code entry} is set for an entry of a list page. */
     private record Row(
         String key,
@@ -272,8 +288,7 @@ public class SettingsScreen extends Screen {
     @Nullable
     private String valueOf(Row row) {
         if (row.entry() != null) {
-            var map = mapOf(row.key(), row.client());
-            var value = map.get(row.entry());
+            var value = mapView(row.key(), row.client()).get(row.entry());
             return value == null ? null : Integer.toString(value);
         }
 
@@ -290,8 +305,33 @@ public class SettingsScreen extends Screen {
         return pending != null ? pending : SERVER_VALUES.get(key);
     }
 
+    /** A copy the caller may change. */
     private Map<String, Integer> mapOf(String key, boolean client) {
-        return parseMap(rawValue(key, client));
+        return new LinkedHashMap<>(mapView(key, client));
+    }
+
+    /** Read-only and cached by the stored JSON; use {@link #mapOf} to change it. */
+    private Map<String, Integer> mapView(String key, boolean client) {
+        return viewOf(rawValue(key, client));
+    }
+
+    private Map<String, Integer> viewOf(@Nullable String json) {
+        if (json == null || json.isEmpty()) {
+            return Map.of();
+        }
+
+        var cached = parsedMaps.get(json);
+
+        if (cached == null) {
+            if (parsedMaps.size() >= 64) {
+                parsedMaps.clear();
+            }
+
+            cached = java.util.Collections.unmodifiableMap(parseMap(json));
+            parsedMaps.put(json, cached);
+        }
+
+        return cached;
     }
 
     private static Map<String, Integer> parseMap(@Nullable String json) {
@@ -326,8 +366,8 @@ public class SettingsScreen extends Screen {
         var setting = row.setting();
 
         if (row.entry() != null) {
-            var defaults = parseMap(setting.defaultValue());
-            var value = mapOf(row.key(), row.client()).get(row.entry());
+            var defaults = viewOf(setting.defaultValue());
+            var value = mapView(row.key(), row.client()).get(row.entry());
             return value == null || !value.equals(defaults.get(row.entry()));
         }
 
@@ -347,12 +387,12 @@ public class SettingsScreen extends Screen {
         return value != null && !same(setting, value, setting.defaultValue());
     }
 
-    private static boolean same(Setting setting, String a, String b) {
+    private boolean same(Setting setting, String a, String b) {
         try {
             return switch (setting.kind()) {
                 case BOOL -> Setting.parseBool(a) == Setting.parseBool(b);
                 case INT, DECIMAL -> Math.abs(Setting.parseNumber(a) - Setting.parseNumber(b)) < 1.0E-9;
-                case MAP -> parseMap(a).equals(parseMap(b));
+                case MAP -> viewOf(a).equals(viewOf(b));
                 default -> a.equals(b);
             };
         } catch (RuntimeException exception) {
@@ -425,6 +465,19 @@ public class SettingsScreen extends Screen {
     // ------------------------------------------------------------------------------------------------ rows
 
     private void buildRows() {
+        var pageJson = page != null && page.setting().kind() == Setting.Kind.MAP ? rawValue(page.key(), page.client()) : null;
+        var key = new RowsKey(moduleId, tab, section, page, query, pageJson);
+
+        if (!key.equals(rowsKey)) {
+            rowsKey = key;
+            rows = collectRows();
+        }
+
+        selected = Math.max(0, Math.min(selected, rows.size() - 1));
+        rowTop = Math.max(0, Math.min(rowTop, Math.max(0, rows.size() - ROWS)));
+    }
+
+    private List<Row> collectRows() {
         var list = new ArrayList<Row>();
 
         if (tab == 2) {
@@ -445,7 +498,7 @@ public class SettingsScreen extends Screen {
                     );
                 }
             } else {
-                for (var id : mapOf(page.key(), page.client()).keySet()) {
+                for (var id : mapView(page.key(), page.client()).keySet()) {
                     list.add(new Row(page.key(), page.setting(), page.client(), entryName(id), id, null, page.sectionLabel()));
                 }
             }
@@ -459,9 +512,7 @@ public class SettingsScreen extends Screen {
             }
         }
 
-        rows = list;
-        selected = Math.max(0, Math.min(selected, rows.size() - 1));
-        rowTop = Math.max(0, Math.min(rowTop, Math.max(0, rows.size() - ROWS)));
+        return list;
     }
 
     /** Search across every module and both tabs. Name matches first, then description-only matches. */
@@ -907,7 +958,7 @@ public class SettingsScreen extends Screen {
             .equals(row.key() + "#" + row.entry()));
 
         if (setting.kind() == Setting.Kind.GROUP || (setting.kind() == Setting.Kind.MAP && row.entry() == null)) {
-            var n = setting.kind() == Setting.Kind.GROUP ? setting.children().size() : mapOf(row.key(), row.client()).size();
+            var n = setting.kind() == Setting.Kind.GROUP ? setting.children().size() : mapView(row.key(), row.client()).size();
             var label = "EDIT (" + n + ")";
             x0 = x1 - (tw(label) + 8);
             box(x0, cy, x1, cy + 11, P.mid(), P.bg());
@@ -948,7 +999,10 @@ public class SettingsScreen extends Screen {
     private void drawFooter() {
         var now = System.currentTimeMillis();
 
-        if (now < messageUntil && !message.isEmpty()) {
+        // The add-entry hint stays up only until the first letter: after that the box shows what is being typed.
+        var typingNewEntry = typingKey != null && typingKey.equals("#new") && !typing.isEmpty();
+
+        if (now < messageUntil && !message.isEmpty() && !typingNewEntry) {
             box(138, H - 19, 338, H - 6, RED, P.bg());
             text(144, H - 15, fit(message, 188), RED);
             return;
@@ -1005,7 +1059,7 @@ public class SettingsScreen extends Screen {
         }
 
         if (row.entry() != null) {
-            var defaults = parseMap(row.setting().defaultValue());
+            var defaults = viewOf(row.setting().defaultValue());
             return defaults.containsKey(row.entry()) ? List.of("REMOVE ENTRY", "RESET TO DEFAULT") : List.of("REMOVE ENTRY");
         }
 
@@ -1117,7 +1171,7 @@ public class SettingsScreen extends Screen {
 
         if (row.entry() != null) {
             section(out, setting.entryLabel(), List.of(row.entry()));
-            var defaults = parseMap(setting.defaultValue());
+            var defaults = viewOf(setting.defaultValue());
             var d = defaults.get(row.entry());
             section(out, "DEFAULT:", List.of(d == null ? "Not on the built-in list" : Integer.toString(d)));
             section(out, "TAKES EFFECT:", List.of(setting.effectText()));
@@ -1134,7 +1188,7 @@ public class SettingsScreen extends Screen {
             var defaults = new ArrayList<String>();
 
             if (setting.kind() == Setting.Kind.MAP) {
-                defaults.add(parseMap(setting.defaultValue()).size() + " entries");
+                defaults.add(viewOf(setting.defaultValue()).size() + " entries");
             } else {
                 defaults.add(display(setting, setting.defaultValue()));
             }
@@ -1366,7 +1420,7 @@ public class SettingsScreen extends Screen {
         var x1 = 329;
 
         if (setting.kind() == Setting.Kind.GROUP || (setting.kind() == Setting.Kind.MAP && row.entry() == null)) {
-            var n = setting.kind() == Setting.Kind.GROUP ? setting.children().size() : mapOf(row.key(), row.client()).size();
+            var n = setting.kind() == Setting.Kind.GROUP ? setting.children().size() : mapView(row.key(), row.client()).size();
             var x0 = x1 - (tw("EDIT (" + n + ")") + 8);
 
             if (x >= x0) {

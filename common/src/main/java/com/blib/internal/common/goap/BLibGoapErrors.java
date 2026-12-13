@@ -79,13 +79,13 @@ public final class BLibGoapErrors {
         );
     }
 
-    /** How many times the failures logged so far have repeated in total, for the profiler report. */
     /** Forgets every counted failure, so a new world logs its own first failures again. */
     public static synchronized void clear() {
         COUNTS_BY_KEY.clear();
         capWarned = false;
     }
 
+    /** How many times the failures logged so far have repeated in total, for the profiler report. */
     public static synchronized int totalRepeats() {
         var total = 0;
 

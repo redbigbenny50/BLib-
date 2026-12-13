@@ -164,10 +164,15 @@ public class BLibNeoForgeRegistryServiceImpl implements BLibRegistryService {
         eventBus.<EntityAttributeCreationEvent>addListener(event -> onRegisterEntityAttributes(mod, event));
         eventBus.<RegisterSpawnPlacementsEvent>addListener(event -> onRegisterEntitySpawnPlacements(mod, event));
 
+        // enqueueWork: NeoForge runs common setup for every mod at once on worker threads, and these listeners write
+        // shared plain maps and sets (AzureLib item identities, vanilla cauldron interactions). On the main thread no
+        // entry can be lost, as on Fabric.
         eventBus.<FMLCommonSetupEvent>addListener(
-            event -> modContainer.onCommonSetup()
-                .getListeners()
-                .forEach(BLibCommonSetupEvent::invoke)
+            event -> event.enqueueWork(
+                () -> modContainer.onCommonSetup()
+                    .getListeners()
+                    .forEach(BLibCommonSetupEvent::invoke)
+            )
         );
 
         eventBus.<NewRegistryEvent>addListener(event -> modContainer.getCustomRegistryEntries().forEach(event::register));

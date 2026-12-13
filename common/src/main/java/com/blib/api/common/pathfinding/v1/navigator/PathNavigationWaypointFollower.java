@@ -66,6 +66,25 @@ final class PathNavigationWaypointFollower {
 
     private final Set<AnyAngleSmoothingKey> anyAngleSmoothingFailures = new HashSet<>();
 
+    /** Sorted fallback spots per entity width; they depend only on the width, so they are built once. */
+    private static final java.util.concurrent.ConcurrentHashMap<Float, List<WaypointCandidate>> CANDIDATES_BY_WIDTH =
+        new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Stands for "no clear spot" in the per-tick cache below. */
+    private static final Vec3 NO_SHAPE_CENTER = new Vec3(Double.NaN, Double.NaN, Double.NaN);
+
+    /**
+     * Shape-aware centres worked out this tick, by node. The same nodes are asked for several times a tick (advance,
+     * look-ahead smoothing, skip-ahead, progress); the cache is dropped each new tick so block changes are seen.
+     */
+    private final java.util.IdentityHashMap<PathNode, Vec3> shapeCenterCache = new java.util.IdentityHashMap<>();
+
+    private long shapeCenterTick = Long.MIN_VALUE;
+
+    private float shapeCenterWidth;
+
+    private float shapeCenterHeight;
+
     PathNavigationWaypointFollower(
         PathNavigatorConfig config,
         PathNavigationStateComponent state,
@@ -397,12 +416,20 @@ final class PathNavigationWaypointFollower {
 
             if (cacheKey != null) {
                 markFeatureUsed(PathfindingFeature.ANY_ANGLE_SMOOTHING_CACHE);
+                // Keys hold the mob's block cell, so a walking mob adds a new one only when it enters a new cell;
+                // still capped, or one long path could build a set of thousands.
+                if (anyAngleSmoothingFailures.size() >= MAX_SMOOTHING_FAILURES) {
+                    anyAngleSmoothingFailures.clear();
+                }
                 anyAngleSmoothingFailures.add(cacheKey);
             }
         }
 
         return currentIndex;
     }
+
+    /** Most remembered smoothing failures before the set starts over (see where they are added). */
+    private static final int MAX_SMOOTHING_FAILURES = 256;
 
     private @Nullable AnyAngleSmoothingKey anyAngleSmoothingKey(
         int currentIndex,
@@ -419,12 +446,15 @@ final class PathNavigationWaypointFollower {
             return null;
         }
 
+        // The mob's block cell, not its exact position: an exact key changes every tick a mob walks, so a failed sweep
+        // was never skipped and the full collision sweep ran again each tick. A miss only means the mob follows the
+        // plain path nodes until it enters a new cell, where smoothing is tried again.
         return new AnyAngleSmoothingKey(
             currentIndex,
             targetIndex,
-            Double.doubleToLongBits(entityX),
-            Double.doubleToLongBits(entityY),
-            Double.doubleToLongBits(entityZ),
+            (long) Math.floor(entityX),
+            (long) Math.floor(entityY),
+            (long) Math.floor(entityZ),
             Double.doubleToLongBits(targetCenter.x),
             Double.doubleToLongBits(targetCenter.y),
             Double.doubleToLongBits(targetCenter.z),
@@ -860,13 +890,38 @@ final class PathNavigationWaypointFollower {
             return null;
         }
 
+        var tick = spaceQuery.gameTime();
+
+        if (tick < 0L) {
+            return computeShapeAwareNodeCenter(node, entityWidth, entityHeight);
+        }
+
+        if (tick != shapeCenterTick || entityWidth != shapeCenterWidth || entityHeight != shapeCenterHeight) {
+            shapeCenterCache.clear();
+            shapeCenterTick = tick;
+            shapeCenterWidth = entityWidth;
+            shapeCenterHeight = entityHeight;
+        }
+
+        var cached = shapeCenterCache.get(node);
+
+        if (cached == null) {
+            var found = computeShapeAwareNodeCenter(node, entityWidth, entityHeight);
+            cached = found == null ? NO_SHAPE_CENTER : found;
+            shapeCenterCache.put(node, cached);
+        }
+
+        return cached == NO_SHAPE_CENTER ? null : cached;
+    }
+
+    private @Nullable Vec3 computeShapeAwareNodeCenter(PathNode node, float entityWidth, float entityHeight) {
         var center = nodeCenter(node);
 
         if (spaceQuery.isEntityBoxClear(center, entityWidth, entityHeight)) {
             return center;
         }
 
-        for (var candidate : shapeWaypointCandidates(entityWidth)) {
+        for (var candidate : CANDIDATES_BY_WIDTH.computeIfAbsent(entityWidth, PathNavigationWaypointFollower::shapeWaypointCandidates)) {
             var candidateCenter = new Vec3(node.getX() + candidate.localX(), node.getY(), node.getZ() + candidate.localZ());
 
             if (spaceQuery.isEntityBoxClear(candidateCenter, entityWidth, entityHeight)) {
@@ -907,7 +962,7 @@ final class PathNavigationWaypointFollower {
                 .thenComparingDouble(WaypointCandidate::localZ)
         );
 
-        return candidates;
+        return List.copyOf(candidates);
     }
 
     private static List<Double> shapeWaypointAxisSamples(double minLocal, double maxLocal) {

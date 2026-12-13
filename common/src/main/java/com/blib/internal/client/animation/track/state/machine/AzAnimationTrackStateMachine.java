@@ -48,6 +48,9 @@ public class AzAnimationTrackStateMachine<T> extends StateMachine<AzAnimationTra
 
     private final StateHolder<T> stateHolder;
 
+    /** The kind the last applied transition came from, so the play state can tell a resume from a fresh start. */
+    private AzAnimationStateKind enteredFrom = AzAnimationStateKind.STOP;
+
     public AzAnimationTrackStateMachine(
         StateHolder<T> stateHolder,
         AzAnimationTrack<T> animationTrack,
@@ -85,6 +88,11 @@ public class AzAnimationTrackStateMachine<T> extends StateMachine<AzAnimationTra
         return tryTransition(stateHolder.stopState);
     }
 
+    /** {@return the kind of state the current one was entered from} */
+    public AzAnimationStateKind enteredFrom() {
+        return enteredFrom;
+    }
+
     public boolean isPlaying() {
         return getState() == stateHolder.playState;
     }
@@ -116,6 +124,7 @@ public class AzAnimationTrackStateMachine<T> extends StateMachine<AzAnimationTra
         var toKind = next.kind();
 
         if (LEGAL.get(fromKind).contains(toKind)) {
+            enteredFrom = fromKind;
             super.setState(next);
             return new AzTransitionResult.Applied(fromKind, toKind);
         }

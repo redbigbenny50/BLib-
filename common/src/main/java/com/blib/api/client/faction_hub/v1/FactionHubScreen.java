@@ -74,6 +74,15 @@ public class FactionHubScreen extends Screen {
 
     private int articleMaxTop;
 
+    /** The first info-panel line in view, the last value it can take, and the panel it belongs to. */
+    private int panelTop;
+
+    private int panelMaxTop;
+
+    private @Nullable String panelSeenName;
+
+    private @Nullable List<FactionHubInfo> panelSeenInfo;
+
     private float scale = 1.0F;
 
     private float originX;
@@ -107,18 +116,48 @@ public class FactionHubScreen extends Screen {
     }
 
     /**
-     * One line under the page, for every module: how to turn reputation chat off (the game rule covers all modules).
+     * One line under the page: how to turn reputation chat off. Shown only when that game rule is registered, which
+     * only avp_predator does; without it the command would fail with an unknown rule.
      */
     private static final String FOOTER = "Reputation messages in chat: /gamerule repnotice false turns them off";
+
+    private static final String FOOTER_RULE = "repnotice";
+
+    private static @Nullable Boolean footerRuleRegistered;
+
+    /** Whether the game rule the footer names exists. Game rules are registered at startup, so this is checked once. */
+    private static boolean showFooter() {
+        if (footerRuleRegistered == null) {
+            var found = new boolean[1];
+            net.minecraft.world.level.GameRules.visitGameRuleTypes(
+                new net.minecraft.world.level.GameRules.GameRuleTypeVisitor() {
+
+                    @Override
+                    public <V extends net.minecraft.world.level.GameRules.Value<V>> void visit(
+                        net.minecraft.world.level.GameRules.Key<V> key,
+                        net.minecraft.world.level.GameRules.Type<V> type
+                    ) {
+                        if (FOOTER_RULE.equals(key.getId())) {
+                            found[0] = true;
+                        }
+                    }
+                }
+            );
+            footerRuleRegistered = found[0];
+        }
+
+        return footerRuleRegistered;
+    }
 
     /** The page and the footer line under it. */
     private static final int FOOTER_H = 12;
 
     @Override
     protected void init() {
-        scale = Math.min(1.0F, Math.min(width / (float) W, height / (float) (H + FOOTER_H)));
+        var footerHeight = showFooter() ? FOOTER_H : 0;
+        scale = Math.min(1.0F, Math.min(width / (float) W, height / (float) (H + footerHeight)));
         originX = (width - W * scale) / 2.0F;
-        originY = (height - (H + FOOTER_H) * scale) / 2.0F;
+        originY = (height - (H + footerHeight) * scale) / 2.0F;
     }
 
     @Override
@@ -144,8 +183,10 @@ public class FactionHubScreen extends Screen {
             drawPage(module, slot.palette());
         }
 
-        painter.box(0, H + 1, W - 1, H + FOOTER_H - 1, slot.palette().d1(), slot.palette().bg());
-        painter.ctext(W / 2 + 1, H + 2, FOOTER, slot.palette().mid());
+        if (showFooter()) {
+            painter.box(0, H + 1, W - 1, H + FOOTER_H - 1, slot.palette().d1(), slot.palette().bg());
+            painter.ctext(W / 2 + 1, H + 2, FOOTER, slot.palette().mid());
+        }
         pose.popPose();
     }
 
@@ -764,31 +805,80 @@ public class FactionHubScreen extends Screen {
             y += 48;
         }
 
+        // The text stops above the buttons and scrolls with the mouse wheel when it is longer, so it never draws
+        // through the button frame or past the page.
+        var lines = new ArrayList<PanelLine>();
+
         for (var part : info) {
             if (part instanceof FactionHubInfo.Paragraph paragraph) {
                 for (var l : g.wrap(paragraph.text(), RX1 - RX0 - 2)) {
-                    g.text(RX0 + 1, y, l, p.hi(), 1, 0);
-                    y += 9;
+                    lines.add(new PanelLine(l, 1, p.hi(), false, 9));
                 }
 
-                y += 2;
-                g.line(RX0, y, RX1, y, p.d1());
-                y += 4;
+                lines.add(new PanelLine(null, 0, 0, false, 6));
             } else if (part instanceof FactionHubInfo.Section section) {
-                g.text(RX0 + 1, y, section.title(), p.mid(), 1, 0);
-                y += 9;
+                for (var l : g.wrap(section.title(), RX1 - RX0 - 2)) {
+                    lines.add(new PanelLine(l, 1, p.mid(), false, 9));
+                }
 
                 for (var item : section.items()) {
-                    g.fillRect(RX0 + 4, y + 2, RX0 + 6, y + 4, p.mid());
-                    g.text(RX0 + 10, y, item, p.hi(), 1, 0);
-                    y += 9;
+                    var first = true;
+
+                    for (var l : g.wrap(item, RX1 - RX0 - 11)) {
+                        lines.add(new PanelLine(l, 10, p.hi(), first, 9));
+                        first = false;
+                    }
                 }
 
-                y += 2;
+                lines.add(new PanelLine("", 0, 0, false, 2));
             }
         }
 
         var by = H - 6 - buttons.size() * 16;
+        var limit = buttons.isEmpty() ? H - 6 : by - 5;
+
+        if (!java.util.Objects.equals(name, panelSeenName) || !info.equals(panelSeenInfo)) {
+            panelSeenName = name;
+            panelSeenInfo = info;
+            panelTop = 0;
+        }
+
+        // The furthest the panel can scroll: the first line from which everything left still fits.
+        var room = limit - y;
+        var used = 0;
+        panelMaxTop = lines.size();
+
+        while (panelMaxTop > 0 && used + lines.get(panelMaxTop - 1).height() <= room) {
+            panelMaxTop--;
+            used += lines.get(panelMaxTop).height();
+        }
+
+        panelTop = Math.max(0, Math.min(panelTop, panelMaxTop));
+        var top = y;
+
+        for (var i = panelTop; i < lines.size() && y + lines.get(i).height() <= limit; i++) {
+            var line = lines.get(i);
+
+            if (line.text() == null) {
+                g.line(RX0, y + 2, RX1, y + 2, p.d1());
+            } else if (!line.text().isEmpty()) {
+                if (line.bullet()) {
+                    g.fillRect(RX0 + 4, y + 2, RX0 + 6, y + 4, p.mid());
+                }
+
+                g.text(RX0 + line.indent(), y, line.text(), line.color(), 1, 0);
+            }
+
+            y += line.height();
+        }
+
+        if (panelTop > 0) {
+            g.triangleUp(RX1 - 4, top + 3, p.hi());
+        }
+
+        if (panelTop < panelMaxTop) {
+            g.triangleDown(RX1 - 4, limit - 4, p.hi());
+        }
 
         if (!buttons.isEmpty()) {
             g.box(RX0, by - 3, RX1, H - 4, p.mid(), null);
@@ -798,6 +888,15 @@ public class FactionHubScreen extends Screen {
             g.button(p, RX0 + 3, by + i * 16, RX1 - 3, by + i * 16 + 13, buttons.get(i), i == selected, false, true);
         }
     }
+
+    /** One row of the info panel: text (null for a divider, empty for a gap), its indent, colour and height. */
+    private record PanelLine(
+        @Nullable String text,
+        int indent,
+        int color,
+        boolean bullet,
+        int height
+    ) {}
 
     // ------------------------------------------------------------------------------------------------ input
 
@@ -943,6 +1042,12 @@ public class FactionHubScreen extends Screen {
 
         if (module != null && x < 132) {
             scrollList(module, scrollY > 0 ? -1 : 1);
+            return true;
+        }
+
+        // The wheel over the info panel scrolls its text a line at a time.
+        if (x >= RX0 && x <= RX1 && panelMaxTop > 0) {
+            panelTop = Math.max(0, Math.min(panelMaxTop, panelTop + (scrollY > 0 ? -1 : 1)));
             return true;
         }
 

@@ -37,8 +37,9 @@ public class BLibFabricServerNetworkingServiceImpl implements BLibServerNetworki
     @Override
     public void sendToAllClientsTrackingEntity(Entity entity, CustomPacketPayload payload) {
         if (entity instanceof ServerPlayer serverPlayer) {
+            // A player is never in its own tracking list, so it is sent here (NeoForge's "tracking and self" does the
+            // same); the watchers below still need it too.
             sendToClient(serverPlayer, payload);
-            // TODO: Should probably return here?
         }
 
         for (var player : PlayerLookup.tracking(entity)) {

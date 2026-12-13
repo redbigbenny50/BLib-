@@ -53,6 +53,9 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
 
     private final AzAnimationQueue animationQueue;
 
+    /** The stages the last replay queued: what the current sequence itself still has to play. */
+    private List<AzQueuedAnimation> currentSequenceStages = List.of();
+
     private final AzAnimationTrackStateMachine<T> stateMachine;
 
     private final AzAnimator<?, T> animator;
@@ -253,6 +256,7 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
 
         if (animations.isEmpty()) {
             this.currentSequence = null;
+            this.currentSequenceStages = List.of();
             stateMachine.transition();
             return;
         }
@@ -260,18 +264,27 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
         resetAnimationSpeed();
         animationQueue.addAll(animations);
         this.currentSequence = sequence;
+        this.currentSequenceStages = animations;
         stateMachine.transition();
     }
 
     private void runIdempotent(AzAnimationSequence sequence, OnPropertiesChanged onPropertiesChanged) {
         if (isAlreadyActive(sequence, onPropertiesChanged)) {
-            // X is already the active animation; drop any stale follow-ups so the track's intent
-            // matches "X is what should be playing."
-            animationQueue.clear();
+            // X is already the active animation; drop any stale follow-ups so the track's intent matches "X is what
+            // should be playing." X's own later stages stay: clearing them too stopped a multi-stage sequence after
+            // its first stage every time it was sent again.
+            animationQueue.retainOnly(currentSequenceStages);
             return;
         }
 
         runReplay(sequence);
+    }
+
+    private static boolean neverFinishes(Object behavior) {
+        return behavior == AzPlayBehaviors.LOOP
+            || behavior == AzPlayBehaviors.PING_PONG
+            || behavior == AzPlayBehaviors.HOLD_ON_LAST_FRAME
+            || behavior == AzPlayBehaviors.FREEZE_ON_FRAME;
     }
 
     private void runEnqueue(AzAnimationSequence sequence, OnBlockedByEndless onBlockedByEndless) {
@@ -281,12 +294,15 @@ public class AzAnimationTrack<T> extends AzAbstractAnimationTrack {
             return;
         }
 
-        if (currentAnimation != null && currentAnimation.playBehavior() == AzPlayBehaviors.LOOP) {
+        // Every behavior that never reaches its end (as AzSequence lists them): a loop, a ping-pong, and the two that
+        // hold or freeze on finish. Only LOOP was checked, so a sequence queued behind the others could never play.
+        if (currentAnimation != null && neverFinishes(currentAnimation.playBehavior())) {
             switch (onBlockedByEndless) {
                 case REJECT -> {
                     LOGGER.warn(
-                        "ENQUEUE rejected on track '{}': current animation is LOOP'd and will not finish.",
-                        name()
+                        "ENQUEUE rejected on track '{}': the current animation ({}) will not finish.",
+                        name(),
+                        currentAnimation.playBehavior()
                     );
                     return;
                 }

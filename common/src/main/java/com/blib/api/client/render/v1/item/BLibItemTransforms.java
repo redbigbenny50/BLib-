@@ -19,10 +19,11 @@ import com.blib.api.client.render.v1.BLibTransform;
 public class BLibItemTransforms {
 
     /**
-     * JSON shape matches the vanilla item-model {@code display} block (snake-case keys like
-     * {@code thirdperson_righthand} — sourced from {@link ItemDisplayContext#getSerializedName()}). The
-     * {@code fixed_wall} and {@code fixed_ground} keys are BLib extensions that route to {@link #fixedWall} and
-     * {@link #fixedGround}. Empty maps decode to a builder-default (identity) transform set.
+     * Keys match the vanilla item-model {@code display} block (snake-case keys like {@code thirdperson_righthand} —
+     * sourced from {@link ItemDisplayContext#getSerializedName()}); the values use {@link BLibTransform#CODEC}'s units
+     * (blocks, Z-Y-X rotation), not vanilla's, so Blockbench display values must be converted. The {@code fixed_wall}
+     * and {@code fixed_ground} keys are BLib extensions that route to {@link #fixedWall} and {@link #fixedGround}.
+     * Empty maps decode to a builder-default (identity) transform set.
      */
     public static final Codec<BLibItemTransforms> CODEC = Codec.unboundedMap(Codec.STRING, BLibTransform.CODEC)
         .xmap(BLibItemTransforms::fromSerializedMap, BLibItemTransforms::toSerializedMap);

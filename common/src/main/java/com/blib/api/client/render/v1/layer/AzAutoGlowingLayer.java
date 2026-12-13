@@ -48,9 +48,6 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
     /** The texture this render's glow is drawn with; set by {@link #determineRenderType}, read by the quad filter. */
     private ResourceLocation activeGlowTexture;
 
-    /** True while this render's glow texture is the renderer texture's own automatic glowmask. */
-    private boolean activeAutoGlowmask;
-
     /**
      * Creates a glow layer that renders the glow texture with the renderer's normal color.
      */
@@ -80,9 +77,7 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
     public void render(AzRendererPipelineContext<K, T> context) {
         var renderPipeline = context.rendererPipeline();
         var previousGlowTexture = this.activeGlowTexture;
-        var previousAutoGlowmask = this.activeAutoGlowmask;
         this.activeGlowTexture = null;
-        this.activeAutoGlowmask = false;
 
         try {
             var renderType = determineRenderType(context);
@@ -128,7 +123,6 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
             }
         } finally {
             this.activeGlowTexture = previousGlowTexture;
-            this.activeAutoGlowmask = previousAutoGlowmask;
         }
     }
 
@@ -193,7 +187,6 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
             return null;
         }
 
-        this.activeAutoGlowmask = true;
         return AzAbstractTexture.getEmissiveResource(texture);
     }
 
@@ -243,10 +236,9 @@ public class AzAutoGlowingLayer<K, T> implements AzRenderLayer<K, T> {
 
         if (!(animatable instanceof Entity entity)) {
             // Block entities: draw with the glow texture, never the base texture. Redrawing the whole model with its
-            // base texture over the lit model would darken it at night or indoors.
-            return this.activeAutoGlowmask
-                ? AzAbstractTexture.getRenderType(textureLocation)
-                : AzAbstractTexture.getRenderTypeForTexture(textureLocation, false);
+            // base texture over the lit model would darken it at night or indoors. The location is already the glow
+            // texture (the automatic glowmask included), so it is used as given, never looked up as a glowmask again.
+            return AzAbstractTexture.getRenderTypeForTexture(textureLocation, false);
         }
 
         var isInvisible = entity.isInvisible();

@@ -60,7 +60,6 @@ public sealed interface FactionHubView {
         boolean dim
     ) implements ArticleBlock {}
 
-    /** The clan overview's hunt box, locked layout: what is needed, and a greyed button. */
     /**
      * The overview's hunt box. Its buttons stack under the needs; with no handler they are drawn dim and do nothing.
      *

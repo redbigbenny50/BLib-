@@ -11,7 +11,9 @@ import com.blib.fabric.internal.FabricGriefContext;
 /**
  * The mob griefing rule reads false for an entity standing in a claim that forbids mob griefing, as NeoForge's mob
  * griefing event does. Fabric only protected claims from endermen; zombies breaking doors, ravagers, withers, sheep,
- * foxes and the rest went through. The key is compared first, so every other rule read costs one reference check.
+ * foxes and the rest went through. The key is compared first, so every other rule read costs one reference check. The
+ * AVP mods' own mobs are left out (FabricGriefContext), matching NeoForge, where their direct rule reads never reach
+ * the event.
  */
 @Mixin(GameRules.class)
 public abstract class MixinGameRules_ClaimGriefing {

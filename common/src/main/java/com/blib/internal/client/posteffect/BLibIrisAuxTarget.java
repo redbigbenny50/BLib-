@@ -14,6 +14,9 @@ import com.blib.mod.BLib;
  * Private framebuffer holding the six aux attachments while a shader pack owns the main target (attaching them there
  * breaks the pack's image). Draw buffer 0 is {@code GL_NONE}, so only the classification data is kept. Textures come
  * from {@link BLibMainTargetMRT}; this class owns the FBO and its depth texture.
+ * <p>
+ * Without a shader pack (Veil replaced the entity programs) the textures stay on the main target and this framebuffer
+ * only borrows them, so the classification pass draws over the terrain classification already written this frame.
  */
 @ApiStatus.Internal
 public final class BLibIrisAuxTarget {
@@ -43,6 +46,14 @@ public final class BLibIrisAuxTarget {
      */
     private int depthTextureId = -1;
 
+    /** True while the framebuffer borrows the main target's textures instead of owning a private set. */
+    private boolean sharesMainTarget;
+
+    /**
+     * {@link BLibMainTargetMRT#generation()} when the borrowed textures were attached; a change means they were remade.
+     */
+    private int sharedGeneration;
+
     private BLibIrisAuxTarget() {}
 
     public boolean isReady() {
@@ -64,10 +75,26 @@ public final class BLibIrisAuxTarget {
             return false;
         }
 
+        // Without a pack the textures belong on the main target. Making a private set there moved them off it every
+        // frame: the next frame's reconcile moved them back, so both sides rebuilt and logged each frame, and the
+        // terrain classification written in between was thrown away. Borrow them instead.
+        var shareMainTarget = !BLibIrisCompat.isShaderPackActive();
+
+        if (
+            shareMainTarget
+                && (!BLibMainTargetMRT.isAttachedToMainTarget()
+                    || BLibMainTargetMRT.width() != mainTarget.viewWidth
+                    || BLibMainTargetMRT.height() != mainTarget.viewHeight)
+        ) {
+            return false;
+        }
+
         if (
             frameBufferId != -1
                 && width == mainTarget.viewWidth
                 && height == mainTarget.viewHeight
+                && sharesMainTarget == shareMainTarget
+                && (!shareMainTarget || sharedGeneration == BLibMainTargetMRT.generation())
         ) {
             return true;
         }
@@ -86,8 +113,16 @@ public final class BLibIrisAuxTarget {
 
         GL30.glBindFramebuffer(GL_FRAMEBUFFER, frameBufferId);
 
-        // Allocates the six textures and attaches them to whatever framebuffer is bound - ours, here.
-        BLibMainTargetMRT.attachInternal(frameBufferId, width, height);
+        if (shareMainTarget) {
+            // Attaches the main target's existing textures to ours as well; nothing is allocated or moved.
+            BLibMainTargetMRT.attachExistingToBoundFramebuffer();
+            sharedGeneration = BLibMainTargetMRT.generation();
+        } else {
+            // Allocates the six textures and attaches them to whatever framebuffer is bound - ours, here.
+            BLibMainTargetMRT.attachInternal(frameBufferId, width, height);
+        }
+
+        sharesMainTarget = shareMainTarget;
 
         // A depth attachment of our own. Filled each frame by blitting the scene depth in - see copySceneDepth.
         depthTextureId = TextureUtil.generateTextureId();
@@ -136,12 +171,19 @@ public final class BLibIrisAuxTarget {
         }
 
         BLib.LOGGER.info(
-            "[BLib] Iris auxiliary framebuffer {} ready ({}x{}), own depth texture {}.",
+            "[BLib] Iris auxiliary framebuffer {} ready ({}x{}), own depth texture {}{}.",
             frameBufferId,
             width,
             height,
-            depthTextureId
+            depthTextureId,
+            shareMainTarget ? ", sharing the main target's attachments" : ""
         );
+
+        // The early depth copy was skipped this frame (no framebuffer yet), so take one now rather than test against
+        // an empty depth texture. Only without a pack: there the main target holds the scene depth at this point.
+        if (shareMainTarget) {
+            copySceneDepth();
+        }
 
         return true;
     }
@@ -185,7 +227,8 @@ public final class BLibIrisAuxTarget {
     }
 
     /**
-     * Drops the framebuffer and our depth texture, and has {@link BLibMainTargetMRT} destroy the auxiliary textures.
+     * Drops the framebuffer and our depth texture, and has {@link BLibMainTargetMRT} destroy the auxiliary textures
+     * when they are private to this framebuffer. Textures on the main target were only borrowed and are left alone.
      */
     public void invalidate() {
         if (frameBufferId != -1) {
@@ -200,7 +243,10 @@ public final class BLibIrisAuxTarget {
 
         width = 0;
         height = 0;
+        sharesMainTarget = false;
 
-        BLibMainTargetMRT.destroy();
+        if (!BLibMainTargetMRT.isAttachedToMainTarget()) {
+            BLibMainTargetMRT.destroy();
+        }
     }
 }

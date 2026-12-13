@@ -115,7 +115,13 @@ public record AzPoseWeights(List<Entry> entries) {
     }
 
     public static AzPoseWeights fromJson(JsonObject animationObj) {
-        if (!(animationObj.get("pose_weights") instanceof JsonObject obj) || obj.size() == 0) {
+        // The documented key is "azurelib:pose_weights", like BLib's other animation extensions; the bare
+        // "pose_weights" is still read so nothing written with it stops working.
+        JsonElement raw = animationObj.has("azurelib:pose_weights")
+            ? animationObj.get("azurelib:pose_weights")
+            : animationObj.get("pose_weights");
+
+        if (!(raw instanceof JsonObject obj) || obj.size() == 0) {
             return NONE;
         }
 

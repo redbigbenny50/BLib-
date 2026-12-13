@@ -84,6 +84,12 @@ public abstract class BouncingItemProjectile extends ThrowableItemProjectile {
             );
             this.setDeltaMovement(this.getDeltaMovement().multiply(0.25, 0.25, 0.25));
         } else {
+            // The hit runs before vanilla moves the projectile, so it ends where its flight met the mob (an entity
+            // hit's location is only the mob's feet), not where this tick began.
+            var from = position();
+            setPos(
+                entity.getBoundingBox().inflate(0.3D).clip(from, from.add(getDeltaMovement())).orElse(entity.getBoundingBox().getCenter())
+            );
             this.remove(RemovalReason.KILLED);
             onDeath();
         }
@@ -93,6 +99,9 @@ public abstract class BouncingItemProjectile extends ThrowableItemProjectile {
         BlockHitResult blockResult = (BlockHitResult) result;
 
         if (!this.shouldBounce) {
+            // Ends on the face it struck, not where this tick's flight began (the hit runs before the move).
+            var face = blockResult.getDirection();
+            setPos(result.getLocation().add(face.getStepX() * 0.05D, face.getStepY() * 0.05D, face.getStepZ() * 0.05D));
             this.remove(RemovalReason.KILLED);
             onDeath();
             return;
@@ -117,6 +126,10 @@ public abstract class BouncingItemProjectile extends ThrowableItemProjectile {
             );
         }
 
+        // Bounces off the face it struck: without this it turned round where this tick's flight began, short of the
+        // wall or floor (the hit runs before vanilla's move).
+        var bounceFace = blockResult.getDirection();
+        setPos(result.getLocation().add(bounceFace.getStepX() * 0.05D, bounceFace.getStepY() * 0.05D, bounceFace.getStepZ() * 0.05D));
         this.bounce(blockResult.getDirection());
     }
 

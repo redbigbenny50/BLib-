@@ -4,7 +4,6 @@ import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
 
 import java.util.UUID;
-import java.util.stream.Stream;
 
 import com.blib.api.client.render.v1.AzLayerRenderer;
 import com.blib.api.client.render.v1.AzRendererConfig;
@@ -61,25 +60,26 @@ public class AzItemRendererPipeline extends AzRendererPipeline<UUID, ItemStack> 
             poseStack.translate(0.5f, useNewOffset ? 0.0f : 0.51f, 0.5f);
         }
 
-        // If the item model has the leftArm or rightArm bone, hide them.
-        Stream.of("leftArm", "rightArm")
-            .forEach(
-                boneName -> context
-                    .bakedModel()
-                    .getBone(boneName)
-                    .ifPresent(bone -> {
-                        bone.setHidden(true);
-                        bone.setChildrenHidden(false);
-                    })
-            );
+        // If the item model has the leftArm or rightArm bone, hide them. Plain lookups: this runs for every item drawn.
+        hideArmBone(context.bakedModel().getBoneOrNull("leftArm"));
+        hideArmBone(context.bakedModel().getBoneOrNull("rightArm"));
 
-        if (config.alpha(context.animatable()) < 1) {
-            var alpha = (int) (config.alpha(context.animatable()) * 0xFF) << 24;
+        // getDefaultRenderType already chose the translucent render type for an alpha below 1.
+        var itemAlpha = config.alpha(context.animatable());
+
+        if (itemAlpha < 1) {
+            var alpha = (int) (itemAlpha * 0xFF) << 24;
             var color = (itemContext.renderColor() & 0xFFFFFF) | alpha;
             itemContext.setRenderColor(color);
-            itemContext.setTranslucent(true);
         }
         config.preRenderEntry(context);
+    }
+
+    private static void hideArmBone(com.blib.api.client.model.v1.@org.jetbrains.annotations.Nullable AzBone bone) {
+        if (bone != null) {
+            bone.setHidden(true);
+            bone.setChildrenHidden(false);
+        }
     }
 
     @Override

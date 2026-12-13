@@ -78,7 +78,13 @@ public final class WeaponBlood {
         return hand == InteractionHand.OFF_HAND ? new OffHand(item) : item;
     }
 
-    private static final Map<String, ResourceLocation> MASKS = new HashMap<>();
+    /** A mask's cache key: the art it was cut from and the blood step. A record, so no string is built per frame. */
+    private record MaskKey(
+        ResourceLocation texture,
+        int step
+    ) {}
+
+    private static final Map<MaskKey, ResourceLocation> MASKS = new HashMap<>();
 
     private static final RandomSource RANDOM = RandomSource.create();
 
@@ -90,7 +96,7 @@ public final class WeaponBlood {
      */
     private static final double FULL_BLOOD_RANGE = com.blib.mod.common.blood.HitResolver.FULL_BLOOD_RANGE;
 
-    static void onHit(LivingEntity attacker, LivingEntity victim, BloodType type, float damage) {
+    static void onHit(LivingEntity attacker, InteractionHand hand, LivingEntity victim, BloodType type, float damage) {
         var distance = Math.sqrt(attacker.distanceToSqr(victim));
         var range = com.blib.mod.common.blood.HitResolver.WEAPON_BLOOD_RANGE;
 
@@ -102,8 +108,7 @@ public final class WeaponBlood {
             ? 1.0F
             : (float) (1.0 - 0.75 * (distance - FULL_BLOOD_RANGE) / (range - FULL_BLOOD_RANGE));
 
-        // The hand that swung; an off-hand strike (the dual-wield dagger) bloodies the off-hand weapon.
-        var hand = attacker.swinging ? attacker.swingingArm : InteractionHand.MAIN_HAND;
+        // The hand the server says struck; an off-hand strike (the dual-wield dagger) bloodies the off-hand weapon.
         var stack = attacker.getItemInHand(hand);
 
         if (stack.isEmpty()) {
@@ -172,7 +177,8 @@ public final class WeaponBlood {
             var entry = iterator.next();
             var holder = level.getEntity(entry.getIntKey());
 
-            if (holder == null || holder.isInWater()) {
+            // Water Washes off: a swim keeps the blood on the weapon.
+            if (holder == null || BloodConfig.water && holder.isInWater()) {
                 iterator.remove();
                 continue;
             }
@@ -187,6 +193,11 @@ public final class WeaponBlood {
 
     static void clear() {
         HOLDERS.clear();
+        releaseMasks();
+    }
+
+    /** Frees the masks cut from item art, so they are cut again from the current resource packs. */
+    static void releaseMasks() {
         var textures = Minecraft.getInstance().getTextureManager();
 
         for (var id : MASKS.values()) {
@@ -345,7 +356,7 @@ public final class WeaponBlood {
 
     private static @Nullable ResourceLocation spriteMask(TextureAtlasSprite sprite, int step) {
         var contents = sprite.contents();
-        var key = contents.name() + "#" + step;
+        var key = new MaskKey(contents.name(), step);
         var cached = MASKS.get(key);
 
         if (cached != null || MASKS.containsKey(key)) {
@@ -434,7 +445,7 @@ public final class WeaponBlood {
     }
 
     private static @Nullable ResourceLocation textureMask(ResourceLocation texture, int step) {
-        var key = texture + "#" + step;
+        var key = new MaskKey(texture, step);
         var cached = MASKS.get(key);
 
         if (cached != null || MASKS.containsKey(key)) {
@@ -566,7 +577,7 @@ public final class WeaponBlood {
         return covered > 0;
     }
 
-    private static @Nullable ResourceLocation register(String key, NativeImage image, boolean any) {
+    private static @Nullable ResourceLocation register(MaskKey key, NativeImage image, boolean any) {
         if (!any) {
             image.close();
             MASKS.put(key, null);

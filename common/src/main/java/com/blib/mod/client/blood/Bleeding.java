@@ -72,6 +72,8 @@ final class Bleeding {
             }
 
             wound.ticksLeft--;
+            // Marked every tick it bleeds, not only when a drop falls: the server notes the same trail as it moves.
+            BloodReplay.markLiveTrail(entity.getX(), entity.getZ(), level.getGameTime());
 
             if (RANDOM.nextFloat() < wound.rate * Math.min(1.0F, wound.ticksLeft / 60.0F + 0.2F)) {
                 var box = entity.getBoundingBox();

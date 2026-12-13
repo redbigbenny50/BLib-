@@ -207,13 +207,20 @@ public class LimbEntityModelRenderer extends AzEntityModelRenderer<DismemberedLi
             var transform = entry.getValue();
 
             transform.position().ifPresent(position -> bone.updatePosition((float) position.x, (float) position.y, (float) position.z));
+
+            // Like an animation keyframe, the rotation is an offset from the bone's rest rotation, so a bone modelled
+            // with a tilt keeps it.
+            var bind = bone.getInitialAzSnapshot();
+            var bindX = bind != null ? bind.getRotX() : 0f;
+            var bindY = bind != null ? bind.getRotY() : 0f;
+            var bindZ = bind != null ? bind.getRotZ() : 0f;
             transform
                 .rotation()
                 .ifPresent(
                     rotation -> bone.updateRotation(
-                        (float) Math.toRadians(-rotation.x),
-                        (float) Math.toRadians(-rotation.y),
-                        (float) Math.toRadians(rotation.z)
+                        bindX + (float) Math.toRadians(-rotation.x),
+                        bindY + (float) Math.toRadians(-rotation.y),
+                        bindZ + (float) Math.toRadians(rotation.z)
                     )
                 );
             transform.scale().ifPresent(scale -> bone.updateScale((float) scale.x, (float) scale.y, (float) scale.z));

@@ -122,8 +122,10 @@ public class BLibPlayerClaimContestNotifier implements TerritoryContestListener 
         ).withStyle(contestedFlashColor(level));
     }
 
+    // The reminder is sent once a second (tick gate above), so the colour swaps per second; a half-second phase landed
+    // on the same colour every time.
     private static ChatFormatting contestedFlashColor(ServerLevel level) {
-        return (level.getGameTime() / 10L) % 2L == 0L ? ChatFormatting.RED : ChatFormatting.DARK_RED;
+        return (level.getGameTime() / 20L) % 2L == 0L ? ChatFormatting.RED : ChatFormatting.DARK_RED;
     }
 
     private static String factionName(ServerLevel level, ResourceLocation factionId) {

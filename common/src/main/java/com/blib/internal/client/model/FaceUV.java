@@ -38,7 +38,9 @@ public record FaceUV(
 
         public static Rotation fromValue(int value) throws JsonParseException {
             try {
-                return Rotation.values()[(value % 360) / 90];
+                // floorMod: -90 is 270 (a quarter turn back), not 90. With %, a negative rotation threw and fell back
+                // to its absolute value, turning the face the wrong way.
+                return Rotation.values()[Math.floorMod(value, 360) / 90];
             } catch (Exception e) {
                 BLib.LOGGER.error("Invalid Face UV rotation: {}", value);
 

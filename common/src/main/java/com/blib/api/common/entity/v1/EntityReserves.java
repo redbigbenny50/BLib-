@@ -13,9 +13,8 @@ import java.util.function.Predicate;
 public class EntityReserves {
 
     /**
-     * Saved as mob-type name to count. A name that is no mob right now (its mod was removed) is kept aside and saved
-     * back unchanged, so one missing mob type never fails the whole table and putting the mod back brings the count
-     * back.
+     * Saved as mob-type name to count. A name that is no mob right now (its mod was removed) is skipped, so one missing
+     * mob type never fails the whole table; its count is lost.
      */
     public static final Codec<EntityReserves> CODEC = Codec.unboundedMap(
         Codecs.STRING,
@@ -30,26 +29,20 @@ public class EntityReserves {
                         ? null
                         : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null);
 
-                    if (type != null) {
+                    if (type != null && count != null) {
                         reserves.add(type, count);
-                    } else if (count != null && count > 0) {
-                        reserves.unreadByName.put(name, count);
                     }
                 });
                 return reserves;
             },
             reserves -> {
                 var out = new HashMap<String, Integer>();
-                reserves.unreadByName.forEach(out::put);
                 reserves.getBackingMap().forEach((type, count) -> out.put(EntityType.getKey(type).toString(), count));
                 return out;
             }
         );
 
     private final Map<EntityType<?>, Integer> entityTypesToCountMap;
-
-    /** Counts saved under mob types that do not exist right now (see {@link #CODEC}); never counted or spawned. */
-    private final Map<String, Integer> unreadByName = new HashMap<>();
 
     public EntityReserves() {
         this.entityTypesToCountMap = new HashMap<>();

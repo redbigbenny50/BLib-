@@ -43,6 +43,19 @@ public final class FabricGriefContext {
         }
     }
 
+    /**
+     * Clears the stack before a level ticks. An entity tick that throws skips its leave(); if another mod catches that
+     * exception, the dead entity would otherwise keep answering the griefing rule (and stay in memory) for good.
+     */
+    public static void reset() {
+        if (depth == 0) {
+            return;
+        }
+
+        java.util.Arrays.fill(STACK, null);
+        depth = 0;
+    }
+
     /** {@return false when the ticking entity stands in a claim that forbids mob griefing} True outside a tick. */
     public static boolean mayGrief() {
         if (depth == 0 || depth > MAX_DEPTH || Thread.currentThread() != serverThread) {
@@ -55,6 +68,16 @@ public final class FabricGriefContext {
             return true;
         }
 
-        return BLibTerritoryManager.INSTANCE.allowMobGriefingAt(level, new ChunkPos(entity.blockPosition()));
+        if (BLibTerritoryManager.INSTANCE.allowMobGriefingAt(level, new ChunkPos(entity.blockPosition()))) {
+            return true;
+        }
+
+        // The AVP mods (and BLib) read the raw rule for their own mobs' block breaking, and on NeoForge those reads
+        // never reach the mob griefing event, so they ignore claims there. Same here, or on Fabric only every xeno
+        // inside any claim (its own hive's included) stopped path-breaking, charging through walls and melting blocks.
+        var namespace = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getNamespace();
+        return OWN_NAMESPACES.contains(namespace);
     }
+
+    private static final java.util.Set<String> OWN_NAMESPACES = java.util.Set.of("blib", "avp_alien", "avp_human", "avp_predator");
 }

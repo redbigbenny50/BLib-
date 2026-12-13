@@ -87,11 +87,12 @@ public abstract class MixinContraption_ExternalFacadeCover implements ExternalFa
             var landed = blib$apply(transform, entry.getKey());
 
             if (landed == null) {
-                continue;
-            }
+                // Cannot work out where it goes (Create's transform not found): put back where it was taken from, which
+                // drops its items there if that spot no longer holds a block it fits. Cleared below, it was lost.
+                if (anchor != null) {
+                    ExternalFacadeCovers.placeAfterMove(level, entry.getKey().offset(anchor), cover);
+                }
 
-            if (cover.isUnreadFacade()) {
-                ExternalFacadeCovers.placeAfterMove(level, landed, cover);
                 continue;
             }
 

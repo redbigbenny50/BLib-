@@ -103,7 +103,12 @@ public class AutoGlowingTexture extends AzAbstractTexture {
                     return null;
                 }
 
-                glowLayerMeta = GeoGlowingTextureMeta.fromExistingImage(glowImage);
+                try {
+                    glowLayerMeta = GeoGlowingTextureMeta.fromExistingImage(glowImage);
+                } catch (IllegalStateException emptyMask) {
+                    // No visible pixel: the blank glowmask is kept, so it glows nowhere and the layer skips it.
+                    glowLayerMeta = null;
+                }
             } else {
                 Optional<GeoGlowingTextureMeta> meta = textureBaseResource.metadata()
                     .getSection(GeoGlowingTextureMeta.DESERIALIZER);
@@ -124,8 +129,19 @@ public class AutoGlowingTexture extends AzAbstractTexture {
             }
         } catch (IOException e) {
             BLib.LOGGER.warn("Resource failed to open for glowlayer meta: {}", this.glowLayer, e);
+        } catch (RuntimeException e) {
+            // Broken glowsections metadata (no sections, a 0-size or out-of-bounds section): glow nowhere rather than
+            // let the texture manager turn the error into a client crash.
+            BLib.LOGGER.warn("Invalid glowlayer metadata, this texture will not glow: {}", this.glowLayer, e);
+
+            if (glowImage != null) {
+                glowImage.close();
+            }
+
+            glowImage = new NativeImage(baseImage.getWidth(), baseImage.getHeight(), true);
         }
 
+        // With no glowmask and no glowsections metadata, the whole base texture glows. Irradiated xenos rely on this.
         NativeImage mask = glowImage != null ? glowImage : copyImage(baseImage);
 
         boolean animated = originalTexture instanceof AnimatableTexture animatableTexture

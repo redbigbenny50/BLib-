@@ -97,12 +97,14 @@ public final class EntityReferenceIO {
         return Files.exists(getLegacyFactionMemberLocationsPath(server));
     }
 
-    public static void save(MinecraftServer server, List<EntityLastSeen> entries) {
+    /** Returns false when the file could not be written, so the caller keeps its data dirty and tries again. */
+    public static boolean save(MinecraftServer server, List<EntityLastSeen> entries) {
         if (entries.isEmpty()) {
             if (writeCompressed(getEntityLastSeenPath(server), new CompoundTag())) {
                 deleteLegacyFactionMemberLocations(server);
+                return true;
             }
-            return;
+            return false;
         }
 
         var list = new ListTag();
@@ -120,7 +122,9 @@ public final class EntityReferenceIO {
         root.put(KEY_ENTITIES, list);
         if (writeCompressed(getEntityLastSeenPath(server), root)) {
             deleteLegacyFactionMemberLocations(server);
+            return true;
         }
+        return false;
     }
 
     private static Path getEntityLastSeenPath(MinecraftServer server) {

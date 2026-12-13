@@ -150,6 +150,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
     /** Standing still, a foot this share of the trigger distance from its spot is tidied up. */
     private static final float SETTLE_SHARE = 0.6f;
 
+    /** More ticks than this since the last full run (a quarter second) and the feet start over from the clip. */
+    private static final long MAX_SKIPPED_TICKS = 5L;
+
     private final Leg[] legs;
 
     private final float triggerDistance;
@@ -250,9 +253,15 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
         var position = entity.getPosition(partialTick);
         var dt = Math.min(Math.max(pose.deltaTicks(), 0.0), 3.0);
         var gameTime = entity.level().getGameTime();
+        // Frames skipped while out of range (or switched off with the layer weight still up) don't count as a break
+        // to the pose layer, so a gap of more than a few ticks since the last full run is treated as one: otherwise
+        // every foot comes back still held where it was, up to 4 blocks behind.
         var reset = pose.isDiscontinuous()
             || state.lastPosition == null
-            || state.lastPosition.distanceToSqr(position) > 16.0;
+            || state.lastPosition.distanceToSqr(position) > 16.0
+            || gameTime - state.lastRunTick > MAX_SKIPPED_TICKS
+            || gameTime < state.lastRunTick;
+        state.lastRunTick = gameTime;
 
         // Velocity along the surface, in blocks per tick: the mob's own movement over its last tick (the movement the
         // renderer is easing it along), so it is right on the first frame too. A per-frame position delta would read
@@ -1477,6 +1486,9 @@ public final class AzPlantedFeet<T extends LivingEntity> implements AzPoseModifi
 
         @Nullable
         Vec3 lastPosition;
+
+        /** Game time of the last frame this modifier fully ran. */
+        long lastRunTick;
 
         Vec3 velocity = Vec3.ZERO;
 

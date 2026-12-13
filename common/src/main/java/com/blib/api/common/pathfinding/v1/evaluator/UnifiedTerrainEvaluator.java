@@ -249,6 +249,15 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     }
 
     /**
+     * {@link #prepareAsync()}, also taking the level's facade covers on other mods' pipes (on the server thread) so the
+     * off-thread search sees them.
+     */
+    public void prepareAsync(@Nullable LevelReader level) {
+        prepareAsync();
+        blockAccessor.captureFacadeCovers(level);
+    }
+
+    /**
      * Why a search did or did not keep the last search's lookups. Reported by /blib perf in this order (the profiler
      * reads {@code ordinal()}).
      */
@@ -4202,13 +4211,13 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
 
             var feetState = blockAccessor.getBlockState(nx, y, nz);
 
-            if (!blockAccessor.isSolid(feetState) || isDoorPassable(feetState)) {
+            if (!blockAccessor.isSolidAt(feetState, nx, y, nz) || isDoorPassable(feetState)) {
                 continue;
             }
 
             var headState = blockAccessor.getBlockState(nx, y + 1, nz);
 
-            if (blockAccessor.isSolid(headState) && !isDoorPassable(headState)) {
+            if (blockAccessor.isSolidAt(headState, nx, y + 1, nz) && !isDoorPassable(headState)) {
                 count++;
             }
         }
@@ -4438,7 +4447,7 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             return true;
         }
 
-        var passable = !blockAccessor.isSolid(state)
+        var passable = !blockAccessor.isSolidAt(state, x, y, z)
             && (!blockAccessor.isLiquid(state) || blockAccessor.isWater(state));
 
         if (!passable) {
@@ -4468,7 +4477,8 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
             return true;
         }
 
-        var open = !blockAccessor.isSolid(state) && !blockAccessor.isLiquid(state);
+        // isSolidAt: a full facade cover on another mod's pipe is a wall, though the pipe's own state is not.
+        var open = !blockAccessor.isSolidAt(state, x, y, z) && !blockAccessor.isLiquid(state);
         if (!open) {
             recordBlockingBlock(x, y, z, PathRejectionReason.NO_CLEARANCE);
         }
@@ -4522,7 +4532,7 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
     private boolean hasGroundSupportUncached(int x, int y, int z) {
         var state = blockAccessor.getBlockState(x, y - 1, z);
 
-        if (!blockAccessor.isSolid(state) || blockAccessor.isLiquid(state)) {
+        if (!blockAccessor.isSolidAt(state, x, y - 1, z) || blockAccessor.isLiquid(state)) {
             return false;
         }
 
@@ -4975,7 +4985,7 @@ public final class UnifiedTerrainEvaluator implements TerrainEvaluator {
 
         // Same rule as hasGroundSupport, so wide bodies can walk on half-height floors (slabs, stairs) like narrow
         // ones.
-        return blockAccessor.isSolid(state);
+        return blockAccessor.isSolidAt(state, x, supportY, z);
     }
 
     private boolean cachedBlockBoolean(Long2ByteOpenHashMap cache, int x, int y, int z, BooleanSupplier loader) {

@@ -32,6 +32,8 @@ public final class BLibEntityReferenceManager {
 
     private static final long VALIDATION_DELAY_TICKS = 40L;
 
+    private static final long ENTITY_LOAD_RECHECK_TICKS = 20L;
+
     private static final long LOADED_ENTITY_REFRESH_INTERVAL_TICKS = 20L;
 
     private static final long REFERENCE_RETENTION_INTERVAL_TICKS = 100L;
@@ -75,8 +77,10 @@ public final class BLibEntityReferenceManager {
             return;
         }
 
-        EntityReferenceIO.save(server, snapshot());
-        dirty = false;
+        // A failed write stays dirty so the next save tries again.
+        if (EntityReferenceIO.save(server, snapshot())) {
+            dirty = false;
+        }
     }
 
     public void clear(MinecraftServer server) {
@@ -135,6 +139,15 @@ public final class BLibEntityReferenceManager {
         } else {
             loadedTrackedEntities.remove(entity.getUUID());
         }
+    }
+
+    /**
+     * The entity was taken out of the world and is kept somewhere else (stasis data, a block entity), not in the chunk
+     * it was removed from. Its last-seen chunk is dropped so that chunk loading without it doesn't prune its faction
+     * and reputation references; they stay, and it is tracked again when it is added back. Call after the removal.
+     */
+    public void onEntityHeldOffWorld(UUID uuid) {
+        forget(uuid);
     }
 
     public void onChunkLoaded(ServerLevel level, LevelChunk chunk) {
@@ -233,6 +246,13 @@ public final class BLibEntityReferenceManager {
             return;
         }
 
+        // Entities load after the chunk, off the main thread. Until they are in, a missing entity proves nothing,
+        // so check again later instead of counting it as gone.
+        if (!level.areEntitiesLoaded(ChunkPos.asLong(key.chunkX(), key.chunkZ()))) {
+            pendingValidationTicks.merge(key, currentTick + ENTITY_LOAD_RECHECK_TICKS, Math::min);
+            return;
+        }
+
         var candidates = uuidsByChunk.getOrDefault(key, Collections.emptySet());
         for (var uuid : new ArrayList<>(candidates)) {
             var lastSeen = lastSeenByUuid.get(uuid);
@@ -312,10 +332,12 @@ public final class BLibEntityReferenceManager {
     }
 
     private void recordLastSeen(Entity entity, long tick) {
+        // A passenger is saved with its root vehicle, in the vehicle's chunk: one riding across a chunk border was
+        // looked for in the wrong chunk and pruned.
         recordLastSeen(
             entity.getUUID(),
             entity.level().dimension(),
-            new ChunkPos(entity.blockPosition()),
+            new ChunkPos(entity.getRootVehicle().blockPosition()),
             tick
         );
     }

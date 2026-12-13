@@ -2,7 +2,6 @@ package com.blib.internal.common.storage;
 
 import com.just.core.functional.option.Option;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
@@ -63,9 +62,9 @@ class BLibChunkDataStoreManager {
     private final Map<ResourceKey<Level>, Map<Long, Integer>> regionRefCounts = new ConcurrentHashMap<>();
 
     /**
-     * The loaded chunks counted in {@link #regionRefCounts}. Only these are uncounted on unload: a store made while its
-     * chunk was unloaded was never counted, and uncounting it on unload dropped a region other loaded chunks still
-     * used.
+     * The loaded chunks counted in {@link #regionRefCounts}. Only these are uncounted on unload. A store made while its
+     * chunk was unloaded is counted on its first use after the chunk loads (the claim listener touches every loaded
+     * chunk), so it never uncounts a region other loaded chunks still use.
      */
     private final Map<ResourceKey<Level>, Set<ChunkPos>> countedChunks = new ConcurrentHashMap<>();
 
@@ -100,10 +99,12 @@ class BLibChunkDataStoreManager {
         var levelKey = level.dimension();
         var id = type.getResourceLocation();
         var levelChunkStores = stores.computeIfAbsent(levelKey, k -> new ConcurrentHashMap<>());
-        var isNewChunk = !levelChunkStores.containsKey(pos);
         var chunkDataStores = levelChunkStores.computeIfAbsent(pos, p -> new ConcurrentHashMap<>());
+        var counted = countedChunks.get(levelKey);
 
-        if (isNewChunk && level.hasChunk(pos.x, pos.z)) {
+        // Counted whenever the chunk is loaded, not only when its entry is new: a store made while the chunk was
+        // unloaded (claims, hive data) must still hold its region once the chunk loads. A second count is ignored.
+        if ((counted == null || !counted.contains(pos)) && level.hasChunk(pos.x, pos.z)) {
             incrementRegionRefCount(levelKey, pos);
         }
 
@@ -671,6 +672,11 @@ class BLibChunkDataStoreManager {
      * @return true when the file on disk now matches the data
      */
     private boolean writeRegionToDisk(Path path, CompoundTag regionTag) {
+        // A damaged region that could not be set aside yet must not be written over.
+        if (!SafeNbtIo.mayWrite(path)) {
+            return false;
+        }
+
         if (regionTag.isEmpty()) {
             if (Files.exists(path)) {
                 try {
@@ -788,7 +794,8 @@ class BLibChunkDataStoreManager {
 
         if (Files.exists(path)) {
             try {
-                regionTag = NbtIo.readCompressed(path, NbtAccounter.unlimitedHeap());
+                // Tried again on a passing failure (a backup or virus scan holding the file) before it is set aside.
+                regionTag = SafeNbtIo.read(path, "region file");
 
                 if (regionTag.contains(REGION_SIZE_KEY)) {
                     var storedSize = regionTag.getInt(REGION_SIZE_KEY);
@@ -805,7 +812,7 @@ class BLibChunkDataStoreManager {
                 }
 
                 LOGGER.debug("Loaded region file {}", path);
-            } catch (IOException | RuntimeException e) {
+            } catch (RuntimeException e) {
                 LOGGER.error("Failed to load region file {}", path, e);
                 // Keep the damaged file aside so the next save of this region can't write over the other chunks in it.
                 SafeNbtIo.quarantine(path);

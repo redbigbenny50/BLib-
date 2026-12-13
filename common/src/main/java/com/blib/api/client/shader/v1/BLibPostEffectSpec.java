@@ -10,8 +10,14 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Declarative post-effect: id, fragment shader, requested inputs, uniforms, active-state supplier and priority. The
- * shader at {@code assets/<ns>/shaders/blib_post/<path>.fsh} should {@code #include "/blib_post/std.glsl"}. Effects run
- * in ascending priority, higher ones compositing on top.
+ * fragment shader id names a core shader: {@code assets/<ns>/shaders/core/<path>.json} plus its {@code .fsh} (the
+ * vertex shader can be {@code blib:blib_post/passthrough}). The JSON lists every sampler and uniform the shader uses,
+ * standard ones included, since only declared ones can be set; the scene colour arrives as {@code DiffuseSampler}.
+ * Effects run in ascending priority, higher ones compositing on top.
+ * <p>
+ * {@code needsEntitiesWhen} says whether the effect reads the per-entity inputs this frame. Under a shader pack or Veil
+ * those inputs need an extra pass that redraws every entity, so an effect that is up but not reading them (a mode that
+ * only recolours the scene) can skip that cost. Defaults to always.
  */
 public record BLibPostEffectSpec(
     ResourceLocation id,
@@ -19,8 +25,21 @@ public record BLibPostEffectSpec(
     Set<BLibPostEffectInput> inputs,
     List<BLibPostEffectUniform> uniforms,
     BooleanSupplier enabledWhen,
-    int priority
+    int priority,
+    BooleanSupplier needsEntitiesWhen
 ) {
+
+    /** Old shape, kept so existing callers still compile: the entity inputs are always wanted. */
+    public BLibPostEffectSpec(
+        ResourceLocation id,
+        ResourceLocation fragmentShader,
+        Set<BLibPostEffectInput> inputs,
+        List<BLibPostEffectUniform> uniforms,
+        BooleanSupplier enabledWhen,
+        int priority
+    ) {
+        this(id, fragmentShader, inputs, uniforms, enabledWhen, priority, () -> true);
+    }
 
     public BLibPostEffectSpec {
         inputs = inputs.isEmpty() ? Set.of() : EnumSet.copyOf(inputs);
@@ -44,6 +63,8 @@ public record BLibPostEffectSpec(
         private BooleanSupplier enabledWhen = () -> true;
 
         private int priority;
+
+        private BooleanSupplier needsEntitiesWhen = () -> true;
 
         private Builder(ResourceLocation id, ResourceLocation fragmentShader) {
             this.id = id;
@@ -70,8 +91,14 @@ public record BLibPostEffectSpec(
             return this;
         }
 
+        /** Only read under a shader pack or Veil; see the class doc. */
+        public Builder needsEntitiesWhen(BooleanSupplier supplier) {
+            this.needsEntitiesWhen = supplier;
+            return this;
+        }
+
         public BLibPostEffectSpec build() {
-            return new BLibPostEffectSpec(id, fragmentShader, inputs, uniforms, enabledWhen, priority);
+            return new BLibPostEffectSpec(id, fragmentShader, inputs, uniforms, enabledWhen, priority, needsEntitiesWhen);
         }
     }
 }

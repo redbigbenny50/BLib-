@@ -16,9 +16,9 @@ import com.blib.api.common.dismemberment.v1.LimbPoseOption;
 import com.blib.mod.BLib;
 
 /**
- * Server to client: full snapshot of the {@code LimbDefinitionRegistry} tier-2 state, sent on data-pack reload and 20
- * ticks after join. The client rebuilds {@link com.blib.api.common.dismemberment.v1.LimbDefinition}s with a no-op
- * {@code spawnOffsetProvider}, since only the server spawns limbs.
+ * Server to client: full snapshot of the {@code LimbDefinitionRegistry} tier-2 state, sent on data-pack reload and
+ * right after join. The client rebuilds {@link com.blib.api.common.dismemberment.v1.LimbDefinition}s with each limb's
+ * own registered spawn offset, since in single player the client shares the server's registry.
  */
 public record S2CLimbDefinitionsSyncPayload(
     List<EntityTypeLimbs> entries,

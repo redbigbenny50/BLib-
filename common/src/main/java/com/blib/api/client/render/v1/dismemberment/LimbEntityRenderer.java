@@ -24,8 +24,13 @@ import com.blib.mod.BLib;
  */
 public class LimbEntityRenderer extends AzEntityRenderer<DismemberedLimbEntity> {
 
+    /**
+     * Used when the source mob is not synced yet or draws with a vanilla renderer. It is BLib's shared default model,
+     * which has none of the limb's bones: a geo limb that can't be resolved draws nothing, and a vanilla limb never
+     * reads this (LimbEntityModelRenderer draws its ModelPart directly).
+     */
     private static final ResourceLocation FALLBACK_MODEL = BLib.MOD.resources()
-        .createLocation("geo/entity/dismembered_limb_fallback.geo.json");
+        .createLocation("geo/default_model.geo.json");
 
     /**
      * Used only for a limb whose source mob cannot be found. Vanilla's plain white texture always exists, so this never

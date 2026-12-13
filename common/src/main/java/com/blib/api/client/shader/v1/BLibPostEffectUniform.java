@@ -11,11 +11,11 @@ import java.util.function.Supplier;
 
 /**
  * Effect-specific uniform binding. The framework resolves the supplier each frame and pushes the value to the effect's
- * shader before invoking its draw. Uniform names must match a {@code uniform} declaration in the effect's fragment
- * shader.
+ * shader before invoking its draw. Uniform names must match a uniform declared in the effect's shader JSON and its
+ * fragment shader.
  * <p>
- * Standard uniforms (time, partialTick, sunAngle, nightVision, etc.) are provided automatically — see
- * {@code assets/blib/shaders/blib_post/std.glsl} — and need not be added here.
+ * Standard uniforms (time, partialTick, sunAngle, nightVision, etc.) are set automatically by name (see
+ * {@code BLibPostEffectStdUniforms}) and need not be added here; the shader still declares the ones it reads.
  */
 public sealed interface BLibPostEffectUniform {
 

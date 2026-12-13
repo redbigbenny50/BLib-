@@ -116,11 +116,6 @@ public final class AzSequence {
     }
 
     /**
-     * @param name the event's name
-     * @param tick ticks from the start of the sequence
-     * @return a new sequence with the event added
-     */
-    /**
      * Appends a stage that plays the animation the way its file says to (the {@code loop}, {@code repeat_times} and
      * {@code freeze_at} set in Blockbench). Only add further stages after it if the file's behavior finishes.
      */
@@ -140,6 +135,11 @@ public final class AzSequence {
         return toBuilder().playReversed(animationName).build();
     }
 
+    /**
+     * @param name the event's name
+     * @param tick ticks from the start of the sequence
+     * @return a new sequence with the event added
+     */
     public AzSequence event(String name, int tick) {
         return toBuilder().event(name, tick).build();
     }
@@ -163,7 +163,7 @@ public final class AzSequence {
      * @return a command that plays this sequence on that track
      */
     public <T> AzCommand<T> toCommand(String trackName) {
-        return AzCommand.<T>builder().playSequence(AzTarget.track(trackName), this).build();
+        return AzCommand.<T>replay().playSequence(AzTarget.track(trackName), this).build();
     }
 
     /** @return the stages */

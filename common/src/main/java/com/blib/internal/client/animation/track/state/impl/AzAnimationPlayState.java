@@ -16,6 +16,12 @@ public class AzAnimationPlayState<T> extends AzAnimationState<T> {
     @Override
     public void onEnter(AzAnimationTrackStateMachine.Context<T> context) {
         super.onEnter(context);
+
+        // A resume carries on from the paused frame; only a fresh start goes back to tick 0.
+        if (context.stateMachine().enteredFrom() == AzAnimationStateKind.PAUSE) {
+            return;
+        }
+
         var track = context.animationTrack();
         var trackTimer = track.trackTimer();
 

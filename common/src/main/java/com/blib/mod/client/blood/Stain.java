@@ -147,7 +147,7 @@ public final class Stain {
         return levelTo >= 0.0F;
     }
 
-    public float level(float now) {
+    public float level(long now) {
         if (!spreads()) {
             return 1.0F;
         }
@@ -156,7 +156,8 @@ public final class Stain {
             return levelTo;
         }
 
-        var t = Math.min(1.0F, Math.max(0.0F, (now - rampStart) / Math.abs(rampTicks)));
+        // Subtract in long first: game time as a float loses whole ticks on old worlds.
+        var t = Math.min(1.0F, Math.max(0.0F, (float) (now - rampStart) / Math.abs(rampTicks)));
 
         if (rampTicks > 0) {
             t = 1.0F - (1.0F - t) * (1.0F - t);

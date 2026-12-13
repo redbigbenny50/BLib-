@@ -215,8 +215,11 @@ public class AzEasingUtil {
     public static Double2DoubleFunction step(Double n) {
         double n2 = n == null ? 2 : n;
 
-        if (n2 < 2)
-            throw new IllegalArgumentException("Steps must be >= 2, got: " + n2);
+        // Fewer than 2 steps means 2. Throwing here was caught at bake time but not at playback, so a clip with
+        // "step" and an argument under 2 crashed the render thread when it played.
+        if (n2 < 2) {
+            n2 = 2;
+        }
 
         final int steps = (int) n2;
 

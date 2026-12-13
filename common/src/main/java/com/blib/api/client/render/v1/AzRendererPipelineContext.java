@@ -282,6 +282,15 @@ public abstract class AzRendererPipelineContext<K, T> {
             textureSizesGeneration = generation;
         }
 
-        return TEXTURE_DIMENSIONS_CACHE.computeIfAbsent(texture, RenderUtil::getTextureDimensions);
+        // A texture that could not be read is remembered as failed, so a missing texture is looked up (and logged)
+        // once per reload instead of every frame.
+        var size = TEXTURE_DIMENSIONS_CACHE.computeIfAbsent(texture, location -> {
+            var read = RenderUtil.getTextureDimensions(location);
+            return read == null ? UNREADABLE_TEXTURE : read;
+        });
+        return size == UNREADABLE_TEXTURE ? null : size;
     }
+
+    /** Marks a texture whose size could not be read; never handed out. */
+    private static final IntIntPair UNREADABLE_TEXTURE = it.unimi.dsi.fastutil.ints.IntIntImmutablePair.of(-1, -1);
 }

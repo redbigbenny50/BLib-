@@ -95,6 +95,14 @@ public final class ClaimAwarenessTracker {
             }
         }
 
+        // Leaving a territory is a real escape: its warning re-arms, so being spotted on the way back in is announced.
+        for (var factionId : state.inside) {
+            if (!factionsHere.contains(factionId)) {
+                state.armed.put(factionId, Boolean.TRUE);
+                state.escapePolls.put(factionId, 0);
+            }
+        }
+
         state.inside.clear();
         state.inside.addAll(factionsHere);
 

@@ -83,8 +83,18 @@ public final class BLibMainTargetMRT {
      */
     private static int attachedFrameBufferId = -1;
 
+    /**
+     * Goes up each time the six textures are made again. The driver may hand back the same texture ids after a resize,
+     * so anything that caches the textures (a framebuffer they are attached to) must compare this, not the ids.
+     */
+    private static int generation;
+
     private BLibMainTargetMRT() {
         throw new UnsupportedOperationException();
+    }
+
+    public static int generation() {
+        return generation;
     }
 
     public static boolean isAttached() {
@@ -162,6 +172,7 @@ public final class BLibMainTargetMRT {
 
         destroy();
 
+        generation++;
         attachedFrameBufferId = frameBufferId;
         width = viewWidth;
         height = viewHeight;
@@ -252,6 +263,20 @@ public final class BLibMainTargetMRT {
     }
 
     /**
+     * Attaches the six existing textures to the bound framebuffer at attachments 1-6, allocating nothing and leaving
+     * them on the main target. Used by {@link BLibIrisAuxTarget} without a shader pack, so the classification pass can
+     * draw into them through a framebuffer of its own.
+     */
+    static void attachExistingToBoundFramebuffer() {
+        GlStateManager._glFramebufferTexture2D(36160, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, entityMaskTextureId, 0);
+        GlStateManager._glFramebufferTexture2D(36160, GL_COLOR_ATTACHMENT2, GL_TEXTURE_2D, entityLightmapTextureId, 0);
+        GlStateManager._glFramebufferTexture2D(36160, GL_COLOR_ATTACHMENT3, GL_TEXTURE_2D, entityNormalTextureId, 0);
+        GlStateManager._glFramebufferTexture2D(36160, GL_COLOR_ATTACHMENT4, GL_TEXTURE_2D, entityDrawDataTextureId, 0);
+        GlStateManager._glFramebufferTexture2D(36160, GL_COLOR_ATTACHMENT5, GL_TEXTURE_2D, entitySpecularTextureId, 0);
+        GlStateManager._glFramebufferTexture2D(36160, GL_COLOR_ATTACHMENT6, GL_TEXTURE_2D, entityMaterialIdTextureId, 0);
+    }
+
+    /**
      * Whether the level pass is in progress (from the start of LevelRenderer.renderLevel until the post pipeline has
      * consumed the mask).
      * <p>
@@ -288,8 +313,9 @@ public final class BLibMainTargetMRT {
      * must call this afterwards, or later frames silently drop writes to attachments 1-6.
      */
     public static void restoreDrawBuffers() {
-        // This maps draw buffers 0-6 onto whatever framebuffer is bound, and MainTarget.bindWrite calls it on every
-        // bind. When the attachments live on the private Iris framebuffer the main target has one attachment, so
+        // This maps draw buffers 0-6 onto whatever framebuffer is bound. Called after each MainTarget clear
+        // (MixinRenderTarget_MRT), by the post-effect pipeline and by the terrain mask fixup. When the attachments live
+        // on the private Iris framebuffer the main target has one attachment, so
         // mapping seven onto it would be undefined writes. Outside the level pass under Veil, the mapping stays off
         // (see levelPassActive).
         if (!attached || !attachedToMainTarget || (!levelPassActive && BLibIrisCompat.isVeilLoaded())) {
@@ -326,9 +352,10 @@ public final class BLibMainTargetMRT {
             return;
         }
 
-        // Under a shader pack attachedFrameBufferId is the private Iris framebuffer, and MixinRenderTarget_MRT calls
-        // this on every MainTarget.bindWrite, including Iris's final pass after the classification is drawn. So skip it
-        // there; the classification pass clears for itself when it wants a clean buffer.
+        // Under a shader pack attachedFrameBufferId is the private Iris framebuffer. This is called after MainTarget
+        // clears and by the classification pass, and a clear arriving after the classification is drawn (Iris's later
+        // passes) would wipe it. So skip it there; the classification pass clears for itself when it wants a clean
+        // buffer.
         if (!attachedToMainTarget && !BLibIrisClassificationPass.isInsidePass()) {
             return;
         }
@@ -344,8 +371,24 @@ public final class BLibMainTargetMRT {
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, attachedFrameBufferId);
 
         // The clears address draw buffers by index, so map the aux attachments first, on the same framebuffer. Mapped
-        // raw, not through the level-pass gate: the clear must always be able to wipe.
-        mapAuxDrawBuffers();
+        // raw, not through the level-pass gate: the clear must always be able to wipe. The private shader-pack
+        // framebuffer has no attachment 0, so there buffer 0 stays GL_NONE as BLibIrisAuxTarget set it: draw-buffer
+        // state belongs to the framebuffer, and naming a missing attachment makes it incomplete on older drivers.
+        if (attachedToMainTarget) {
+            mapAuxDrawBuffers();
+        } else {
+            GL30.glDrawBuffers(
+                new int[] {
+                    GL11.GL_NONE,
+                    GL_COLOR_ATTACHMENT1,
+                    GL_COLOR_ATTACHMENT2,
+                    GL_COLOR_ATTACHMENT3,
+                    GL_COLOR_ATTACHMENT4,
+                    GL_COLOR_ATTACHMENT5,
+                    GL_COLOR_ATTACHMENT6
+                }
+            );
+        }
 
         GL30.glClearBufferfv(GL30.GL_COLOR, 1, new float[] { 0.0F, 0.0F, 0.0F, 0.0F });
         GL30.glClearBufferfv(GL30.GL_COLOR, 2, new float[] { 0.0F, 0.0F, 0.0F, 0.0F });
@@ -354,8 +397,9 @@ public final class BLibMainTargetMRT {
         GL30.glClearBufferfv(GL30.GL_COLOR, 5, new float[] { 0.0F, 0.0F, 0.0F, 0.0F });
         GL30.glClearBufferfv(GL30.GL_COLOR, 6, new float[] { 0.0F, 0.0F, 0.0F, 0.0F });
 
-        // Under Veil outside the level pass, drop back to colour 0 only; see levelPassActive.
-        if (!levelPassActive && BLibIrisCompat.isVeilLoaded()) {
+        // Under Veil outside the level pass, drop the main target back to colour 0 only; see levelPassActive. Never on
+        // the private framebuffer, which has no attachment 0.
+        if (attachedToMainTarget && !levelPassActive && BLibIrisCompat.isVeilLoaded()) {
             GL30.glDrawBuffers(new int[] { GL_COLOR_ATTACHMENT0 });
         }
 

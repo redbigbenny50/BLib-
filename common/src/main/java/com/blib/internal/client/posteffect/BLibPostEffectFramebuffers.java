@@ -7,7 +7,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Owner of the two ping-pong color targets the pipeline reads/writes through. No depth attachment - these are
- * full-screen post-process targets only. Resized in lockstep with the MainTarget by the framebuffer-resize mixin.
+ * full-screen post-process targets only. Each pipeline run calls {@link #ensureSize} with the main target's size, which
+ * rebuilds them after a window resize.
  */
 @ApiStatus.Internal
 public final class BLibPostEffectFramebuffers {
@@ -53,10 +54,6 @@ public final class BLibPostEffectFramebuffers {
 
     public int height() {
         return height;
-    }
-
-    public void resize(int width, int height) {
-        ensureSize(width, height);
     }
 
     public void destroy() {

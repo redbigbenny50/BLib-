@@ -28,7 +28,8 @@ public final class BLibPlayerClaimCommands {
             .then(
                 Commands.literal("color")
                     .then(
-                        Commands.argument("hex", StringArgumentType.word())
+                        // greedyString, not word: a word can't hold the '#' of "#55AAFF", which the help text offers.
+                        Commands.argument("hex", StringArgumentType.greedyString())
                             .executes(ctx -> setColor(ctx.getSource().getPlayerOrException(), StringArgumentType.getString(ctx, "hex")))
                     )
             )
@@ -47,9 +48,29 @@ public final class BLibPlayerClaimCommands {
                     .then(
                         Commands.literal("remove")
                             .then(
-                                Commands.argument("player", EntityArgument.player())
+                                // A name matched against the caller's own allies only, so an offline ally can still be
+                                // removed. Not a game profile argument: that looks unknown names up at Mojang on the
+                                // server thread, which any player could use to stall the server.
+                                Commands.argument("player", StringArgumentType.word())
+                                    .suggests(
+                                        (ctx, builder) -> {
+                                            var source = ctx.getSource();
+                                            if (source.getPlayer() != null) {
+                                                for (
+                                                    var ally : BLib.MOD.territory()
+                                                        .getPlayerClaimAllies(source.getServer(), source.getPlayer().getUUID())
+                                                ) {
+                                                    builder.suggest(playerName(source.getPlayer(), ally));
+                                                }
+                                            }
+                                            return builder.buildFuture();
+                                        }
+                                    )
                                     .executes(
-                                        ctx -> removeAlly(ctx.getSource().getPlayerOrException(), EntityArgument.getPlayer(ctx, "player"))
+                                        ctx -> removeAlly(
+                                            ctx.getSource().getPlayerOrException(),
+                                            StringArgumentType.getString(ctx, "player")
+                                        )
                                     )
                             )
                     )
@@ -185,28 +206,49 @@ public final class BLibPlayerClaimCommands {
                     : ally.getGameProfile().getName() + " was already allied to your claims."
             ).withStyle(changed ? ChatFormatting.GREEN : ChatFormatting.GRAY)
         );
-        ally.sendSystemMessage(
-            Component.literal(owner.getGameProfile().getName() + " allied you to their claims.").withStyle(ChatFormatting.GREEN)
-        );
+        if (changed) {
+            ally.sendSystemMessage(
+                Component.literal(owner.getGameProfile().getName() + " allied you to their claims.").withStyle(ChatFormatting.GREEN)
+            );
+        }
         return changed ? 1 : 0;
     }
 
-    private static int removeAlly(ServerPlayer owner, ServerPlayer ally) {
-        var changed = BLib.MOD.territory().removePlayerClaimAlly(owner.getServer(), owner.getUUID(), ally.getUUID());
-        owner.sendSystemMessage(
-            Component.literal(
-                changed
-                    ? ally.getGameProfile().getName() + " can no longer build on your claims."
-                    : ally.getGameProfile().getName() + " was not allied to your claims."
-            ).withStyle(changed ? ChatFormatting.GREEN : ChatFormatting.GRAY)
-        );
-        if (changed) {
+    /**
+     * Removes the ally whose name (or UUID) matches. Only the owner's own allies are searched, with names from online
+     * players and the local profile cache, so nothing is looked up over the network.
+     */
+    private static int removeAlly(ServerPlayer owner, String name) {
+        UUID match = null;
+        for (var ally : BLib.MOD.territory().getPlayerClaimAllies(owner.getServer(), owner.getUUID())) {
+            if (playerName(owner, ally).equalsIgnoreCase(name) || ally.toString().equalsIgnoreCase(name)) {
+                match = ally;
+                break;
+            }
+        }
+
+        if (match == null) {
+            owner.sendSystemMessage(Component.literal(name + " was not allied to your claims.").withStyle(ChatFormatting.GRAY));
+            return 0;
+        }
+
+        var allyName = playerName(owner, match);
+        if (!BLib.MOD.territory().removePlayerClaimAlly(owner.getServer(), owner.getUUID(), match)) {
+            owner.sendSystemMessage(Component.literal(allyName + " was not allied to your claims.").withStyle(ChatFormatting.GRAY));
+            return 0;
+        }
+
+        owner.sendSystemMessage(Component.literal(allyName + " can no longer build on your claims.").withStyle(ChatFormatting.GREEN));
+
+        // Told now if online; offline, they find out when they next try to build.
+        var ally = owner.getServer().getPlayerList().getPlayer(match);
+        if (ally != null) {
             ally.sendSystemMessage(
                 Component.literal(owner.getGameProfile().getName() + " removed your access to their claims.")
                     .withStyle(ChatFormatting.YELLOW)
             );
         }
-        return changed ? 1 : 0;
+        return 1;
     }
 
     private static int listAllies(ServerPlayer owner) {

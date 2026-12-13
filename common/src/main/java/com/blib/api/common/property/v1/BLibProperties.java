@@ -68,7 +68,13 @@ public class BLibProperties {
                         : "";
 
                     if (propertyValueOrNull == null) {
-                        writtenLines.add(propertyPath + padding + assignmentText + property.defaultValue());
+                        // Through the serializer, not toString: a string default written bare (no quotes) would be
+                        // rejected on the next load, and an owner's edit of that line ignored.
+                        @SuppressWarnings("unchecked")
+                        var castedProperty = (BLibPropertySchema.Line.Property<Object>) property;
+                        var defaultText = castedProperty.leaf().serializer().serialize(castedProperty.defaultValue());
+
+                        writtenLines.add(propertyPath + padding + assignmentText + defaultText);
                         continue;
                     }
 

@@ -26,7 +26,11 @@ public final class ScreenFit {
         return minecraft.getWindow().calculateScale(minecraft.options.guiScale().get(), minecraft.isEnforceUnicode());
     }
 
-    /** The scale to use with {@code screen} open: {@code scale}, or the largest lower whole scale it fits at. */
+    /**
+     * The scale to use with {@code screen} open: {@code scale} when the screen fits, otherwise the exact scale at which
+     * it fits. That is usually fractional (2.37, say), never below the largest whole scale that fits (or 1), and never
+     * above {@code scale}.
+     */
     public static double scaleFor(@Nullable Screen screen, Window window, double scale) {
         if (!(screen instanceof AbstractContainerScreen<?> container) || !isOurs(screen)) {
             return scale;

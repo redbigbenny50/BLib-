@@ -21,13 +21,25 @@ public final class BLibPath {
 
     private final boolean reached;
 
+    private final boolean goalFound;
+
     private int currentNodeIndex;
 
     public BLibPath(List<PathNode> nodes, boolean reached) {
+        this(nodes, reached, reached);
+    }
+
+    /**
+     * @param reached   the route itself arrives at the goal
+     * @param goalFound the search found the goal, even if the route was cut short for length (always true when
+     *                  {@code reached} is)
+     */
+    public BLibPath(List<PathNode> nodes, boolean reached, boolean goalFound) {
         this.nodes = List.copyOf(nodes);
         this.segments = computeSegments(nodes);
         this.transitions = computeTransitions(nodes);
         this.reached = reached;
+        this.goalFound = reached || goalFound;
     }
 
     public void advance() {
@@ -70,8 +82,18 @@ public final class BLibPath {
         return transitions;
     }
 
+    /** Whether following this route ends at the goal. False for a route cut short for length. */
     public boolean isReached() {
         return reached;
+    }
+
+    /**
+     * Whether the search that made this route found the goal. True for a route that arrives, and also for one cut to
+     * its first maxPathLength steps: that search succeeded, the mob walks the first part and plans the rest from there.
+     * Use this, not {@link #isReached}, to judge whether a search failed.
+     */
+    public boolean foundGoal() {
+        return goalFound;
     }
 
     private static List<TerrainSegment> computeSegments(List<PathNode> nodes) {

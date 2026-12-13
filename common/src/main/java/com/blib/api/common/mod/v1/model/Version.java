@@ -81,7 +81,22 @@ public record Version(
 
         var major = Integer.parseInt(parts[0]);
         var minor = Integer.parseInt(parts[1]);
-        var patch = Integer.parseInt(parts[2]);
+
+        // Letters straight after the patch number ("0.1.13o", a dev build) are its suffix. Read as a whole number they
+        // threw, so a dev jar's version was unknown and version-gated work (the old-world data conversion) was skipped,
+        // unlike in the release it stands in for.
+        var patchText = parts[2];
+        var digits = 0;
+        while (digits < patchText.length() && Character.isDigit(patchText.charAt(digits))) {
+            digits++;
+        }
+        if (digits > 0 && digits < patchText.length()) {
+            if (suffix == null) {
+                suffix = patchText.substring(digits);
+            }
+            patchText = patchText.substring(0, digits);
+        }
+        var patch = Integer.parseInt(patchText);
 
         return new Version(major, minor, patch, suffix);
     }

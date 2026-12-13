@@ -17,6 +17,6 @@ public class EaseInElastic extends EasingFunction {
             return 0;
         if (t == 1)
             return 1;
-        return -Math.pow(2, 10 * (t - 1)) * Math.sin((t - 1.1) * C4);
+        return -Math.pow(2, 10 * t - 10) * Math.sin((10 * t - 10.75) * C4);
     }
 }

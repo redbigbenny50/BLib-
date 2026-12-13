@@ -16,11 +16,13 @@ import com.blib.mod.common.blood.BloodRecord;
  *
  * @param victim   the hurt entity's id
  * @param attacker the entity id of whoever struck from close by, or -1
+ * @param offHand  whether the attacker struck with the off hand, so its blood goes on the off-hand weapon
  */
 public record S2CBloodHitPayload(
     int victim,
     int attacker,
-    BloodRecord record
+    BloodRecord record,
+    boolean offHand
 ) implements CustomPacketPayload {
 
     public static final ResourceLocation PAYLOAD_ID = BLib.MOD.resources().createLocation("blood_hit");
@@ -34,6 +36,8 @@ public record S2CBloodHitPayload(
         S2CBloodHitPayload::attacker,
         BloodRecord.CODEC,
         S2CBloodHitPayload::record,
+        StreamCodecs.BOOLEAN,
+        S2CBloodHitPayload::offHand,
         S2CBloodHitPayload::new
     );
 

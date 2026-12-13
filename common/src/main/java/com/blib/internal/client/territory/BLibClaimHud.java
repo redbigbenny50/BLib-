@@ -42,7 +42,7 @@ public final class BLibClaimHud {
     private static Object lastConnection;
 
     public static void tick() {
-        resetOnDisconnect();
+        resetIfConnectionChanged();
         refreshContestedBlink();
         refreshClaimVisibility();
     }
@@ -69,15 +69,18 @@ public final class BLibClaimHud {
     /**
      * Drops the old server's claims, factions and HUD switches once the player leaves it. The server only ever sends
      * claims near the player, so without this the last server's claims would show on the next world's map.
+     * <p>
+     * Runs every client tick and also before each claim or faction packet is stored, so a switch straight to another
+     * server (a proxy transfer) clears the old data before the new server's first packet lands, never after it.
      */
-    private static void resetOnDisconnect() {
+    public static void resetIfConnectionChanged() {
         var connection = net.minecraft.client.Minecraft.getInstance().getConnection();
 
         if (connection == lastConnection) {
             return;
         }
 
-        var left = lastConnection != null && connection == null;
+        var left = lastConnection != null;
         lastConnection = connection;
 
         if (!left) {

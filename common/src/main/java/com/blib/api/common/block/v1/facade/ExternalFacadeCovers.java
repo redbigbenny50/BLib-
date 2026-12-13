@@ -338,12 +338,6 @@ public final class ExternalFacadeCovers {
 
         private final Store store = new Store();
 
-        /**
-         * Saved covers that did not read back (their facade block's mod is not installed), kept as saved and written
-         * back, so they return with the mod. They used to be dropped from the file at the next cover change.
-         */
-        private final ListTag unread = new ListTag();
-
         private static Saved load(CompoundTag tag, HolderLookup.Provider registries) {
             var saved = new Saved();
 
@@ -353,10 +347,8 @@ public final class ExternalFacadeCovers {
                 var cover = new FacadeCover();
                 cover.load(entry, registries);
 
-                if (!cover.isPresent()) {
-                    saved.unread.add(entry.copy());
-                } else if (!saved.store.covers.containsKey(pos)) {
-                    // A kept entry whose spot got a new cover since stays behind the new one.
+                // A cover whose facade block's mod was removed reads as nothing and is dropped from the file.
+                if (cover.isPresent() && !saved.store.covers.containsKey(pos)) {
                     saved.store.put(pos, cover);
                 }
             }
@@ -374,12 +366,6 @@ public final class ExternalFacadeCovers {
                 cover.save(entry, registries);
                 list.add(entry);
             });
-
-            for (var entry : unread) {
-                if (!store.covers.containsKey(((CompoundTag) entry).getLong("Pos"))) {
-                    list.add(entry.copy());
-                }
-            }
 
             tag.put("Covers", list);
             return tag;
@@ -486,6 +472,15 @@ public final class ExternalFacadeCovers {
     /** The pipe's shape with the cover added, or the pipe's own when it has no cover. */
     public static VoxelShape withCover(VoxelShape pipe, @Nullable BlockGetter level, BlockPos pos) {
         var cover = get(level, pos);
+        return cover == null || !cover.isPresent() ? pipe : cover.unionWith(pipe);
+    }
+
+    /**
+     * For a path search running off the server thread, which has no level to look the cover up through: the pipe's
+     * shape with the cover from this store added.
+     */
+    public static VoxelShape withStoredCover(VoxelShape pipe, @Nullable Store store, BlockPos pos) {
+        var cover = store == null ? null : store.get(pos);
         return cover == null || !cover.isPresent() ? pipe : cover.unionWith(pipe);
     }
 
@@ -839,17 +834,7 @@ public final class ExternalFacadeCovers {
 
     /** Puts a carried cover on the spot its pipe has landed on; drops its items if no coverable pipe is there. */
     public static void placeAfterMove(Level level, BlockPos pos, FacadeCover cover) {
-        if (cover.isUnreadFacade()) {
-            // Nothing to draw or drop: it goes back on file at its new spot, as a cover loaded from the level would.
-            if (level instanceof ServerLevel serverLevel) {
-                var saved = serverLevel.getDataStorage().computeIfAbsent(FACTORY, SAVE_NAME);
-                var entry = new CompoundTag();
-                entry.putLong("Pos", pos.asLong());
-                cover.save(entry, serverLevel.registryAccess());
-                saved.unread.add(entry);
-                saved.setDirty();
-            }
-
+        if (!cover.isPresent()) {
             return;
         }
 
@@ -931,8 +916,8 @@ public final class ExternalFacadeCovers {
             var cover = new FacadeCover();
             cover.load(entry, registries);
 
-            // A cover whose facade mod is gone rides along as saved, and is filed back when it lands.
-            if (cover.isPresent() || cover.isUnreadFacade()) {
+            // A cover whose facade mod is gone reads as nothing and is left behind.
+            if (cover.isPresent()) {
                 into.put(BlockPos.of(entry.getLong("Pos")), cover);
             }
         }

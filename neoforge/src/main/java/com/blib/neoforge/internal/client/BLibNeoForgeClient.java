@@ -73,7 +73,21 @@ public class BLibNeoForgeClient {
                                 (source, message) -> source.sendSuccess(() -> message, false)
                             )
                         )
+                        .then(
+                            com.blib.mod.common.command.BLibGoapDebugCommands.build(
+                                (source, message) -> source.sendSuccess(() -> message, false)
+                            )
+                        )
                 )
         );
+        // The GOAP debug viewer's path and target, through terrain.
+        NeoForge.EVENT_BUS.<net.neoforged.neoforge.client.event.RenderLevelStageEvent>addListener(event -> {
+            if (event.getStage() == net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+                com.blib.mod.client.render.goap.GOAPDebugClient.renderWorld(
+                    event.getPoseStack(),
+                    event.getCamera().getPosition()
+                );
+            }
+        });
     }
 }

@@ -92,9 +92,17 @@ public class AzBone {
         return metadata.name();
     }
 
+    /**
+     * The bone this one hangs from in the same model. A deep copy's bones point at their copied parents: the shared
+     * metadata's parent is the template's bone, which nothing animates, so code reading a parent's live rotation or
+     * matrix through a copy only ever saw the bind pose.
+     */
     public AzBone getParent() {
-        return metadata.parent();
+        return copiedParent != null ? copiedParent : metadata.parent();
     }
+
+    /** Set on deep copies (see {@link #getParent}); null on the baked template, which uses its metadata's parent. */
+    private @org.jetbrains.annotations.Nullable AzBone copiedParent;
 
     public float getRotX() {
         return this.rotation.x;
@@ -405,7 +413,7 @@ public class AzBone {
 
     public void setModelPosition(Vector3d pos) {
         // Doesn't work on bones with parent transforms
-        AzBone parent = metadata.parent();
+        AzBone parent = getParent();
         Matrix4f matrix = (parent == null ? new Matrix4f().identity() : new Matrix4f(parent.getModelSpaceMatrix()))
             .invert();
         Vector4f vec = matrix.transform(
@@ -508,7 +516,9 @@ public class AzBone {
         copy.skinnedMeshes.addAll(this.skinnedMeshes); // bindings are rebuilt by the copied AzBakedModel
 
         for (AzBone child : this.children) {
-            copy.children.add(child.deepCopy());
+            var childCopy = child.deepCopy();
+            childCopy.copiedParent = copy;
+            copy.children.add(childCopy);
         }
 
         copy.saveInitialSnapshot();

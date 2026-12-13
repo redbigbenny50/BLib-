@@ -303,7 +303,8 @@ public class AzBoneAnimationQueue {
         double targetZ
     ) {
         if (startSnapshot == null) {
-            BLib.LOGGER.warn("Warning: startSnapshot is null. Animation may not behave as expected.");
+            // Debug, not warn: this is the render path, and a warning here repeated every frame for every bone.
+            BLib.LOGGER.debug("startSnapshot is null; animation may not behave as expected.");
             return;
         }
         write(ROT_X, keyframe, tick, length, startSnapshot.getRotX() - initialSnapshot.getRotX(), targetX);

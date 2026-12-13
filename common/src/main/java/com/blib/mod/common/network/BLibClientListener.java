@@ -64,6 +64,9 @@ public final class BLibClientListener {
     }
 
     public static void handleChunkClaimsSync(S2CChunkClaimsSyncPayload payload, Player player) {
+        // Clear a previous server's claims first, so they never mix with this one's.
+        com.blib.internal.client.territory.BLibClaimHud.resetIfConnectionChanged();
+
         if (payload.replaceArea()) {
             ClientTerritoryCache.INSTANCE.replaceArea(
                 payload.dimension(),
@@ -79,6 +82,7 @@ public final class BLibClientListener {
     }
 
     public static void handleFactionMetadataSync(S2CFactionMetadataSyncPayload payload, Player player) {
+        com.blib.internal.client.territory.BLibClaimHud.resetIfConnectionChanged();
         ClientFactionCache.INSTANCE.update(payload.factionId(), payload.name(), payload.color(), payload.claimMapStyle());
     }
 
@@ -155,6 +159,12 @@ public final class BLibClientListener {
     }
 
     public static void handleGOAPDebug(S2CGOAPDebugPayload payload, Player player) {
+        // -1 is only sent when the server dropped the tracking; an empty list alone means the mob has no GOAP brain.
+        if (payload.selectedIndex() < 0) {
+            com.blib.mod.client.render.goap.GOAPDebugClient.serverDropped();
+            return;
+        }
+
         GOAPDebugState.INSTANCE.update(payload);
     }
 

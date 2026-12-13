@@ -31,6 +31,9 @@ public abstract class AzItemRenderer {
     @Nullable
     private AzItemAnimator reusedAzItemAnimator;
 
+    /** How many draws of this renderer are running, so only the outermost one lets go of the stack. */
+    private int renderDepth;
+
     protected AzItemRenderer(
         AzItemRendererConfig config
     ) {
@@ -59,6 +62,8 @@ public abstract class AzItemRenderer {
         var previousView = com.blib.api.client.animation.v1.animator.AzItemAnimatorView.push(config.animatorView(transformType));
         // Lets Molang answer query.is_first_person for the item's own view.
         var previousDisplay = AzMolangQueryContext.INSTANCE.setItemDisplayContext(transformType);
+        var previousAnimator = reusedAzItemAnimator;
+        renderDepth++;
 
         try {
             var context = rendererPipeline.context();
@@ -73,6 +78,7 @@ public abstract class AzItemRenderer {
         } finally {
             AzMolangQueryContext.INSTANCE.setItemDisplayContext(previousDisplay);
             com.blib.api.client.animation.v1.animator.AzItemAnimatorView.restore(previousView);
+            endRender(previousAnimator);
         }
     }
 
@@ -86,12 +92,29 @@ public abstract class AzItemRenderer {
         // See renderByGui.
         var previousView = com.blib.api.client.animation.v1.animator.AzItemAnimatorView.push(config.animatorView(transformType));
         var previousDisplay = AzMolangQueryContext.INSTANCE.setItemDisplayContext(transformType);
+        var previousAnimator = reusedAzItemAnimator;
+        renderDepth++;
 
         try {
             renderByItemInView(stack, transformType, poseStack, source, packedLight);
         } finally {
             AzMolangQueryContext.INSTANCE.setItemDisplayContext(previousDisplay);
             com.blib.api.client.animation.v1.animator.AzItemAnimatorView.restore(previousView);
+            endRender(previousAnimator);
+        }
+    }
+
+    /**
+     * Lets go of the drawn stack after the outermost draw, like the entity renderers do. A stack in an item frame holds
+     * its frame, and the frame its whole world, so a kept stack kept the old world in memory after the player left.
+     */
+    private void endRender(@Nullable AzItemAnimator previousAnimator) {
+        renderDepth--;
+        reusedAzItemAnimator = previousAnimator;
+
+        if (renderDepth == 0) {
+            reusedAzItemAnimator = null;
+            rendererPipeline.context().releaseFrameRefs();
         }
     }
 
@@ -104,7 +127,7 @@ public abstract class AzItemRenderer {
     ) {
         var context = rendererPipeline.context();
         var model = provider.provideBakedModel(context.currentEntity(), stack);
-        var partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaTicks();
+        var partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
         var textureLocation = config.textureLocation(context.currentEntity(), stack);
         var renderType = rendererPipeline.context()
             .getDefaultRenderType(

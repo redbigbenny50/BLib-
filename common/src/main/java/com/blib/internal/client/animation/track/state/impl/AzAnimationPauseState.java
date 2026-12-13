@@ -19,7 +19,7 @@ public final class AzAnimationPauseState<T> extends AzAnimationPlayState<T> {
 
     @Override
     public void onUpdate(AzAnimationTrackStateMachine.Context<T> context) {
+        // Runs the play state's update so the held pose is still drawn; the timer holds its tick while paused.
         super.onUpdate(context);
-        // Pause state does not need to do anything.
     }
 }

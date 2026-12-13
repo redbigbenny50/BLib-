@@ -89,6 +89,16 @@ public class AzureVibrationUser implements VibrationSystem.User {
         return !(entity instanceof LivingEntity livingEntity) || canTargetEntity(livingEntity);
     }
 
+    /**
+     * At least 2 ticks: the users read the vibration while it travels (getCurrentVibration), and one from under 2
+     * blocks away was scheduled and received in the same tick, before any AI could see it. A boiler, which hunts by
+     * sound, couldn't hear a target right beside it.
+     */
+    @Override
+    public int calculateTravelTimeInTicks(float distance) {
+        return Math.max(2, net.minecraft.util.Mth.floor(distance));
+    }
+
     @Override
     public void onReceiveVibration(
         @NotNull ServerLevel serverLevel,

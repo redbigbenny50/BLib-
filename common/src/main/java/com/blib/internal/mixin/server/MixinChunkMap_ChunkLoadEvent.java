@@ -1,5 +1,6 @@
 package com.blib.internal.mixin.server;
 
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
@@ -35,9 +36,10 @@ public abstract class MixinChunkMap_ChunkLoadEvent {
     private final Set<ChunkPos> blib$firedChunks = ConcurrentHashMap.newKeySet();
 
     /**
-     * Runs inside the distance manager's update loop, where touching chunks or tickets can throw
-     * {@link java.util.ConcurrentModificationException}. So only cheap checks happen here; dispatch is deferred to the
-     * server task queue via {@code getChunkNow}, skipping chunks gone by then.
+     * Runs while the chunk system is mid-update, where touching chunks or tickets can throw
+     * {@link java.util.ConcurrentModificationException}. So only cheap checks happen here, and the listeners are queued
+     * to run between ticks, skipping chunks gone by then ({@code getChunkNow}). {@code tell} is used, not
+     * {@code execute}: on the server thread {@code execute} runs the task right away, inside the chunk work.
      */
     @Inject(at = @At("TAIL"), method = "onFullChunkStatusChange")
     private void blib$onChunkLoad(ChunkPos pos, FullChunkStatus fullChunkStatus, CallbackInfo ci) {
@@ -63,7 +65,8 @@ public abstract class MixinChunkMap_ChunkLoadEvent {
             return;
         }
 
-        level.getServer().execute(() -> {
+        var server = level.getServer();
+        server.tell(new TickTask(server.getTickCount(), () -> {
             LevelChunk levelChunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
 
             if (levelChunk == null) {
@@ -73,6 +76,6 @@ public abstract class MixinChunkMap_ChunkLoadEvent {
             for (var listener : listeners) {
                 listener.invoke(level, levelChunk);
             }
-        });
+        }));
     }
 }

@@ -59,11 +59,8 @@ public class BLibGeoBoneItemRenderer extends AzItemRenderer {
         var displayContext = itemContext.getTransformType();
         var stack = context.animatable();
 
-        // Short-circuit the blocking predicate when the debug `force-blocking` toggle is on so the user
-        // can tune blocking-pose transforms (with gizmos / set-nudge commands) without physically holding
-        // RMB. Otherwise the predicate runs as normal — typically `isBlocking` checks the player's use state.
-        var blockingActive = config.blockingTransforms() != null
-            && (BLibItemTransformOverrides.isForceBlockingEnabled() || config.isBlocking().test(stack));
+        // The blocking predicate typically checks the holder's use state.
+        var blockingActive = config.blockingTransforms() != null && config.isBlocking().test(stack);
 
         BLibTransform transform = null;
 

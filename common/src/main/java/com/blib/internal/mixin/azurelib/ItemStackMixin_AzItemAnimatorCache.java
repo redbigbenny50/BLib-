@@ -51,7 +51,14 @@ public abstract class ItemStackMixin_AzItemAnimatorCache implements AzAnimatorAc
         if (id != null) {
             return id;
         }
-        var itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-        return UUID.nameUUIDFromBytes(("blib:shared_item_animator:" + itemId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        // Worked out once per item: this runs for every draw of every un-equipped item, and the name hash is MD5.
+        return blib$SHARED_KEYS.computeIfAbsent(stack.getItem(), item -> {
+            var itemId = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+            return UUID.nameUUIDFromBytes(("blib:shared_item_animator:" + itemId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        });
     }
+
+    @org.spongepowered.asm.mixin.Unique
+    private static final java.util.Map<net.minecraft.world.item.Item, UUID> blib$SHARED_KEYS =
+        new java.util.concurrent.ConcurrentHashMap<>();
 }

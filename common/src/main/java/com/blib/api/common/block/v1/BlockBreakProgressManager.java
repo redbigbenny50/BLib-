@@ -113,6 +113,12 @@ public class BlockBreakProgressManager {
     // Damage progress is a value ranging from 0 to 9 (both ends inclusively).
     // All blocks also have a destruction time (in seconds).
     public static Result damage(Level level, BlockPos blockPos, float damage) {
+        // A spot another mod has locked (a fighting arena) takes no damage: these breaks name no breaker, so no
+        // break event or level lock would ever see them.
+        if (BlockChangeLocks.isLocked(level, blockPos)) {
+            return Result.NOT_DAMAGED;
+        }
+
         var immutableBlockPos = blockPos.immutable();
 
         var entry = BLOCK_BREAK_PROGRESS_MAP.get(Key.of(level, immutableBlockPos));

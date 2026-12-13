@@ -6,8 +6,10 @@ import com.blib.internal.client.service.BLibInternalClientServices;
 import com.blib.mod.BLib;
 
 /**
- * Loader-agnostic checks for shader-pack mods (Iris on Fabric, Oculus on NeoForge) and Veil. BLib's post effects stand
- * down while a shader pack is in use, since the pack owns the render pipeline.
+ * Loader-agnostic checks for shader-pack mods (Iris on Fabric, Oculus on NeoForge) and Veil. While a shader pack is in
+ * use the pack owns the render pipeline, so BLib skips its work in the pack's own passes and draws the classification
+ * in its own pass instead (BLibIrisClassificationPass); the post effects still run on that, and stand down only while
+ * that pass's framebuffer isn't ready.
  * <p>
  * Whether the mod is installed is cached after the first answer so hot-path checks don't re-resolve the mod list every
  * frame; whether a pack is in use is not cached.
@@ -42,7 +44,7 @@ public final class BLibIrisCompat {
         checked = true;
 
         if (shaderModActive) {
-            BLib.LOGGER.info("[BLib] Iris/Oculus detected; effects stand down while a pack is in use.");
+            BLib.LOGGER.info("[BLib] Iris/Oculus detected; effects use BLib's own classification pass while a pack is in use.");
         }
 
         return shaderModActive;
@@ -70,14 +72,15 @@ public final class BLibIrisCompat {
      * switched on and off mid-session.
      */
     public static boolean isShaderPackActive() {
-        if (!isShaderModActive()) {
-            return false;
-        }
-
         // Veil leaves vanilla's main target in place, so the normal vision path runs under it, protected by the
         // level-pass aux-write window in BLibMainTargetMRT. -Dblib.veil.native=false makes BLib stand down instead.
+        // Checked first: Veil without Iris or Oculus (Sable alone) is the case the switch is for.
         if (isVeilLoaded() && "false".equals(System.getProperty("blib.veil.native"))) {
             return true;
+        }
+
+        if (!isShaderModActive()) {
+            return false;
         }
 
         return BLibInternalClientServices.IRIS_COMPAT.isShaderPackInUse();

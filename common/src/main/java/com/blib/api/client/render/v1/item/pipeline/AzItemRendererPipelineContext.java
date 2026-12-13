@@ -14,8 +14,6 @@ import com.blib.api.client.render.v1.AzRendererPipelineContext;
 
 public class AzItemRendererPipelineContext extends AzRendererPipelineContext<UUID, ItemStack> {
 
-    private boolean translucent = false;
-
     private ItemDisplayContext transformType;
 
     public AzItemRendererPipelineContext(AzRendererPipeline<UUID, ItemStack> rendererPipeline) {
@@ -30,10 +28,6 @@ public class AzItemRendererPipelineContext extends AzRendererPipelineContext<UUI
         this.transformType = transformType;
     }
 
-    public void setTranslucent(boolean translucent) {
-        this.translucent = translucent;
-    }
-
     @Override
     public RenderType getDefaultRenderType(
         ItemStack animatable,
@@ -43,7 +37,8 @@ public class AzItemRendererPipelineContext extends AzRendererPipelineContext<UUI
         RenderType defaultRenderType,
         float alpha
     ) {
-        return translucent
+        // Decided from this render's own alpha: the render type is picked before preRender runs.
+        return alpha < 1.0F
             ? RenderType.itemEntityTranslucentCull(texture)
             : defaultRenderType;
     }

@@ -60,15 +60,16 @@ public final class LimbHitboxImpacts {
         DamageSource source,
         LimbHitboxRegistry.Hit hit,
         float multiplier,
-        float healthBefore
+        float healthBefore,
+        boolean scaled
     ) {}
 
     /**
      * Keyed by target, not a stack: another mod may cancel {@code hurt} at its HEAD, which skips our RETURN hook, and a
      * stack would then pair the wrong entries. A stale entry here is simply replaced by the target's next hit.
      */
-    // Weak keys: an entry left behind by a cancelled hit never keeps a dead or unloaded entity in memory. Entity does
-    // not override equals/hashCode, so this is identity-keyed like the hit itself.
+    // Weak keys: an entry left behind by a cancelled hit never keeps a dead or unloaded entity in memory. Entity's
+    // equals/hashCode compare network ids; the map is per thread, so the client copy in single player never shares it.
     private static final ThreadLocal<Map<LivingEntity, Pending>> PENDING = ThreadLocal.withInitial(WeakHashMap::new);
 
     /**
@@ -86,7 +87,23 @@ public final class LimbHitboxImpacts {
      */
     public static float beforeHurt(LivingEntity target, DamageSource source, float amount) {
         var pending = prepare(target, source, amount);
-        return pending == null ? amount : amount * pending.multiplier();
+
+        if (pending == null) {
+            return amount;
+        }
+
+        // Scaled once per hit. A partly blocked hit re-enters hurt with the reduced amount (BLib's shield), and that
+        // amount may already carry the multiplier: a 2x head hit became 4x.
+        if (pending.scaled()) {
+            return amount;
+        }
+
+        PENDING.get()
+            .put(
+                target,
+                new Pending(pending.source(), pending.hit(), pending.multiplier(), pending.healthBefore(), true)
+            );
+        return amount * pending.multiplier();
     }
 
     /** Works the hit out once per {@code hurt} call; the second HEAD hook gets the same answer. */
@@ -120,7 +137,7 @@ public final class LimbHitboxImpacts {
             multiplier *= Math.max(0.0F, modifier.multiplier(target, hit, source));
         }
 
-        var pending = new Pending(source, hit, multiplier, target.getHealth());
+        var pending = new Pending(source, hit, multiplier, target.getHealth(), false);
         map.put(target, pending);
         return pending;
     }

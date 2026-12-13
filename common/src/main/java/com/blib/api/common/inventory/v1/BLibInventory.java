@@ -37,41 +37,141 @@ public class BLibInventory {
         public <T> Result<BLibInventory, T> decode(CodecSchema<T> codecSchema, T input) {
             return codecSchema.getList(input).andThen(consumer -> {
                 var listBuilder = new ArrayList<ItemStack>();
-                var unread = new ArrayList<Object>();
 
-                // An item whose mod was removed cannot be read. It is set aside as saved and the rest of the inventory
-                // is kept, so one unreadable item never fails the whole inventory; it is written back unchanged.
+                // An item whose mod was removed cannot be read. It is skipped and the rest of the inventory loads, so
+                // one unreadable item never fails the whole inventory; the skipped item is lost, as in vanilla.
                 consumer.accept(element -> {
                     var result = BLibCodecs.ITEM_STACK.decode(codecSchema, element);
                     if (result.isOk()) {
                         listBuilder.add(result.unwrap());
-                    } else {
-                        unread.add(element);
                     }
                 });
 
-                var inventory = BLibInventory.fromItemStacks(listBuilder.toArray(ItemStack[]::new));
-                inventory.unreadEntries.addAll(unread);
-                inventory.unreadSchema = unread.isEmpty() ? null : codecSchema;
-                return Result.ok(inventory);
+                return Result.ok(BLibInventory.fromItemStacks(listBuilder.toArray(ItemStack[]::new)));
             });
         }
 
         @Override
-        @SuppressWarnings("unchecked")
         public <T> T encode(CodecSchema<T> codecSchema, BLibInventory value) {
+            // A stack that fails to encode (one tied to a data-driven registry, like an enchanted item, under plain NBT
+            // with no registries) is left out rather than passed on as null, which crashed the save. Owners holding
+            // such items save with saveNbt instead, which has the registries.
             var items = Arrays.stream(value.getSerializedItemStacks())
                 .filter(Predicate.not(ItemStack::isEmpty))
-                .map(stack -> BLibCodecs.ITEM_STACK.encode(codecSchema, stack));
-
-            // Unreadable items are only written back in the format they were read in.
-            if (!value.unreadEntries.isEmpty() && codecSchema.equals(value.unreadSchema)) {
-                items = java.util.stream.Stream.concat(items, value.unreadEntries.stream().map(entry -> (T) entry));
-            }
+                .map(stack -> BLibCodecs.ITEM_STACK.encode(codecSchema, stack))
+                .filter(java.util.Objects::nonNull);
 
             return codecSchema.createList(items);
         }
     };
+
+    /**
+     * Saves the items as an NBT list with the world's registries, so items whose components point into data-driven
+     * registries (enchantments, trims, banner patterns, painting variants) save. {@link #CODEC} with plain NBT can't
+     * write those.
+     */
+    public static net.minecraft.nbt.ListTag saveNbt(BLibInventory value, net.minecraft.core.HolderLookup.Provider registries) {
+        var list = new net.minecraft.nbt.ListTag();
+        var stacks = value.getSerializedItemStacks();
+
+        for (var slot = 0; slot < stacks.length; slot++) {
+            var stack = stacks[slot];
+
+            if (!stack.isEmpty()) {
+                // Each stack keeps its slot number, so a layout arranged in a GUI survives a reload.
+                var slotTag = new net.minecraft.nbt.CompoundTag();
+                slotTag.putInt(SLOT_KEY, slot);
+                list.add(stack.save(registries, slotTag));
+            }
+        }
+
+        return list;
+    }
+
+    /** The slot number {@link #saveNbt} stores with each stack. Older saves have none. */
+    private static final String SLOT_KEY = "Slot";
+
+    /** A saved slot number above this is treated as damaged data: the stack is kept, but placed after the rest. */
+    private static final int MAX_SAVED_SLOT = 4096;
+
+    /**
+     * Reads what {@link #saveNbt} (or {@link #CODEC} with plain NBT, in older saves) wrote. Stacks with a slot number
+     * come back at that index, with empty slots between them. Older saves without slot numbers load in saved order from
+     * slot 0, as they always did. Pass the result to {@link #restoreSlots} to copy it into a live inventory.
+     */
+    public static BLibInventory loadNbt(net.minecraft.nbt.Tag saved, net.minecraft.core.HolderLookup.Provider registries) {
+        var stacks = new ArrayList<ItemStack>();
+
+        if (saved instanceof net.minecraft.nbt.ListTag list) {
+            var unslotted = new ArrayList<ItemStack>();
+
+            for (var element : list) {
+                // An item whose mod was removed cannot be read: it is skipped (and logged), the rest still loads.
+                var parsed = ItemStack.parse(registries, element);
+
+                if (parsed.isEmpty()) {
+                    continue;
+                }
+
+                var slot = element instanceof net.minecraft.nbt.CompoundTag compound
+                    && compound.contains(SLOT_KEY, net.minecraft.nbt.Tag.TAG_ANY_NUMERIC)
+                        ? compound.getInt(SLOT_KEY)
+                        : -1;
+
+                if (slot < 0 || slot > MAX_SAVED_SLOT) {
+                    unslotted.add(parsed.get());
+                    continue;
+                }
+
+                while (stacks.size() <= slot) {
+                    stacks.add(ItemStack.EMPTY);
+                }
+
+                if (stacks.get(slot).isEmpty()) {
+                    stacks.set(slot, parsed.get());
+                } else {
+                    unslotted.add(parsed.get());
+                }
+            }
+
+            // Stacks with no (or a clashing) slot number follow the slotted ones, in saved order.
+            stacks.addAll(unslotted);
+        }
+
+        return fromItemStacks(stacks.toArray(ItemStack[]::new));
+    }
+
+    /**
+     * Replaces this inventory's contents with {@code saved} (from {@link #loadNbt}), each stack in the slot it was
+     * saved in and never merged. A stack whose slot does not exist here, or is taken, goes in the first empty slot,
+     * then through the normal add. For an older save without slot numbers this is the same as filling from slot 0.
+     */
+    public void restoreSlots(BLibInventory saved) {
+        clear();
+
+        var stacks = saved.getSerializedItemStacks();
+        var leftovers = new ArrayList<ItemStack>();
+
+        for (var slot = 0; slot < stacks.length; slot++) {
+            var stack = stacks[slot];
+
+            if (stack.isEmpty()) {
+                continue;
+            }
+
+            if (slot < getSize() && isSlotEmpty(slot)) {
+                setItemStack(slot, stack);
+            } else {
+                leftovers.add(stack);
+            }
+        }
+
+        for (var stack : leftovers) {
+            if (!placeInFirstEmptySlot(stack)) {
+                addItemStack(stack);
+            }
+        }
+    }
 
     public static BLibInventory fromItemStacks(ItemStack[] stacks) {
         var inventory = new BLibInventory(stacks.length);
@@ -85,27 +185,6 @@ public class BLibInventory {
     }
 
     private final Entry[] entries;
-
-    /**
-     * Saved items that could not be read (their mod was removed), kept as saved so they are written back unchanged and
-     * come back if the mod does. Never shown, counted or dropped. See {@link #keepUnreadFrom}.
-     */
-    private final java.util.List<Object> unreadEntries = new ArrayList<>();
-
-    private @org.jetbrains.annotations.Nullable Object unreadSchema;
-
-    /**
-     * Takes over the unreadable items of an inventory just decoded with {@link #CODEC}. For an owner that copies the
-     * decoded contents into its own inventory instead of keeping the decoded one, so those items are not lost.
-     */
-    public void keepUnreadFrom(BLibInventory loaded) {
-        if (loaded == this) {
-            return;
-        }
-        unreadEntries.clear();
-        unreadEntries.addAll(loaded.unreadEntries);
-        unreadSchema = loaded.unreadSchema;
-    }
 
     private final SequencedSet<Entry> emptyEntries;
 
@@ -382,10 +461,6 @@ public class BLibInventory {
     }
 
     /**
-     * The live stack in a slot, not a copy, because container menus edit stacks in place. After changing it, call
-     * {@link #setItemStack(int, ItemStack)} for the slot so the item index is rebuilt.
-     */
-    /**
      * Puts a whole stack in the first empty slot by index, never merging it into another: for restoring a saved
      * inventory, where {@link #addItemStack} would merge split stacks and put items in a different order each load.
      * {@return false} when there is no empty slot.
@@ -401,6 +476,10 @@ public class BLibInventory {
         return false;
     }
 
+    /**
+     * The live stack in a slot, not a copy, because container menus edit stacks in place. After changing it, call
+     * {@link #setItemStack(int, ItemStack)} for the slot so the item index is rebuilt.
+     */
     public ItemStack getItemStack(int slotIndex) {
         return getEntryInSlot(slotIndex).itemStack;
     }

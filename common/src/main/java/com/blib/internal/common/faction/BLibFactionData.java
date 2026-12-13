@@ -67,11 +67,11 @@ public class BLibFactionData implements Dirty {
     private @Nullable FactionData modData;
 
     /**
-     * The owning mod's saved data, kept exactly as read, when its data type is not registered right now (the mod was
-     * removed, or its data failed to load). It is written back untouched until the mod returns, so launching once
-     * without the mod does not erase the faction's data.
+     * The owning mod's saved data, kept exactly as read, when the installed mod's loader threw on it (a bug, not a
+     * removed mod). It is written back untouched so a load bug does not erase the faction's data. Data of a faction
+     * type that is not registered (its mod was removed) is not kept.
      */
-    private @Nullable CompoundTag unreadModData;
+    private @Nullable CompoundTag failedModData;
 
     private boolean dirty;
 
@@ -193,10 +193,6 @@ public class BLibFactionData implements Dirty {
         return modData;
     }
 
-    public void setModData(FactionData modData) {
-        this.modData = modData;
-    }
-
     public void save(CompoundTag tag) {
         tag.putString(KEY_NAME, name);
         tag.putInt(KEY_COLOR, color);
@@ -214,8 +210,8 @@ public class BLibFactionData implements Dirty {
             var modDataTag = new CompoundTag();
             modData.save(modDataTag);
             tag.put(KEY_MOD_DATA, modDataTag);
-        } else if (unreadModData != null) {
-            tag.put(KEY_MOD_DATA, unreadModData.copy());
+        } else if (failedModData != null) {
+            tag.put(KEY_MOD_DATA, failedModData.copy());
         }
     }
 
@@ -282,15 +278,13 @@ public class BLibFactionData implements Dirty {
             // faction sleeps and its saved data is written back untouched, so nothing half-read is saved over it.
             try {
                 modData.load(tag.getCompound(KEY_MOD_DATA));
-                unreadModData = null;
+                failedModData = null;
             } catch (RuntimeException e) {
                 org.slf4j.LoggerFactory.getLogger(BLibFactionData.class)
                     .error("Faction '{}': its mod data could not be read and is kept untouched; the faction sleeps", name, e);
-                unreadModData = tag.getCompound(KEY_MOD_DATA).copy();
+                failedModData = tag.getCompound(KEY_MOD_DATA).copy();
                 modData = null;
             }
-        } else if (modData == null && tag.contains(KEY_MOD_DATA)) {
-            unreadModData = tag.getCompound(KEY_MOD_DATA).copy();
         }
     }
 

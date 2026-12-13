@@ -335,6 +335,18 @@ public class BLibTerritoryManager {
         syncClaimChunksToPlayer(level, chunks, player, false);
     }
 
+    /**
+     * Vanilla just sent this chunk to the player: send its claims with it. Unclaimed chunks send nothing, so this is
+     * one lookup per chunk sent.
+     */
+    public void onChunkSent(ServerPlayer player, ServerLevel level, ChunkPos pos) {
+        if (player.connection == null || getClaimants(level, pos).isEmpty()) {
+            return;
+        }
+
+        BLib.MOD.networking().sendToClient(player, buildSyncPayloadForPlayer(level, pos, player));
+    }
+
     private void syncClaimChunksToPlayer(
         ServerLevel level,
         Iterable<ChunkPos> chunks,

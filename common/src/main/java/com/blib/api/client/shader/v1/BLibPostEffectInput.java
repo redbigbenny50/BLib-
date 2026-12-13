@@ -7,7 +7,7 @@ package com.blib.api.client.shader.v1;
  */
 public enum BLibPostEffectInput {
 
-    /** {@code sampler2D colortex0} — current scene color (the framebuffer up to the moment this effect runs). */
+    /** {@code sampler2D DiffuseSampler} — current scene color (the framebuffer up to the moment this effect runs). */
     COLOR_TEXTURE,
 
     /** {@code sampler2D depthtex0} — current scene depth, sampled with screen-space texCoord. */

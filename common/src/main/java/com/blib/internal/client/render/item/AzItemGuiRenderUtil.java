@@ -31,7 +31,7 @@ public class AzItemGuiRenderUtil {
         }
 
         var context = rendererPipeline.context();
-        var partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaTicks();
+        var partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
         var bSource =
             source instanceof MultiBufferSource.BufferSource bufferSource
                 ? bufferSource

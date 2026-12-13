@@ -84,6 +84,15 @@ public class AzArmorRendererRegistry {
         });
     }
 
+    /** Makes every armour renderer forget its last wearer, so the old world can be freed. Render thread only. */
+    public static void releaseFrameRefs() {
+        for (var renderer : ITEM_TO_RENDERER.values()) {
+            if (renderer != null) {
+                renderer.releaseFrameRefs();
+            }
+        }
+    }
+
     public static @Nullable AzArmorRenderer getOrNull(ItemStack stack) {
         int customModelData = getCustomModelDataId(stack);
         return getOrNull(stack.getItem(), customModelData);

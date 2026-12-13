@@ -16,6 +16,18 @@ public final class BLibBlood {
         return !level.isClientSide && level.getGameRules().getBoolean(BLibGameRules.ADVANCED_BLOOD);
     }
 
+    /**
+     * Runs a strike made with a hand vanilla would not assume (an off-hand weapon), so the blood from that hit goes on
+     * the weapon in that hand. Server thread only; returns what the strike returned.
+     */
+    public static boolean strikeWith(
+        net.minecraft.world.entity.LivingEntity striker,
+        net.minecraft.world.InteractionHand hand,
+        java.util.function.BooleanSupplier strike
+    ) {
+        return com.blib.mod.common.blood.BloodServer.strikeWith(striker, hand, strike);
+    }
+
     /** The blood this entity bleeds, by the server's data packs. */
     public static BloodType typeOf(net.minecraft.world.entity.Entity entity) {
         return BloodTypeRegistry.SERVER.of(entity);

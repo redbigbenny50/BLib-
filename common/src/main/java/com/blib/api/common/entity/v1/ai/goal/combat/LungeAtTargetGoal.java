@@ -188,10 +188,12 @@ public class LungeAtTargetGoal extends Goal {
             return false;
         }
 
-        var minVerticalLungeRange = mob.getBbHeight() * mob.getBbHeight();
+        // Squared, like every other range here, so compare it with dy squared: "far enough vertically" is one body
+        // height.
+        var minVerticalLungeRangeSqr = mob.getBbHeight() * mob.getBbHeight();
 
         var isTargetTooCloseHorizontally = horizontalDistanceSqr < minimumRangeSquared;
-        var isTargetTooCloseVertically = dy <= minVerticalLungeRange;
+        var isTargetTooCloseVertically = verticalDistanceSqr <= minVerticalLungeRangeSqr;
 
         // Allow targets outside minimum horizontal range if they are far enough vertically.
         return !isTargetTooCloseHorizontally || !isTargetTooCloseVertically;

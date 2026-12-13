@@ -41,6 +41,11 @@ final class PathNavigationSpaceQuery {
         this.excludedTerrainsSupplier = excludedTerrainsSupplier;
     }
 
+    /** {@return the level's game time, or -1 when the reader is not a full level} */
+    long gameTime() {
+        return level instanceof net.minecraft.world.level.Level full ? full.getGameTime() : -1L;
+    }
+
     boolean isTerrainAllowed(TerrainType terrainType) {
         var excludedTerrains = excludedTerrainsSupplier.get();
 
@@ -399,6 +404,12 @@ final class PathNavigationSpaceQuery {
         }
 
         var cursor = new BlockPos.MutableBlockPos((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+
+        // Targets can be far off in an unloaded part of the world; reading a block there would load the chunk.
+        if (!level.hasChunkAt(cursor)) {
+            return false;
+        }
+
         var state = level.getBlockState(cursor);
 
         if (state.liquid()) {

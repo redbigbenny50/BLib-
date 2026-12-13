@@ -74,6 +74,11 @@ public final class PathNavigatorConfig {
         return transitionHandlers.getOrDefault(new TransitionKey(from, to), List.of());
     }
 
+    /**
+     * Not read by the navigator: the waypoint follower works its reach out from the mob's width. Kept so existing
+     * callers still compile.
+     */
+    @Deprecated
     public float getWaypointReachDistance() {
         return waypointReachDistance;
     }
@@ -145,6 +150,8 @@ public final class PathNavigatorConfig {
             return this;
         }
 
+        /** Has no effect; see {@link PathNavigatorConfig#getWaypointReachDistance}. */
+        @Deprecated
         public Builder withWaypointReachDistance(float distance) {
             this.waypointReachDistance = distance;
             return this;

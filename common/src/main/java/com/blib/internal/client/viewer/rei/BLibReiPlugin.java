@@ -14,6 +14,7 @@ import me.shedaniel.rei.api.common.display.basic.BasicDisplay;
 import me.shedaniel.rei.api.common.entry.EntryIngredient;
 import me.shedaniel.rei.api.common.entry.EntryStack;
 import me.shedaniel.rei.api.common.util.EntryStacks;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -147,12 +148,9 @@ public class BLibReiPlugin implements REIClientPlugin {
             var top = bounds.getY() + 4;
 
             var y = top;
-            for (var note : display.page.notes()) {
-                if (y > top + 10) {
-                    break;
-                }
-                widgets.add(Widgets.createLabel(new Point(left, y), note).leftAligned().noShadow().color(0x404040, 0xBBBBBB));
-                y += 10;
+            for (var line : ViewerLayout.noteLines(Minecraft.getInstance().font, display.page.notes())) {
+                widgets.add(Widgets.createLabel(new Point(left, y), line).leftAligned().noShadow().color(0x404040, 0xBBBBBB));
+                y += ViewerLayout.NOTE_LINE_HEIGHT;
             }
 
             var inputs = display.getInputEntries();

@@ -763,6 +763,13 @@ public class FacadeBlock extends Block implements EntityBlock {
             var item = level.getBlockEntity(pos) instanceof FacadeBlockEntity facade ? facade.clearDisguise() : ItemStack.EMPTY;
             level.setBlock(pos, withDisguise(state, null), Block.UPDATE_ALL);
 
+            // Same block, so the game keeps the block entity; a bare frame needs none, so it goes too.
+            var bare = level.getBlockState(pos);
+
+            if (bare.is(this) && !bare.getValue(DISGUISED)) {
+                level.removeBlockEntity(pos);
+            }
+
             if (!item.isEmpty()) {
                 player.getInventory().placeItemBackInInventory(item);
             }
@@ -785,7 +792,10 @@ public class FacadeBlock extends Block implements EntityBlock {
     /** Broken or replaced by another block: drop the stored disguise block. Same-block state changes keep it. */
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof FacadeBlockEntity facade) {
+        // Not on a move (a Sable ship): the disguise travels with the block entity's data. Only a disguised facade has
+        // a
+        // block entity, and vanilla pistons never push those.
+        if (!state.is(newState.getBlock()) && !movedByPiston && level.getBlockEntity(pos) instanceof FacadeBlockEntity facade) {
             var item = facade.getReturnItem();
 
             if (!item.isEmpty()) {

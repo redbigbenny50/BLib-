@@ -278,6 +278,9 @@ public class DismemberedLimbEntity extends Entity {
         return entityData.get(SOURCE_NBT);
     }
 
+    /** The source data a ghost could not be built from (a new sync is a new object, and is tried again). */
+    private @Nullable Object ghostFailedFor;
+
     /**
      * Returns the strongly-referenced ghost entity for this limb, lazily resolved through {@link LimbGhostCache} so
      * sibling limbs from the same source share a single cached instance. Returns {@code null} until the source NBT and
@@ -295,7 +298,16 @@ public class DismemberedLimbEntity extends Entity {
             return null;
         }
 
+        // Tried and failed for this source: not again every frame (each try writes the whole mob's NBT and loads a
+        // fresh entity, from three renderers, for the limb's whole life).
+        if (ghostFailedFor == nbt) {
+            return null;
+        }
+
         cachedGhost = LimbGhostCache.getOrCreate(sourceType, nbt, level());
+        if (cachedGhost == null) {
+            ghostFailedFor = nbt;
+        }
         return cachedGhost;
     }
 

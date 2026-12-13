@@ -205,12 +205,6 @@ public final class BLibPathFinder {
      */
     private volatile boolean surfaceClimbAllowed;
 
-    /** A target this many blocks or more above the start may justify a climb over a long walk round. */
-    private static final int SURFACE_DETOUR_MIN_RISE = 2;
-
-    /** A walking route this many times longer than the straight line to a target above is worth trying to climb. */
-    private static final double SURFACE_DETOUR_RATIO = 2.0;
-
     /** Node budget of a climbing pass, as a multiple of the ordinary one. */
     private static final int SURFACE_PASS_BUDGET_MULTIPLIER = 4;
 
@@ -222,9 +216,6 @@ public final class BLibPathFinder {
 
     /** A partial climbing route must end this much closer to the target than the partial walk to be preferred. */
     private static final double SURFACE_PARTIAL_ADVANTAGE = 2.0;
-
-    /** Blocks added to the straight line before the ratio applies, so short hops round a corner never count. */
-    private static final double SURFACE_DETOUR_SLACK = 4.0;
 
     /**
      * Allows or forbids the climbing pass for this pathfinder's next searches.
@@ -296,7 +287,8 @@ public final class BLibPathFinder {
             }
         }
 
-        return (path.isReached() ? "reached" : "partial") + " (" + nodes.size() + " steps, " + surfaceSteps + " on walls"
+        return (path.isReached() ? "reached" : path.foundGoal() ? "found, cut for length" : "partial") + " (" + nodes.size() + " steps, "
+            + surfaceSteps + " on walls"
             + (end == null ? "" : ", ends " + end.getX() + "," + end.getY() + "," + end.getZ() + " " + end.getTerrainType())
             + ")";
     }
@@ -354,8 +346,9 @@ public final class BLibPathFinder {
             return groundPath;
         }
 
-        if (surfacePath.isReached()) {
-            if (groundPath != null && groundPath.isReached() && !leavesTheFloor(surfacePath)) {
+        // A route cut for length still found the target, so it counts as reaching here.
+        if (surfacePath.foundGoal()) {
+            if (groundPath != null && groundPath.foundGoal() && !leavesTheFloor(surfacePath)) {
                 return groundPath;
             }
 
@@ -406,12 +399,12 @@ public final class BLibPathFinder {
     }
 
     /**
-     * The two-pass search for a mob allowed to climb.
+     * The search for a mob allowed to climb, which also remembers the goal of a route that climbed.
      * <p>
-     * Standing: the ordinary search first; the climbing pass only if {@link #wantsSurfacePass} says it is the way to
-     * the target. Already clinging to a wall or ceiling: the climbing pass first - an ordinary search from mid-air can
-     * only plan a fall, and a "reached" route that starts by letting go would drop the mob off every wall it climbs -
-     * and the ordinary search only if climbing finds no complete route.
+     * Going to a hold: the climbing pass first, the walk only if no hold is reached. Beyond climbing range: the walk
+     * only. On the server thread: the walk first and the climbing pass only when the walk does not arrive, except near
+     * a goal a climb reached in the last few searches, where the climb goes first (see {@link #nearClimbGoal}). In the
+     * background: one climbing pass, which already contains every walking move.
      */
     private @Nullable BLibPath searchWithClimbing(
         UnifiedTerrainEvaluator climber,
@@ -423,7 +416,7 @@ public final class BLibPathFinder {
     ) {
         var path = searchWithClimbingUnremembered(climber, startPos, targetPos, corridor, mode, ticket);
 
-        if (path != null && path.isReached() && leavesTheFloor(path)) {
+        if (path != null && path.foundGoal() && leavesTheFloor(path)) {
             climbGoal = targetPos.asLong();
             climbGoalSearchesLeft = CLIMB_GOAL_REMEMBERED_SEARCHES;
         } else if (climbGoalSearchesLeft > 0) {
@@ -469,7 +462,7 @@ public final class BLibPathFinder {
         if (surfaceGoalPreferred) {
             var holdPath = searchSurfacePass(climber, startPos, targetPos, true);
 
-            if ((holdPath != null && holdPath.isReached()) || (ticket != null && ticket.shouldStop())) {
+            if ((holdPath != null && holdPath.foundGoal()) || (ticket != null && ticket.shouldStop())) {
                 climbLog("search to a hold at " + targetPos.toShortString() + ": climb " + describe(holdPath));
                 return holdPath;
             }
@@ -500,13 +493,17 @@ public final class BLibPathFinder {
         // server-thread
         // searches are mostly ground chases (which may dig, so they can't go async) that never need a wall. There the
         // walk
-        // goes first and the climbing pass runs only when the walk does not arrive. In the background, where the cost
+        // goes first and the climbing pass runs only when the walk does not find the target (a long walk cut to
+        // maxPathLength did find it). In the background, where the cost
         // is off
         // the server tick, the single combined search stays (see above).
         if (RUNNING_TICKET.get() == null) {
-            var walk = searchBlocks(startPos, targetPos, corridor, mode, false);
+            // Near a goal a climb reached in the last few searches the walk failed and will again, so the climb goes
+            // first and the walk runs only if the climb does not arrive.
+            var climbFirst = nearClimbGoal(targetPos);
+            var walk = climbFirst ? null : searchBlocks(startPos, targetPos, corridor, mode, false);
 
-            if (walk != null && walk.isReached()) {
+            if (walk != null && walk.foundGoal()) {
                 var over = breaksBlocks(walk) ? wayOverInsteadOfDig(climber, startPos, targetPos) : null;
 
                 if (over != null) {
@@ -533,10 +530,22 @@ public final class BLibPathFinder {
 
             var climb = standingEnd(searchSurfacePass(climber, startPos, targetPos), targetPos);
 
+            if (climbFirst && (climb == null || !climb.foundGoal())) {
+                walk = searchBlocks(startPos, targetPos, corridor, mode, false);
+
+                if (walk != null && walk.foundGoal()) {
+                    climbLog(
+                        "search to " + targetPos.toShortString() + " (server thread): climb first near the last climbed-to"
+                            + " goal - " + describe(climb) + ", walk " + describe(walk) + " -> WALK"
+                    );
+                    return walk;
+                }
+            }
+
             // A climb that arrives by breaking something: over before through here too - one short look, digging off,
             // for a climb
             // that arrives without.
-            if (climb != null && climb.isReached() && breaksBlocks(climb)) {
+            if (climb != null && climb.foundGoal() && breaksBlocks(climb)) {
                 var over = wayOverInsteadOfDig(climber, startPos, targetPos);
 
                 if (over != null) {
@@ -553,7 +562,7 @@ public final class BLibPathFinder {
             // beside its prey, a walk that does not arrive is a route back down to wherever walking gets closest.
             var chosen = climb == null || climb.getNodes().isEmpty()
                 ? walk
-                : walk == null || walk.getNodes().isEmpty() || climb.isReached()
+                : walk == null || walk.getNodes().isEmpty() || climb.foundGoal()
                     ? climb
                     : endDistanceSqr(climb, targetPos) <= endDistanceSqr(walk, targetPos) ? climb : walk;
             climbLog(
@@ -588,7 +597,7 @@ public final class BLibPathFinder {
 
         var path = searchSurfacePass(climber, startPos, targetPos);
 
-        if ((path == null || !path.isReached()) && !backFirst && (ticket == null || !ticket.shouldStop())) {
+        if ((path == null || !path.foundGoal()) && !backFirst && (ticket == null || !ticket.shouldStop())) {
             var round = searchBackFromTarget(climber, startPos, targetPos);
 
             if (round != null) {
@@ -606,12 +615,13 @@ public final class BLibPathFinder {
      * An unfinished route that leads away is not a route. A partial route can drop a climber off its wall to a floor
      * further from its target, and the next search sends it back up. A route that falls short is only worth following
      * if it ends nearer the target than the mob already is; otherwise it is thrown away, the mob holds where it is, and
-     * the next search (its prey moves, a route opens) takes it on from there.
+     * the next search (its prey moves, a route opens) takes it on from there. A route cut for length found its target
+     * and is kept even when its first part leads away (a detour round a ravine or lake).
      *
      * @return the path, or null when it falls short and gains nothing
      */
     private @Nullable BLibPath noRetreat(@Nullable BLibPath path, BlockPos startPos, BlockPos targetPos) {
-        if (path == null || path.isReached() || path.getNodes().isEmpty()) {
+        if (path == null || path.foundGoal() || path.getNodes().isEmpty()) {
             return path;
         }
 
@@ -666,7 +676,7 @@ public final class BLibPathFinder {
                     return path;
                 }
 
-                return new BLibPath(new ArrayList<>(nodes.subList(0, index + 1)), false);
+                return new BLibPath(new ArrayList<>(nodes.subList(0, index + 1)), false, path.foundGoal());
             }
         }
 
@@ -714,9 +724,9 @@ public final class BLibPathFinder {
                 ? Math.max(ordinaryConfig.maxSearchNodes() * SURFACE_PASS_BUDGET_MULTIPLIER, MIN_ASYNC_SURFACE_PASS_NODES)
                 : ordinaryConfig.maxSearchNodes() * SYNC_SURFACE_PASS_BUDGET_MULTIPLIER,
             ordinaryConfig.heuristicWeight(),
-            // A route is built back from its end and cut at maxPathLength steps, so a longer climb would lose its
-            // start. A climb
-            // up and round something tall is easily longer than a walk across a room.
+            // A route longer than maxPathLength is cut after its first maxPathLength steps and reported as not
+            // arriving, so the mob stops partway and plans again. A climb up and round something tall is easily longer
+            // than a walk across a room, so the climbing pass gets a longer limit.
             Math.max(ordinaryConfig.maxPathLength(), SURFACE_PASS_MAX_PATH_LENGTH),
             ordinaryConfig.elevationWeight()
         );
@@ -795,7 +805,7 @@ public final class BLibPathFinder {
             climber.endSurfacePass();
         }
 
-        if (over != null && over.isReached() && !breaksBlocks(over)) {
+        if (over != null && over.foundGoal() && !breaksBlocks(over)) {
             digStandsSearchesLeft = 0;
             return over;
         }
@@ -974,11 +984,12 @@ public final class BLibPathFinder {
             wayRoundLimit = null;
         }
 
-        if (path == null || !path.isReached() || path.getNodes().isEmpty()) {
+        if (path == null || !path.foundGoal() || path.getNodes().isEmpty()) {
             return null;
         }
 
-        // A route cut for length has lost its start (it is built back from its end): not one to follow.
+        // Only a route that starts where the mob is can be followed. A route cut for length keeps its start, so this
+        // only guards against a start node resolved away from the mob.
         var first = path.getNodes().getFirst();
 
         return Math.abs(first.getX() - startPos.getX()) <= 2
@@ -1119,7 +1130,7 @@ public final class BLibPathFinder {
         var maxCX = Math.max(startPos.getX(), targetPos.getX()) >> 4;
         var maxCZ = Math.max(startPos.getZ(), targetPos.getZ()) >> 4;
 
-        unifiedEvaluator.prepareAsync();
+        unifiedEvaluator.prepareAsync(level);
         applyFeatures();
         applyExcludedTerrains();
 
@@ -1451,7 +1462,8 @@ public final class BLibPathFinder {
     }
 
     private void noteSearchOutcome(BlockPos targetPos, @Nullable BLibPath path) {
-        if (path != null && path.isReached()) {
+        // A route cut for length found its goal: a success, so the next segment keeps the full budget.
+        if (path != null && path.foundGoal()) {
             failedRepeats = 0;
             failedGoal = Long.MIN_VALUE;
             return;
@@ -1513,7 +1525,7 @@ public final class BLibPathFinder {
             System.nanoTime() - startNanos,
             (int) (visitedNodesTotal - visitedBefore),
             path == null,
-            path != null && !path.isReached()
+            path != null && !path.foundGoal()
         );
 
         if (noteOutcome) {
@@ -1937,11 +1949,13 @@ public final class BLibPathFinder {
         if (meet != null) {
             var pathBuildStart = startTiming(recorder);
             var nodes = reconstructBidirectionalNodes(meet.forwardRecord(), meet.backwardRecord(), searchConfig);
+            var reaches = !lastReconstructCut;
             recordTiming(recorder, PathSearchTimingPhase.PATH_BUILD, pathBuildStart);
             var materializeStart = startTiming(recorder);
-            nodes = materializePath(nodes, true, goalNode, searchConfig, recorder);
+            nodes = materializePath(nodes, reaches, goalNode, searchConfig, recorder);
             recordTiming(recorder, PathSearchTimingPhase.PATH_MATERIALIZATION, materializeStart);
-            path = nodes != null ? new BLibPath(nodes, true) : null;
+            // The two searches met, so the goal was found even when the route is cut for length.
+            path = nodes != null ? new BLibPath(nodes, reaches, true) : null;
             bestNode = meet.forwardRecord().node();
             termination = PathSearchTermination.GOAL_REACHED;
         } else {
@@ -2129,27 +2143,47 @@ public final class BLibPathFinder {
         return candidate.node().distanceSquaredTo(goalNode) < currentBest.node().distanceSquaredTo(goalNode);
     }
 
+    /**
+     * Whether the last reconstruct cut the route to {@code maxPathLength}. A cut route keeps its START (the mob walks
+     * the first part and plans again from there) and is never reported as reaching the goal, though
+     * {@link BLibPath#foundGoal} stays true so the search is not counted as a failure. Walking back from the end and
+     * stopping at the limit kept the far end instead: the mob steered at a waypoint far ahead, stuck, re-planned the
+     * same cut path and gave up.
+     */
+    private boolean lastReconstructCut;
+
+    private List<PathNode> keepStart(List<PathNode> startFirst, SearchConfig searchConfig) {
+        var max = searchConfig.maxPathLength();
+        lastReconstructCut = startFirst.size() > max;
+        return lastReconstructCut ? new ArrayList<>(startFirst.subList(0, max)) : startFirst;
+    }
+
     private List<PathNode> reconstructBidirectionalNodes(
         SearchRecord forwardMeet,
         SearchRecord backwardMeet,
         SearchConfig searchConfig
     ) {
-        var nodes = reconstructForwardNodes(forwardMeet, searchConfig);
+        var nodes = forwardChain(forwardMeet);
         var current = backwardMeet.parent();
 
-        while (current != null && nodes.size() < searchConfig.maxPathLength()) {
+        while (current != null) {
             nodes.add(current.node());
             current = current.parent();
         }
 
-        return nodes;
+        return keepStart(nodes, searchConfig);
     }
 
     private List<PathNode> reconstructForwardNodes(SearchRecord endRecord, SearchConfig searchConfig) {
+        return keepStart(forwardChain(endRecord), searchConfig);
+    }
+
+    /** The whole chain back to the start, start first. */
+    private static List<PathNode> forwardChain(SearchRecord endRecord) {
         var nodes = new ArrayList<PathNode>();
         var current = endRecord;
 
-        while (current != null && nodes.size() < searchConfig.maxPathLength()) {
+        while (current != null) {
             nodes.add(current.node());
             current = current.parent();
         }
@@ -2494,20 +2528,20 @@ public final class BLibPathFinder {
     private BLibPath buildPath(PathNode endNode, boolean reached, SearchConfig searchConfig) {
         var nodes = reconstructNodes(endNode, searchConfig);
 
-        return new BLibPath(nodes, reached);
+        return new BLibPath(nodes, reached && !lastReconstructCut, reached);
     }
 
     private List<PathNode> reconstructNodes(PathNode endNode, SearchConfig searchConfig) {
         var nodes = new ArrayList<PathNode>();
         var current = endNode;
 
-        while (current != null && nodes.size() < searchConfig.maxPathLength()) {
+        while (current != null) {
             nodes.add(current);
             current = current.getParent();
         }
 
         Collections.reverse(nodes);
 
-        return nodes;
+        return keepStart(nodes, searchConfig);
     }
 }

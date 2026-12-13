@@ -11,6 +11,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.ApiStatus;
 
@@ -92,6 +93,19 @@ public final class BLibReputationCommands {
                     )
                 )
         );
+
+        // By UUID: reputation is saved by UUID, and the entity selector only finds loaded entities, so this is how an
+        // offline player or a mob in an unloaded chunk is reached.
+        parent.then(
+            Commands.literal("uuid")
+                .then(
+                    addToBranches(
+                        Commands.argument("from_uuid", UuidArgument.uuid()),
+                        ctx -> ReputationKey.entity(UuidArgument.getUuid(ctx, "from_uuid")),
+                        attacher
+                    )
+                )
+        );
     }
 
     private static <T extends ArgumentBuilder<CommandSourceStack, T>> T addToBranches(
@@ -107,6 +121,10 @@ public final class BLibReputationCommands {
         var toEntity = Commands.argument("to_entity", EntityArgument.entity());
         attacher.attach(toEntity, fromResolver, c -> ReputationKey.entity(EntityArgument.getEntity(c, "to_entity")));
         fromArg.then(Commands.literal("entity").then(toEntity));
+
+        var toUuid = Commands.argument("to_uuid", UuidArgument.uuid());
+        attacher.attach(toUuid, fromResolver, c -> ReputationKey.entity(UuidArgument.getUuid(c, "to_uuid")));
+        fromArg.then(Commands.literal("uuid").then(toUuid));
 
         return fromArg;
     }
@@ -167,6 +185,13 @@ public final class BLibReputationCommands {
                         Commands.argument("target", EntityArgument.entity())
                             .executes(BLibReputationCommands::executeRemoveEntity)
                     )
+            )
+            .then(
+                Commands.literal("uuid")
+                    .then(
+                        Commands.argument("target_uuid", UuidArgument.uuid())
+                            .executes(ctx -> removeEntityReputation(ctx.getSource(), UuidArgument.getUuid(ctx, "target_uuid")))
+                    )
             );
     }
 
@@ -185,9 +210,10 @@ public final class BLibReputationCommands {
     }
 
     private static int executeRemoveEntity(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var source = context.getSource();
-        var entity = EntityArgument.getEntity(context, "target");
-        var uuid = entity.getUUID();
+        return removeEntityReputation(context.getSource(), EntityArgument.getEntity(context, "target").getUUID());
+    }
+
+    private static int removeEntityReputation(CommandSourceStack source, java.util.UUID uuid) {
         var key = ReputationKey.entity(uuid);
 
         BLibReputationManager.INSTANCE.removeReputation(key);

@@ -48,6 +48,28 @@ public class AzAnimationQueue {
         animationQueue.clear();
     }
 
+    /**
+     * Drops every queued entry that is not one of {@code kept} (compared by identity).
+     *
+     * @param kept the entries to keep
+     */
+    public void retainOnly(@NotNull Collection<AzQueuedAnimation> kept) {
+        if (kept.isEmpty()) {
+            animationQueue.clear();
+            return;
+        }
+
+        animationQueue.removeIf(queued -> {
+            for (var entry : kept) {
+                if (entry == queued) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
+    }
+
     public boolean isEmpty() {
         return animationQueue.isEmpty();
     }

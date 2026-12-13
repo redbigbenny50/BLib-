@@ -41,6 +41,12 @@ public final class BLibGbufferUniforms {
      */
     private static boolean lastAuxWritesEnabled = true;
 
+    /**
+     * False when the real colour mask matches neither cached state (after the translucent pass masks buffers 2-6 but
+     * leaves 1 on), so the next bind must re-issue all six masks whatever it wants.
+     */
+    private static boolean auxMaskKnown = true;
+
     private BLibGbufferUniforms() {
         throw new UnsupportedOperationException();
     }
@@ -55,7 +61,7 @@ public final class BLibGbufferUniforms {
         // Nothing reads the aux attachments while no effect is on (a predator mask off), so writes to them are masked
         // once and every shader bind skips the blend, mask and uniform calls until an effect turns on.
         if (!BLibPostEffectPipeline.anyEffectActive()) {
-            if (lastAuxWritesEnabled) {
+            if (lastAuxWritesEnabled || !auxMaskKnown) {
                 forceAuxWritesOffForFrame();
             }
 
@@ -112,6 +118,7 @@ public final class BLibGbufferUniforms {
      */
     public static void resetColorMaskCache() {
         lastAuxWritesEnabled = true;
+        auxMaskKnown = false;
     }
 
     /**
@@ -150,6 +157,7 @@ public final class BLibGbufferUniforms {
         }
 
         lastAuxWritesEnabled = false;
+        auxMaskKnown = true;
     }
 
     /**
@@ -161,6 +169,13 @@ public final class BLibGbufferUniforms {
         // for attachments that live on someone else's framebuffer. The classification pass is the exception while it
         // owns the bindings.
         if (!BLibMainTargetMRT.isAttachedToMainTarget() && !BLibIrisClassificationPass.isInsidePass()) {
+            return;
+        }
+
+        // With no effect showing the aux writes are masked off, so their blend state doesn't matter. Skipping here
+        // saves
+        // six driver calls per blend enable; the first shader bind once an effect turns on re-asserts it (apply).
+        if (!BLibPostEffectPipeline.anyEffectActive()) {
             return;
         }
 
@@ -304,13 +319,34 @@ public final class BLibGbufferUniforms {
         // glBlendEquationi is GL 4.0, not GL30 (indexed enable and colour mask are 3.0). See
         // TRANSLUCENT_MAX_BLEND_ENABLED before touching this.
         if (TRANSLUCENT_MAX_BLEND_ENABLED) {
-            GL40.glBlendEquationi(1, GL30.GL_MAX);
+            setMaskBlendMax();
         }
 
-        // The cache no longer describes reality - force the next ordinary shader to re-issue its mask outright.
-        lastAuxWritesEnabled = !lastAuxWritesEnabled;
+        // Buffer 1 on and 2-6 off matches neither cached state, so the next ordinary shader must re-issue all six.
+        auxMaskKnown = false;
 
         return true;
+    }
+
+    /** 1 = GL 4.0, 2 = the ARB_draw_buffers_blend extension, 0 = neither; -1 until first read. */
+    private static int indexedBlendEquation = -1;
+
+    /**
+     * Sets {@code GL_MAX} on attachment 1 only. Minecraft needs just GL 3.2, and on a driver without the indexed call
+     * it threw on the first water or glass draw, so the driver is asked first (the same way as setProgramInt). With
+     * neither, the mask keeps the plain blend, as it does on Fabric by default.
+     */
+    private static void setMaskBlendMax() {
+        if (indexedBlendEquation < 0) {
+            var caps = org.lwjgl.opengl.GL.getCapabilities();
+            indexedBlendEquation = caps.OpenGL40 ? 1 : caps.GL_ARB_draw_buffers_blend ? 2 : 0;
+        }
+
+        if (indexedBlendEquation == 1) {
+            GL40.glBlendEquationi(1, GL30.GL_MAX);
+        } else if (indexedBlendEquation == 2) {
+            org.lwjgl.opengl.ARBDrawBuffersBlend.glBlendEquationiARB(1, GL30.GL_MAX);
+        }
     }
 
     private static boolean isTranslucentTerrainShader(String shaderName) {
@@ -349,7 +385,7 @@ public final class BLibGbufferUniforms {
             patched = false;
         }
 
-        if (patched == lastAuxWritesEnabled) {
+        if (auxMaskKnown && patched == lastAuxWritesEnabled) {
             return;
         }
 
@@ -361,6 +397,7 @@ public final class BLibGbufferUniforms {
         }
 
         lastAuxWritesEnabled = patched;
+        auxMaskKnown = true;
     }
 
     /** Whether the driver has program-addressed uniforms (GL 4.1, or the extension on older GL). */

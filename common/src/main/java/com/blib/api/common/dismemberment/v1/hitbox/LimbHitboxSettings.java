@@ -8,8 +8,9 @@ import java.util.Optional;
 
 /**
  * Per-limb data-file overrides from {@code data/<namespace>/blib_hitboxes/<model>.json}; omitted fields keep the value
- * set in code. Fields: damage_multiplier, limb_damage_multiplier, sever_damage (0 = never severed), padding (blocks),
- * tags ({@code solid} and {@code platform} are used by {@link LimbHitboxColliders}).
+ * set in code. Fields: damage_multiplier, limb_damage_multiplier, sever_damage (0 = never severed), padding (blocks;
+ * negative shrinks each cube, and a cube shrunk to nothing is left out), tags ({@code solid} and {@code platform} are
+ * used by {@link LimbHitboxColliders}).
  */
 public record LimbHitboxSettings(
     Optional<Float> damageMultiplier,

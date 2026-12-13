@@ -12,6 +12,8 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -26,6 +28,10 @@ public final class SafeNbtIo {
     private static final Logger LOGGER = LoggerFactory.getLogger(SafeNbtIo.class);
 
     private static final AtomicInteger FAILED_WRITES = new AtomicInteger();
+
+    // Damaged files that could not be renamed aside (still locked by another program). Nothing may write over them
+    // until they have been moved, or the only copy of the old data would be lost.
+    private static final Set<Path> UNSAFE_TO_WRITE = ConcurrentHashMap.newKeySet();
 
     private SafeNbtIo() {
         throw new UnsupportedOperationException();
@@ -44,6 +50,15 @@ public final class SafeNbtIo {
      * is returned.
      */
     public static CompoundTag read(Path path, String what) {
+        var tag = readOrNull(path, what);
+        return tag != null ? tag : new CompoundTag();
+    }
+
+    /**
+     * Same as {@link #read}, but returns null when the file failed to read (and was set aside), so callers can tell a
+     * damaged file from an empty one.
+     */
+    public static CompoundTag readOrNull(Path path, String what) {
         // A read that fails for a passing reason (another program holding the file for a moment) is tried again before
         // the file is set aside; only a file that is really damaged, or keeps failing, is quarantined.
         for (var attempt = 1;; attempt++) {
@@ -69,7 +84,7 @@ public final class SafeNbtIo {
 
                 LOGGER.error("Failed to read {} from {}", what, path, e);
                 quarantine(path);
-                return new CompoundTag();
+                return null;
             }
         }
     }
@@ -82,6 +97,10 @@ public final class SafeNbtIo {
      * @return true when the file on disk now matches the tag
      */
     public static boolean write(Path path, CompoundTag tag, String what) {
+        if (!mayWrite(path)) {
+            return false;
+        }
+
         if (tag.isEmpty()) {
             try {
                 Files.deleteIfExists(path);
@@ -124,8 +143,37 @@ public final class SafeNbtIo {
      * Renames a damaged file aside so it is kept for recovery and never overwritten.
      */
     public static void quarantine(Path path) {
+        if (!moveAside(path)) {
+            // Still locked: block every write to it until a later save manages to move it.
+            UNSAFE_TO_WRITE.add(key(path));
+        }
+    }
+
+    /**
+     * Whether a save may write over this file. A damaged file that could not be renamed aside is tried again here;
+     * while it still cannot be moved the write is refused (and counted as failed, so the data stays dirty for the next
+     * save).
+     */
+    public static boolean mayWrite(Path path) {
+        var key = key(path);
+
+        if (!UNSAFE_TO_WRITE.contains(key)) {
+            return true;
+        }
+
+        if (moveAside(path)) {
+            UNSAFE_TO_WRITE.remove(key);
+            return true;
+        }
+
+        LOGGER.error("Not saving over {}: the damaged copy could not be set aside yet, will try again next save", path);
+        FAILED_WRITES.incrementAndGet();
+        return false;
+    }
+
+    private static boolean moveAside(Path path) {
         if (!Files.exists(path)) {
-            return;
+            return true;
         }
 
         var aside = path.resolveSibling(path.getFileName() + ".corrupt-" + System.currentTimeMillis());
@@ -133,8 +181,14 @@ public final class SafeNbtIo {
         try {
             Files.move(path, aside);
             LOGGER.error("Kept the damaged file as {}", aside);
+            return true;
         } catch (IOException e) {
             LOGGER.error("Could not rename damaged file {}", path, e);
+            return false;
         }
+    }
+
+    private static Path key(Path path) {
+        return path.toAbsolutePath().normalize();
     }
 }

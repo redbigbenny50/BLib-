@@ -25,7 +25,8 @@ public final class GOAPDebugTracker {
     public static final GOAPDebugTracker INSTANCE = new GOAPDebugTracker();
 
     public static int getWorldStatePageSize() {
-        return BLibModPropertyAccess.INSTANCE.get(BLibModProperties.Debug.Render.Goap.WORLD_STATE_PAGE_SIZE);
+        // At least 1: 0 (from /blib property or an edited blib.properties) divided by zero and crashed the server.
+        return Math.max(1, BLibModPropertyAccess.INSTANCE.get(BLibModProperties.Debug.Render.Goap.WORLD_STATE_PAGE_SIZE));
     }
 
     private final Map<UUID, GOAPDebugTrackingState> trackingByPlayer = new ConcurrentHashMap<>();
@@ -47,20 +48,51 @@ public final class GOAPDebugTracker {
             tickCounter = 0;
         }
 
-        syncDiagnosticsEnabled(server);
+        // Drop tracking whose player has logged out, has lost the right to track (deopped since starting), or whose
+        // mobs
+        // are no longer in the player's world (a portal trip, or the mob died): the client cannot always tell us (a
+        // disconnect sends nothing), so the server checks itself.
+        var dropped = false;
+
+        for (var iterator = trackingByPlayer.entrySet().iterator(); iterator.hasNext();) {
+            var entry = iterator.next();
+            var player = server.getPlayerList().getPlayer(entry.getKey());
+
+            if (
+                player == null || !mayTrack(player)
+                    || entry.getValue().entityUuids().stream().noneMatch(id -> player.serverLevel().getEntity(id) != null)
+            ) {
+                iterator.remove();
+                dropped = true;
+
+                // Tell a player who is still here, so the panel stops showing the gone mob's last state. Selected index
+                // -1 marks "dropped": a normal payload can also have no agents (a tracked mob with no GOAP brain).
+                if (player != null) {
+                    com.blib.mod.BLib.MOD.networking()
+                        .sendToClient(player, new com.blib.mod.common.network.packet.S2CGOAPDebugPayload(List.of(), -1, false, 0));
+                }
+            }
+        }
+
+        if (dropped || !trackingByPlayer.isEmpty()) {
+            syncDiagnosticsEnabled(server);
+        }
 
         for (var entry : trackingByPlayer.entrySet()) {
-            var playerUuid = entry.getKey();
-            var state = entry.getValue();
+            var player = server.getPlayerList().getPlayer(entry.getKey());
 
-            var player = server.getPlayerList().getPlayer(playerUuid);
-
-            if (player == null) {
-                continue;
+            if (player != null) {
+                GOAPDebugPayloadBuilder.buildAndSend(server, player, entry.getValue());
             }
-
-            GOAPDebugPayloadBuilder.buildAndSend(server, player, state);
         }
+    }
+
+    /**
+     * Who may track: ops (level 2) or the single-player host, the same rule the start request checks
+     * (BLibServerListener), so a player deopped mid-session stops receiving the debug data.
+     */
+    public static boolean mayTrack(ServerPlayer player) {
+        return player.hasPermissions(2) || player.server.isSingleplayerOwner(player.getGameProfile());
     }
 
     public void track(UUID playerUuid, List<UUID> entityUuids) {
@@ -189,10 +221,8 @@ public final class GOAPDebugTracker {
         }
 
         for (var entityUuid : currentlyTracked) {
-            if (diagnosticsEnabledEntityUuids.contains(entityUuid)) {
-                continue;
-            }
-
+            // Looked up every pass, not skipped once the UUID is known: a mob that unloads and loads again is a new
+            // object with a fresh agent whose diagnostics are off. Only the few tracked mobs are resolved.
             var entity = resolveEntity(server, entityUuid);
             if (!(entity instanceof LivingEntity livingEntity) || !(livingEntity instanceof GOAPUser<?> goapUser)) {
                 continue;
@@ -203,7 +233,10 @@ public final class GOAPDebugTracker {
                 continue;
             }
 
-            livingEntityAgent.getBackingAgent().getDebug().getDiagnostics().setEnabled(true);
+            var diagnostics = livingEntityAgent.getBackingAgent().getDebug().getDiagnostics();
+            if (!diagnostics.isEnabled()) {
+                diagnostics.setEnabled(true);
+            }
             diagnosticsEnabledEntityUuids.add(entityUuid);
         }
 

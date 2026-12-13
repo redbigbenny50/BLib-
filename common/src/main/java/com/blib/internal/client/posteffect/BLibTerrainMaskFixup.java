@@ -146,7 +146,8 @@ public final class BLibTerrainMaskFixup {
 
     private static int scratchFrameBufferId = -1;
 
-    private static int scratchAttachedTextureId = -1;
+    // The texture set the scratch framebuffer was built for (BLibMainTargetMRT.generation), -1 when none.
+    private static int scratchAttachedGeneration = -1;
 
     private static ByteBuffer readbackBuffer;
 
@@ -462,8 +463,8 @@ public final class BLibTerrainMaskFixup {
 
     /**
      * The scratch framebuffer carries the six auxiliary textures, in the same order as the main target but shifted down
-     * one so the mask sits at attachment 0. Rebuilt whenever the mask texture is reallocated - which happens on every
-     * window resize, since {@code BLibMainTargetMRT.attach} generates fresh texture ids.
+     * one so the mask sits at attachment 0. Rebuilt whenever the textures are made again (every window resize). This
+     * goes by the texture generation, not the mask id, because the driver can give the new mask the old id.
      */
     private static boolean ensureScratchFrameBuffer() {
         var maskTextureId = BLibMainTargetMRT.entityMaskTextureId();
@@ -472,7 +473,7 @@ public final class BLibTerrainMaskFixup {
             return false;
         }
 
-        if (scratchFrameBufferId != -1 && scratchAttachedTextureId == maskTextureId) {
+        if (scratchFrameBufferId != -1 && scratchAttachedGeneration == BLibMainTargetMRT.generation()) {
             return true;
         }
 
@@ -503,7 +504,7 @@ public final class BLibTerrainMaskFixup {
             return giveUp("scratch framebuffer incomplete: 0x" + Integer.toHexString(status));
         }
 
-        scratchAttachedTextureId = maskTextureId;
+        scratchAttachedGeneration = BLibMainTargetMRT.generation();
 
         return true;
     }
@@ -528,7 +529,7 @@ public final class BLibTerrainMaskFixup {
             scratchFrameBufferId = -1;
         }
 
-        scratchAttachedTextureId = -1;
+        scratchAttachedGeneration = -1;
     }
 
     // ---------------------------------------------------------------------------------------------------------

@@ -24,8 +24,10 @@ public final class BLibPropertyContainerSaveHandler {
 
             var result = BLibProperties.save(entry.filePath(), container, container.getSchema());
 
+            // A failed write stays dirty and is tried again at the next save, as every other BLib save does.
             if (result.isErr()) {
                 BLib.LOGGER.error("Failed to save property container: {}", result.unwrapErr());
+                continue;
             }
 
             container.clearDirty();

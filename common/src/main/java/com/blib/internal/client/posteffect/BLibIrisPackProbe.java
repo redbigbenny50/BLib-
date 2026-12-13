@@ -2,13 +2,16 @@ package com.blib.internal.client.posteffect;
 
 import org.jetbrains.annotations.ApiStatus;
 
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 
 import com.blib.mod.BLib;
 
 /**
- * Asks Iris (via reflection on {@code IrisApi}) whether a shader pack is loaded. Cached after the first attempt; any
- * failure assumes a pack is in use, so BLib stands down.
+ * Asks Iris (through {@code IrisApi}) whether a shader pack is loaded. The lookup is resolved once into a method handle
+ * bound to the API instance, because this is asked on every shader bind; plain reflective invoke there cost thousands
+ * of slow calls a frame. Any failure assumes a pack is in use, so BLib stands down.
  */
 @ApiStatus.Internal
 public final class BLibIrisPackProbe {
@@ -17,9 +20,8 @@ public final class BLibIrisPackProbe {
 
     private static volatile boolean resolved;
 
-    private static volatile Object instance;
-
-    private static volatile Method isShaderPackInUse;
+    /** {@code IrisApi.getInstance().isShaderPackInUse()}, bound to the instance, typed {@code ()boolean}. */
+    private static volatile MethodHandle isShaderPackInUse;
 
     private BLibIrisPackProbe() {
         throw new UnsupportedOperationException();
@@ -34,12 +36,14 @@ public final class BLibIrisPackProbe {
             resolve();
         }
 
-        if (isShaderPackInUse == null || instance == null) {
+        var handle = isShaderPackInUse;
+
+        if (handle == null) {
             return true;
         }
 
         try {
-            return (Boolean) isShaderPackInUse.invoke(instance);
+            return (boolean) handle.invokeExact();
         } catch (Throwable throwable) {
             return true;
         }
@@ -55,8 +59,17 @@ public final class BLibIrisPackProbe {
         try {
             var apiClass = Class.forName(IRIS_API_CLASS);
 
-            instance = apiClass.getMethod("getInstance").invoke(null);
-            isShaderPackInUse = apiClass.getMethod("isShaderPackInUse");
+            var instance = apiClass.getMethod("getInstance").invoke(null);
+
+            var method = apiClass.getMethod("isShaderPackInUse");
+
+            // Accessible first, so the handle lookup does no module checks beyond what reflection already allowed.
+            method.setAccessible(true);
+
+            isShaderPackInUse = MethodHandles.lookup()
+                .unreflect(method)
+                .bindTo(instance)
+                .asType(MethodType.methodType(boolean.class));
 
             BLib.LOGGER.info("[BLib] Iris API found; effects will stand down only while a pack is actually in use.");
         } catch (Throwable throwable) {

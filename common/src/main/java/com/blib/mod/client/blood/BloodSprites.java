@@ -127,6 +127,17 @@ public final class BloodSprites {
         return Math.min(FRAMES - 1, (int) Math.ceil(showing * FRAMES) - 1);
     }
 
+    /**
+     * Called after every client resource reload. The resource manager object itself never changes, so the caches cannot
+     * key on it alone: this makes the layout and the plain sheet load again, and drops the weapon blood masks cut from
+     * the old item art.
+     */
+    public static void reloaded() {
+        loadedFor = null;
+        plainFor = null;
+        WeaponBlood.releaseMasks();
+    }
+
     /** {@return the plain sheet, or null if it could not be made} Render thread only. */
     public static @Nullable ResourceLocation plainTexture() {
         var manager = Minecraft.getInstance().getResourceManager();

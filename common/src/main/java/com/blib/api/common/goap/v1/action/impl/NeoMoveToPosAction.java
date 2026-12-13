@@ -265,8 +265,12 @@ public final class NeoMoveToPosAction {
             return;
         }
 
+        // Also runs when a mob is discarded while its chunk unloads: never load a chunk (or write to one going away)
+        // just to shut a door.
         if (
             actor.blockPosition().distSqr(lastOpenedDoorPos) > 9
+                || !actor.level().hasChunkAt(actor.blockPosition())
+                || !actor.level().hasChunkAt(lastOpenedDoorPos)
                 || !EntityUtil.canMobSeeBlock(actor, lastOpenedDoorPos.getCenter())
         ) {
             blackboard.set(LAST_OPENED_DOOR_POS, null);

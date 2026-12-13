@@ -64,7 +64,8 @@ public final class BLibIrisClassificationPass {
     /**
      * Runs the pass, if a shader pack is active and something actually wants a classification.
      * <p>
-     * Called before translucent terrain, where the world's opaque depth is complete and the hand has not been drawn.
+     * Called at the end of {@code LevelRenderer.renderLevel} (the hand is not drawn yet). The depth it tests against is
+     * copied earlier, before translucent terrain, so water surfaces don't hide entities below them.
      */
     public static void run(DeltaTracker deltaTracker, Matrix4f frustumMatrix, Matrix4f projectionMatrix) {
         if (!BLibIrisStage2.isEnabled()) {
@@ -73,7 +74,7 @@ public final class BLibIrisClassificationPass {
 
         // Also runs when Veil has replaced the patched entity programs, with or without Iris (see BLibVeilCompat).
         // Plain play never gets here, so its main-pass classification is untouched.
-        if (!wantsClassification()) {
+        if (!anyEffectRunning()) {
             return;
         }
 
@@ -89,6 +90,12 @@ public final class BLibIrisClassificationPass {
         var camera = mc.gameRenderer.getMainCamera();
 
         if (level == null || !BLibIrisAuxTarget.INSTANCE.ensure()) {
+            return;
+        }
+
+        // The target is made (and kept at the window size) above even when no effect reads entities this frame: the
+        // post pipeline will not run under a pack until it exists. Only the redraw itself is skipped.
+        if (!wantsClassification()) {
             return;
         }
 
@@ -157,8 +164,9 @@ public final class BLibIrisClassificationPass {
         BLibGbufferUniforms.disableAuxBlending();
 
         try {
-            // Apply the camera rotation; LevelRenderer multiplies the frustum matrix into its pose stack before drawing
-            // entities, and a bare PoseStack is the identity.
+            // Apply the camera rotation. Vanilla puts it on the model-view stack instead, which is back to identity by
+            // the time this runs, so here it goes in the PoseStack (per-bone light undoes it, see
+            // MixinModelPart_PerBoneLight).
             var poseStack = new PoseStack();
 
             poseStack.mulPose(frustumMatrix);
@@ -184,14 +192,15 @@ public final class BLibIrisClassificationPass {
                     continue;
                 }
 
-                // Interpolated position, as LevelRenderer draws it. The raw tick position can be up to a tick away from
-                // what is in the depth buffer, so moving entities would lose the depth test against themselves.
+                // Interpolated position and yaw, as LevelRenderer draws them. The raw tick values can be up to a tick
+                // away from what is in the depth buffer, so moving or turning entities would lose the depth test
+                // against themselves.
                 dispatcher.render(
                     entity,
                     Mth.lerp(partialTick, entity.xOld, entity.getX()) - cameraPosition.x,
                     Mth.lerp(partialTick, entity.yOld, entity.getY()) - cameraPosition.y,
                     Mth.lerp(partialTick, entity.zOld, entity.getZ()) - cameraPosition.z,
-                    entity.getYRot(),
+                    Mth.lerp(partialTick, entity.yRotO, entity.getYRot()),
                     partialTick,
                     poseStack,
                     bufferSource,
@@ -266,12 +275,22 @@ public final class BLibIrisClassificationPass {
     }
 
     /**
-     * Only worth drawing if a post effect actually wants it. Checked here rather than left to the caller so the pass
-     * costs nothing at all when no vision is up.
+     * Only worth drawing if a running post effect reads the entity inputs this frame. Checked here rather than left to
+     * the caller so the pass costs nothing when no vision is up, or when the one that is up only recolours the scene.
      */
-    private static boolean wantsClassification() {
+    private static boolean anyEffectRunning() {
         for (var effect : BLibPostEffectRegistry.ALL) {
             if (effect.isActive() && effect.shaderInstance() != null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean wantsClassification() {
+        for (var effect : BLibPostEffectRegistry.ALL) {
+            if (effect.isActive() && effect.shaderInstance() != null && effect.spec().needsEntitiesWhen().getAsBoolean()) {
                 return true;
             }
         }

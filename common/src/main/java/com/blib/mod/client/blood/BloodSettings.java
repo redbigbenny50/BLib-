@@ -43,7 +43,7 @@ public final class BloodSettings {
                         .range(32, 8192)
                         .step(32)
                         .describe(
-                            "How many drops can be in the air at once. When it is reached the oldest drops land early. Lower it if big fights slow your game."
+                            "How many drops can be in the air at once. Past it, new drops are skipped. Lower it if big fights slow your game."
                         ),
                     FILE.integer("max_stains", "Max Stains", "max_stains", 3000)
                         .range(64, 50000)

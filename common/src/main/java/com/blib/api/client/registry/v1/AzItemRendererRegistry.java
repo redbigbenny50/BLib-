@@ -42,9 +42,9 @@ public class AzItemRendererRegistry {
 
     /**
      * Items whose renderer has been registered via {@link #register} (suppliers, not yet instantiated). Useful for
-     * tooling that wants to force-instantiate every registered renderer up front — e.g. the Modeler item-config
-     * inspector, which needs the renderers' constructors to run so any {@code BLibTunableItemTransforms.wrap} calls
-     * fire and register the items with {@code BLibItemTransformOverrides}.
+     * tooling that wants to force-instantiate every registered renderer up front, so any
+     * {@code BLibTunableItemTransforms.wrap} calls in their constructors run and register the items with
+     * {@code BLibItemTransformOverrides}.
      */
     public static Set<Item> registeredItems() {
         return Set.copyOf(ITEM_TO_RENDERER_SUPPLIER.keySet());
