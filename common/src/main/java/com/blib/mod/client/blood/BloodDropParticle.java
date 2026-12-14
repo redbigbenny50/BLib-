@@ -80,7 +80,8 @@ final class BloodDropParticle extends TextureSheetParticle {
 
     @Override
     public @NotNull ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        // Drawn before glass and water, so it stays visible behind windows.
+        return com.blib.api.client.render.v1.particle.BLibParticleRenderTypes.TRANSLUCENT_BEHIND_GLASS;
     }
 
     @Override

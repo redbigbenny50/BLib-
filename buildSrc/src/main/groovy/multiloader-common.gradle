@@ -115,11 +115,23 @@ jar {
 }
 
 processResources {
-    // Nov 6 - [stated] "human should accept d or higher". Fabric Loader cannot compare letter-suffixed versions
-    // (0.3.12d is not a semantic version, so it silently turns ">=" into "exactly"). Fabric is given each
-    // version with a hyphen before the letter instead - 0.3.12e becomes 0.3.12-e - which it CAN compare, e coming
-    // after d. Only fabric.mod.json uses these *_fabric names; Gradle, jar names and NeoForge keep 0.3.12e.
-    def fabricSafe = { Object v -> v == null ? null : v.toString().replaceFirst(/^(\d+(?:\.\d+)*)([A-Za-z]+)$/, '$1-$2') }
+    // Fabric Loader cannot compare letter-suffixed versions (0.3.12d is not a semantic version, so ">=" silently
+    // turns into "exactly"). fabric.mod.json is therefore given each lettered version as an extra number: the letters
+    // count a=1 ... z=26, aa=27, so 0.2.10a becomes 0.2.10.1 and 0.2.10aa becomes 0.2.10.27. That keeps every
+    // lettered build AFTER its plain release (0.2.10a is newer than 0.2.10) and in letter order (e before f, aa after
+    // z). The old mapping, 0.2.10a -> 0.2.10-a, made a lettered build count as OLDER than 0.2.10, so a hotfix named
+    // after a release failed the released mods' ">=" and "breaks <" checks. Only fabric.mod.json uses these *_fabric
+    // names; Gradle, jar names and NeoForge keep 0.3.12e.
+    def letterNumber = { String letters -> letters.toLowerCase().toCharArray().inject(0) { n, c -> n * 26 + ((c as int) - 96) } }
+    def fabricSafe = { Object v ->
+        if (v == null) {
+            return null
+        }
+
+        def m = (v.toString() =~ /^(\d+(?:\.\d+)*)([A-Za-z]+)$/)
+
+        return m.matches() ? "${m.group(1)}.${letterNumber(m.group(2))}".toString() : v.toString()
+    }
 
     var expandProps = [
             'version_fabric': fabricSafe(version),

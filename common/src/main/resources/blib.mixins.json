@@ -106,6 +106,8 @@
     "posteffect.MixinLevelRenderer_SkyStage",
     "posteffect.MixinLevelRenderer_TerrainMaskFixup",
     "posteffect.MixinLevelRenderer_WeatherStage",
+    "particle.MixinLevelRenderer_EarlyTranslucentParticles",
+    "particle.ParticleEngineAccessor",
     "posteffect.MixinMainTarget_MRT",
     "posteffect.MixinModelPart_PerBoneLight",
     "posteffect.MixinRenderTarget_MRT",

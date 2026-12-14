@@ -46,6 +46,15 @@ public final class BLibIrisAuxTarget {
      */
     private int depthTextureId = -1;
 
+    /** The depth format copied from the main target, for the log line. */
+    private int depthInternalFormat;
+
+    /** Set when the framebuffer is (re)made, so the first blit afterwards is checked for a GL error. */
+    private boolean checkNextBlit;
+
+    /** True once a failed blit has been logged, so a broken setup logs once rather than every frame. */
+    private boolean loggedBlitFailure;
+
     /** True while the framebuffer borrows the main target's textures instead of owning a private set. */
     private boolean sharesMainTarget;
 
@@ -125,15 +134,39 @@ public final class BLibIrisAuxTarget {
         sharesMainTarget = shareMainTarget;
 
         // A depth attachment of our own. Filled each frame by blitting the scene depth in - see copySceneDepth.
+        // A depth blit only works when both depth buffers have exactly the same format, and the main target's format
+        // is not fixed: a mod that turns on the stencil buffer (Veil/Sable does) changes it to a depth-stencil format.
+        // A fixed 24-bit texture made every blit fail there, so the pass tested against an empty depth buffer and drew
+        // no entities at all. Copy the main target's real format instead.
+        depthInternalFormat = mainDepthInternalFormat(mainTarget.frameBufferId);
+
+        var hasStencil = isDepthStencilFormat(depthInternalFormat);
+
         depthTextureId = TextureUtil.generateTextureId();
 
         GlStateManager._bindTexture(depthTextureId);
         GlStateManager._texParameter(GL_TEXTURE_2D, 10241, 9728);
         GlStateManager._texParameter(GL_TEXTURE_2D, 10240, 9728);
-        GlStateManager._texImage2D(GL_TEXTURE_2D, 0, 0x81A6, width, height, 0, 0x1902, 0x1405, null);
+        GlStateManager._texImage2D(
+            GL_TEXTURE_2D,
+            0,
+            depthInternalFormat,
+            width,
+            height,
+            0,
+            hasStencil ? GL_DEPTH_STENCIL : 0x1902,
+            hasStencil ? stencilPixelType(depthInternalFormat) : 0x1406,
+            null
+        );
         GlStateManager._bindTexture(0);
 
-        GlStateManager._glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTextureId, 0);
+        GlStateManager._glFramebufferTexture2D(
+            GL_FRAMEBUFFER,
+            hasStencil ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT,
+            GL_TEXTURE_2D,
+            depthTextureId,
+            0
+        );
 
         // Buffer 0 discarded; 1-6 keep the classification. See the class note.
         GL30.glDrawBuffers(
@@ -171,21 +204,99 @@ public final class BLibIrisAuxTarget {
         }
 
         BLib.LOGGER.info(
-            "[BLib] Iris auxiliary framebuffer {} ready ({}x{}), own depth texture {}{}.",
+            "[BLib] Iris auxiliary framebuffer {} ready ({}x{}), own depth texture {} (format 0x{}){}.",
             frameBufferId,
             width,
             height,
             depthTextureId,
+            Integer.toHexString(depthInternalFormat),
             shareMainTarget ? ", sharing the main target's attachments" : ""
         );
 
         // The early depth copy was skipped this frame (no framebuffer yet), so take one now rather than test against
         // an empty depth texture. Only without a pack: there the main target holds the scene depth at this point.
+        checkNextBlit = true;
+
         if (shareMainTarget) {
             copySceneDepth();
         }
 
         return true;
+    }
+
+    private static final int GL_DEPTH_STENCIL = 0x84F9;
+
+    private static final int GL_DEPTH_STENCIL_ATTACHMENT = 0x821A;
+
+    private static final int GL_DEPTH_COMPONENT24 = 0x81A6;
+
+    private static final int GL_DEPTH24_STENCIL8 = 0x88F0;
+
+    private static final int GL_DEPTH32F_STENCIL8 = 0x8CAD;
+
+    /**
+     * {@return the sized internal format of the main target's depth buffer} Read from the framebuffer attachment, so it
+     * is right whether the depth is a texture or a renderbuffer and whether or not it carries a stencil. Falls back to
+     * 24-bit depth (the old fixed choice) if the driver won't say.
+     */
+    private static int mainDepthInternalFormat(int mainFramebufferId) {
+        var previousRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        var format = 0;
+
+        try {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, mainFramebufferId);
+
+            // 0x8CD0/0x8CD1 = attachment object type/name, 0x1702 = GL_TEXTURE, 0x8D41 = GL_RENDERBUFFER,
+            // 0x1003/0x8D44 = texture/renderbuffer internal format, 0x8069/0x8CA7 = texture/renderbuffer binding.
+            var type = GL30.glGetFramebufferAttachmentParameteri(
+                GL30.GL_READ_FRAMEBUFFER,
+                GL_DEPTH_ATTACHMENT,
+                0x8CD0
+            );
+            var name = GL30.glGetFramebufferAttachmentParameteri(
+                GL30.GL_READ_FRAMEBUFFER,
+                GL_DEPTH_ATTACHMENT,
+                0x8CD1
+            );
+
+            if (type == 0x1702 && name > 0) {
+                var previousTexture = GL11.glGetInteger(0x8069);
+
+                GL11.glBindTexture(GL_TEXTURE_2D, name);
+                format = GL11.glGetTexLevelParameteri(GL_TEXTURE_2D, 0, 0x1003);
+                GL11.glBindTexture(GL_TEXTURE_2D, previousTexture);
+            } else if (type == 0x8D41 && name > 0) {
+                var previousRenderbuffer = GL11.glGetInteger(0x8CA7);
+
+                GL30.glBindRenderbuffer(0x8D41, name);
+                format = GL30.glGetRenderbufferParameteri(0x8D41, 0x8D44);
+                GL30.glBindRenderbuffer(0x8D41, previousRenderbuffer);
+            }
+        } catch (Throwable throwable) {
+            BLib.LOGGER.warn("[BLib] could not read the main target's depth format: {}", throwable.toString());
+        } finally {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousRead);
+        }
+
+        // An unsized answer (GL_DEPTH_COMPONENT / GL_DEPTH_STENCIL) can't size a texture reliably.
+        if (format == 0 || format == 0x1902) {
+            return GL_DEPTH_COMPONENT24;
+        }
+
+        if (format == GL_DEPTH_STENCIL) {
+            return GL_DEPTH24_STENCIL8;
+        }
+
+        return format;
+    }
+
+    private static boolean isDepthStencilFormat(int internalFormat) {
+        return internalFormat == GL_DEPTH24_STENCIL8 || internalFormat == GL_DEPTH32F_STENCIL8;
+    }
+
+    private static int stencilPixelType(int internalFormat) {
+        // GL_FLOAT_32_UNSIGNED_INT_24_8_REV for the float format, GL_UNSIGNED_INT_24_8 otherwise.
+        return internalFormat == GL_DEPTH32F_STENCIL8 ? 0x8DAD : 0x84FA;
     }
 
     /**
@@ -219,8 +330,33 @@ public final class BLibIrisAuxTarget {
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, mainTarget.frameBufferId);
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, frameBufferId);
 
+        // Checked once after each rebuild: a failed blit leaves the depth empty and the pass draws nothing, silently.
+        var check = checkNextBlit;
+
+        if (check) {
+            checkNextBlit = false;
+
+            while (GL11.glGetError() != GL11.GL_NO_ERROR) {
+                // Drop errors left by earlier calls so the check below only sees the blit's own.
+            }
+        }
+
         // 0x100 is GL_DEPTH_BUFFER_BIT, 0x2600 is GL_NEAREST - spec values, as elsewhere.
         GL30.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, 0x100, 0x2600);
+
+        if (check) {
+            var error = GL11.glGetError();
+
+            if (error != GL11.GL_NO_ERROR && !loggedBlitFailure) {
+                loggedBlitFailure = true;
+                BLib.LOGGER.error(
+                    "[BLib] scene depth copy for the classification pass failed (GL error 0x{}, our depth format 0x{});"
+                        + " entities will be missing from the vision.",
+                    Integer.toHexString(error),
+                    Integer.toHexString(depthInternalFormat)
+                );
+            }
+        }
 
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previousRead);
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previousDraw);

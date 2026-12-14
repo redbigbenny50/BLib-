@@ -62,5 +62,13 @@ public enum BLibPostEffectInput {
      * {@code uniform int BlibMaterialId}, 0 where it isn't declared. Used by the thermal shader for per-material heat;
      * always allocated so the binding is stable. Same MRT requirement as {@link #ENTITY_MASK}.
      */
-    ENTITY_MATERIAL_ID
+    ENTITY_MATERIAL_ID,
+
+    /**
+     * {@code sampler2D dhDepthTex} — Distant Horizons' depth texture, so far-away terrain (LODs) can be told from sky:
+     * Minecraft's own depth is at the far plane behind LODs. Only bound while DH is installed, running on OpenGL and
+     * ready; check {@link BLibDistantHorizonsDepth#textureId()} (positive when bound) before sampling, and compare
+     * against {@link BLibDistantHorizonsDepth#farDepth()}.
+     */
+    DISTANT_HORIZONS_DEPTH
 }

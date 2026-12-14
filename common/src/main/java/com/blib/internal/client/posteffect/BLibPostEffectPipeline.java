@@ -311,6 +311,14 @@ public final class BLibPostEffectPipeline {
             shader.setSampler("depthtex0", BLibDepthSnapshot.textureId());
         }
 
+        if (inputs.contains(BLibPostEffectInput.DISTANT_HORIZONS_DEPTH)) {
+            var dhDepth = com.blib.api.client.shader.v1.BLibDistantHorizonsDepth.textureId();
+
+            if (dhDepth > 0) {
+                shader.setSampler("dhDepthTex", dhDepth);
+            }
+        }
+
         if (inputs.contains(BLibPostEffectInput.LIGHTMAP_TEXTURE)) {
             var lightmap = mc().gameRenderer.lightTexture();
             var loc = ((LightTextureAccessor) lightmap).blib$getLightTextureLocation();
